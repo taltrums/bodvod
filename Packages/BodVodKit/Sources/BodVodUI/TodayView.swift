@@ -23,12 +23,7 @@ public struct TodayView: View {
                         symbolName: "exclamationmark.triangle"
                     )
                 }
-                NoticeBanner(
-                    text: "The workout generator is not built yet, so exercise "
-                        + "selection here repeats your last session. Every load, rep "
-                        + "count, and rationale below is real output from the "
-                        + "progression engine."
-                )
+                generatorNotes
                 startControls
                 summary
                 plan
@@ -63,6 +58,36 @@ public struct TodayView: View {
                     symbolName: "exclamationmark.triangle.fill"
                 )
             }
+        }
+    }
+
+    /// What the generator wants you to know: the time estimate, and anything it could
+    /// not fit. Shown rather than hidden — a session that quietly omits work reads as
+    /// "you are covered" when you are not.
+    @ViewBuilder private var generatorNotes: some View {
+        if let generated = model.generated {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.accent.resolve(scheme))
+                    Text(
+                        "Generated for "
+                            + "\(generated.budgetMinutes) min · estimated "
+                            + String(format: "%.0f", generated.estimatedMinutes)
+                            + " min"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                }
+                ForEach(generated.notes, id: \.self) { note in
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .card(padding: 12)
         }
     }
 
@@ -221,6 +246,20 @@ struct PrescriptionCard: View {
                 .font(.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
+
+            // Why this exercise is here at all, as distinct from why the load is what
+            // it is. Two different decisions, two different explanations.
+            if let score = planned.score {
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.accent.resolve(scheme))
+                    Text(score.rationale)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             // Details are text, deliberately: none of this is magnitude data, so
             // none of it should be a chart.

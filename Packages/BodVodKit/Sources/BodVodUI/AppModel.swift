@@ -25,6 +25,9 @@ public struct PlannedExercise: Identifiable, Sendable {
     public let estimate: StrengthEstimate?
     /// How to load the bar, when the lift takes plates.
     public let plates: PlateSolution?
+    /// Why the generator chose this. `nil` only if a plan is ever built without it.
+    public let score: CandidateScore?
+    public let estimatedMinutes: Double
 }
 
 /// The root view state.
@@ -89,6 +92,11 @@ public final class AppModel {
     /// ``RecordDetector``. Recomputed with everything else, so editing a mis-logged
     /// set correctly un-sets any record it wrongly earned.
     public private(set) var records: [PersonalRecord] = []
+
+    /// The generated plan behind ``plan`` — notes, unmet deficits, and the time
+    /// estimate. Kept so the UI can show what was left out rather than implying the
+    /// session covers everything.
+    public private(set) var generated: GeneratedWorkout?
 
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
@@ -184,7 +192,8 @@ public final class AppModel {
 
         activeSession = WorkoutSession(
             startedAt: asOf,
-            title: "Workout",
+            // Named from what it trains, which the generator works out.
+            title: generated.map { GeneratedWorkout.title(for: $0.picks) } ?? "Workout",
             entries: entries,
             bodyweightKg: profile.bodyweightKg,
             origin: .generated
@@ -354,21 +363,23 @@ public final class AppModel {
     /// the exercises the most recent session used, and prescribe each one properly
     /// through ``ProgressionEngine``. The prescriptions are real; only the exercise
     /// *selection* is a placeholder, and it is labelled as such in the UI.
+    /// Today's plan, from the generator.
+    ///
+    /// Exercise *selection* is `WorkoutGenerator`'s; the load, reps, and rationale on
+    /// each pick are `ProgressionEngine`'s, which the generator already called. The
+    /// extra work here is only what the UI needs on top: the 1RM estimate and the
+    /// plate breakdown.
     private func buildPlan() -> [PlannedExercise] {
-        let recent = sessions
-            .filter { $0.startedAt <= asOf }
-            .sorted { $0.startedAt > $1.startedAt }
+        let workout = WorkoutGenerator.generate(
+            profile: profile, history: sessions, catalog: catalog,
+            recovery: recovery, asOf: asOf
+        )
+        generated = workout
 
-        guard let latest = recent.first else { return [] }
-
-        return latest.exerciseIDs.compactMap { id -> PlannedExercise? in
-            guard let exercise = catalog.exercise(id: id) else { return nil }
-            let prescription = ProgressionEngine.prescribe(
-                exercise: exercise, history: sessions, profile: profile,
-                catalog: catalog, recovery: recovery, asOf: asOf
-            )
+        return workout.picks.map { pick in
+            let exercise = pick.exercise
             let last = ProgressionEngine.lastPerformance(
-                of: id, in: sessions, before: asOf
+                of: exercise.id, in: sessions, before: asOf
             )
 
             let estimate = last.flatMap { performance in
@@ -379,7 +390,8 @@ public final class AppModel {
             }
 
             let plates: PlateSolution? = {
-                guard exercise.loadStyle.usesPlatesPerSide, let weight = prescription.weightKg
+                guard exercise.loadStyle.usesPlatesPerSide,
+                      let weight = pick.prescription.weightKg
                 else { return nil }
                 let bar = exercise.loadStyle == .barbell ? profile.equipment.barbellKg : 0
                 return PlateMath.solve(
@@ -389,10 +401,12 @@ public final class AppModel {
 
             return PlannedExercise(
                 exercise: exercise,
-                prescription: prescription,
+                prescription: pick.prescription,
                 lastPerformed: last?.date,
                 estimate: estimate,
-                plates: plates
+                plates: plates,
+                score: pick.score,
+                estimatedMinutes: pick.estimatedMinutes
             )
         }
     }

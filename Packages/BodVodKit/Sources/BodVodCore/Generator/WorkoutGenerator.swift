@@ -59,7 +59,7 @@ public struct GeneratedWorkout: Sendable {
     }
 
     /// A name from what the session actually trains, rather than "Workout".
-    static func title(for picks: [WorkoutPick]) -> String {
+    public static func title(for picks: [WorkoutPick]) -> String {
         let regions = picks
             .flatMap(\.exercise.regions)
             .reduce(into: [BodyRegion: Int]()) { counts, region in

@@ -14,6 +14,8 @@ public struct ActiveWorkoutView: View {
     /// When the current rest period ends. Drives the countdown.
     @State private var restEndsAt: Date?
     @State private var isFinishing = false
+    /// Discard is armed by the first tap and committed by the second.
+    @State private var isConfirmingDiscard = false
     @State private var reportedRPE: Double = 7
 
     public init(model: AppModel) {
@@ -217,11 +219,33 @@ public struct ActiveWorkoutView: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                         .disabled(session.completedSetCount == 0)
-                    Button("Discard") { model.cancelWorkout() }
+                    if isConfirmingDiscard {
+                        Button("Discard \(session.completedSetCount) logged sets") {
+                            model.cancelWorkout()
+                            isConfirmingDiscard = false
+                            restEndsAt = nil
+                        }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .tint(Theme.statusCritical)
+                        Button("Keep") { isConfirmingDiscard = false }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    } else {
+                        Button("Discard") { isConfirmingDiscard = true }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
                 }
-                if session.completedSetCount == 0 {
+                if isConfirmingDiscard {
+                    // Nothing has been written to disk yet, so there is nothing to
+                    // recover from — which is exactly why this asks twice.
+                    Text("This throws the workout away. It has not been saved, so it "
+                        + "cannot be recovered.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.statusCritical)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if session.completedSetCount == 0 {
                     Text("Log at least one set before finishing.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))

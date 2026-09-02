@@ -60,6 +60,22 @@ public final class AppModel {
     /// debug than one that can say why.
     public let catalogError: String?
 
+    /// Where history lives. `any WorkoutStore` rather than a concrete type so this
+    /// target never learns whether that is SQLite, memory, or something later —
+    /// which is also why `BodVodUI` does not depend on `BodVodStore`.
+    public let store: any WorkoutStore
+
+    /// The workout in progress, if there is one.
+    ///
+    /// The same `WorkoutSession` type as history: a generated workout is sets with
+    /// `isCompleted == false` holding prescribed values, and logging fills in what
+    /// actually happened. One type means the UI never reconciles a "planned" model
+    /// against an "actual" one.
+    public private(set) var activeSession: WorkoutSession?
+
+    /// Set when a save fails, so the UI can say so instead of pretending it worked.
+    public private(set) var storeError: String?
+
     // MARK: Derived
 
     public private(set) var fatigue: FatigueState
@@ -70,25 +86,224 @@ public final class AppModel {
     public private(set) var recalibrated: RecoveryProfile
 
     public init(
+        store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
                                            bodyweightKg: 78),
-        asOf: Date = SampleData.reference,
-        loadSampleHistory: Bool = true
+        asOf: Date = SampleData.reference
     ) {
         let result = ExerciseCatalog.bundledResult
         catalog = result.catalog
         catalogError = result.error
+        self.store = store
 
         self.profile = profile
         self.asOf = asOf
         recovery = RecoveryProfile(profile: profile)
-        sessions = loadSampleHistory
-            ? SampleData.history(catalog: result.catalog, endingAt: asOf)
-            : []
+        sessions = []
 
         fatigue = .fresh(asOf: asOf)
         recalibrated = RecoveryProfile(profile: profile)
         recompute()
+    }
+
+    // MARK: Loading
+
+    /// Load everything from the store, seeding sample history the first time.
+    ///
+    /// Seeding writes the sample sessions to the store rather than holding them in
+    /// memory, so persistence is genuinely exercised from the first launch: quit,
+    /// reopen, and it is the same data because it was really saved.
+    public func load() async {
+        do {
+            var stored = try await store.loadSessions()
+
+            if stored.isEmpty {
+                let seed = SampleData.history(catalog: catalog, endingAt: asOf)
+                try await store.save(sessions: seed)
+                stored = seed
+            }
+
+            if let storedProfile = try await store.loadProfile() {
+                profile = storedProfile
+            } else {
+                try await store.save(profile: profile)
+            }
+
+            if let storedRecovery = try await store.loadRecoveryProfile() {
+                recovery = storedRecovery
+            } else {
+                try await store.save(recovery: recovery)
+            }
+
+            // Assigned last: `sessions` has a `didSet` that recomputes everything,
+            // so setting it after the profile avoids computing twice with a stale one.
+            sessions = stored
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+        }
+    }
+
+    /// Persist the profile and recovery settings. Called from the settings screen.
+    public func saveSettings() async {
+        do {
+            try await store.save(profile: profile)
+            try await store.save(recovery: recovery)
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+        }
+    }
+
+    // MARK: The active workout
+
+    /// Turn today's plan into a workout of prescribed, uncompleted sets.
+    public func startWorkout() {
+        guard activeSession == nil, !plan.isEmpty else { return }
+
+        let entries = plan.enumerated().map { index, planned in
+            ExerciseEntry(
+                exerciseID: planned.exercise.id,
+                order: index,
+                sets: (0..<planned.prescription.sets).map { _ in
+                    SetRecord(
+                        kind: .working,
+                        reps: planned.prescription.reps,
+                        weightKg: planned.prescription.weightKg ?? 0,
+                        isCompleted: false
+                    )
+                },
+                targetRestSeconds: planned.prescription.restSeconds
+            )
+        }
+
+        activeSession = WorkoutSession(
+            startedAt: asOf,
+            title: "Workout",
+            entries: entries,
+            bodyweightKg: profile.bodyweightKg,
+            origin: .generated
+        )
+    }
+
+    /// Edit a set that has not been logged yet.
+    public func update(
+        setID: UUID,
+        inEntry entryID: UUID,
+        reps: Int? = nil,
+        weightKg: Double? = nil,
+        rir: Double? = nil
+    ) {
+        mutate(setID: setID, inEntry: entryID) { record in
+            if let reps { record.reps = max(0, reps) }
+            if let weightKg { record.weightKg = max(0, weightKg) }
+            if let rir { record.rir = rir }
+        }
+    }
+
+    /// Mark a set done, stamping when it happened.
+    ///
+    /// `asOf` is used as "now" rather than `Date()` so the demo stays coherent — the
+    /// sample history is laid out relative to a fixed reference instant, and mixing
+    /// in the real wall clock would put today's sets years after it.
+    public func completeSet(setID: UUID, inEntry entryID: UUID) {
+        mutate(setID: setID, inEntry: entryID) { record in
+            record.isCompleted = true
+            record.completedAt = self.asOf
+        }
+    }
+
+    /// Undo a logged set.
+    public func uncompleteSet(setID: UUID, inEntry entryID: UUID) {
+        mutate(setID: setID, inEntry: entryID) { record in
+            record.isCompleted = false
+            record.completedAt = nil
+        }
+    }
+
+    /// Add another set to an exercise, copying the last one's prescription.
+    public func addSet(toEntry entryID: UUID) {
+        guard var session = activeSession,
+              let entryIndex = session.entries.firstIndex(where: { $0.id == entryID })
+        else { return }
+
+        let template = session.entries[entryIndex].sets.last
+        session.entries[entryIndex].sets.append(
+            SetRecord(
+                kind: .working,
+                reps: template?.reps ?? 8,
+                weightKg: template?.weightKg ?? 0,
+                isCompleted: false
+            )
+        )
+        activeSession = session
+    }
+
+    private func mutate(
+        setID: UUID,
+        inEntry entryID: UUID,
+        _ change: (inout SetRecord) -> Void
+    ) {
+        guard var session = activeSession,
+              let entryIndex = session.entries.firstIndex(where: { $0.id == entryID }),
+              let setIndex = session.entries[entryIndex].sets.firstIndex(where: { $0.id == setID })
+        else { return }
+
+        change(&session.entries[entryIndex].sets[setIndex])
+        activeSession = session
+    }
+
+    /// Finish and save. Sessions with nothing logged are discarded rather than
+    /// saved empty — an abandoned workout is not training history.
+    public func finishWorkout(sessionRPE: Double?) async {
+        guard var session = activeSession else { return }
+
+        guard session.completedSetCount > 0 else {
+            activeSession = nil
+            return
+        }
+
+        session.endedAt = asOf
+        session.sessionRPE = sessionRPE
+        // Prescribed-but-never-logged sets are dropped: keeping them would leave
+        // uncompleted sets in history, and every engine accessor filters on
+        // `isCompleted` anyway, so they would be invisible dead weight.
+        for index in session.entries.indices {
+            session.entries[index].sets.removeAll { !$0.isCompleted }
+        }
+        session.entries.removeAll { $0.sets.isEmpty }
+
+        do {
+            try await store.save(session: session)
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+        }
+
+        activeSession = nil
+        sessions.append(session)
+    }
+
+    /// Throw the workout away without saving.
+    public func cancelWorkout() {
+        activeSession = nil
+    }
+
+    /// Delete every stored session and start again from sample data.
+    public func resetToSampleData() async {
+        do {
+            try await store.deleteEverything()
+            let seed = SampleData.history(catalog: catalog, endingAt: SampleData.reference)
+            try await store.save(sessions: seed)
+            try await store.save(profile: profile)
+            try await store.save(recovery: recovery)
+            activeSession = nil
+            asOf = SampleData.reference
+            sessions = seed
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+        }
     }
 
     // MARK: Recomputation

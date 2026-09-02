@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "BodVodCore", targets: ["BodVodCore"]),
         .library(name: "BodVodSecurity", targets: ["BodVodSecurity"]),
         .library(name: "BodVodUI", targets: ["BodVodUI"]),
+        .library(name: "BodVodStore", targets: ["BodVodStore"]),
     ],
     targets: [
         // Pure Swift. Foundation only. No UI, no Apple-platform-exclusive APIs.
@@ -31,6 +32,17 @@ let package = Package(
             name: "BodVodSecurity",
             dependencies: ["BodVodCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // Hand-rolled SQLite. A separate target for the same reason BodVodSecurity
+        // is one: `BodVodCore` imports nothing but Foundation, and linking a C
+        // library into it would end that. The `WorkoutStore` protocol and its
+        // in-memory implementation live in Core; only this concrete driver needs
+        // sqlite3, so only this target links it.
+        .target(
+            name: "BodVodStore",
+            dependencies: ["BodVodCore"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         // SwiftUI. The "shell" layer from ARCHITECTURE.md: it translates engine
         // values into observable state and draws them. Deliberately a separate
@@ -50,14 +62,14 @@ let package = Package(
         // once an app target exists.
         .executableTarget(
             name: "BodVodDemo",
-            dependencies: ["BodVodUI", "BodVodCore"],
+            dependencies: ["BodVodUI", "BodVodCore", "BodVodStore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // Command Line Tools ship neither XCTest nor swift-testing, so tests
         // run through this executable harness instead of `swift test`.
         .executableTarget(
             name: "BodVodTestRunner",
-            dependencies: ["BodVodCore", "BodVodSecurity"],
+            dependencies: ["BodVodCore", "BodVodSecurity", "BodVodStore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

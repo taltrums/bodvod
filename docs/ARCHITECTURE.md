@@ -1,8 +1,8 @@
 # Architecture
 
 Reflects what exists today: the domain model, exercise catalog, strength maths,
-recovery model, and progression engine. Sections describing later layers are
-marked as planned — they are design intent, not code.
+recovery model, progression engine, persistence, and the SwiftUI layer. Sections
+describing later layers are marked as planned — they are design intent, not code.
 
 ## The one decision everything else follows from
 
@@ -31,11 +31,23 @@ an acceptable price for a testable core.
 
 ```
 BodVodCore ──────────► nothing (Foundation only)
-BodVodSecurity ──────► BodVodCore (namespace only so far)
-BodVodTestRunner ────► both
+BodVodSecurity ──────► BodVodCore                    (namespace only so far)
+BodVodStore ─────────► BodVodCore  + libsqlite3
+BodVodUI ────────────► BodVodCore  + SwiftUI
+BodVodDemo ──────────► BodVodUI, BodVodCore, BodVodStore
+BodVodTestRunner ────► BodVodCore, BodVodSecurity, BodVodStore
 ```
 
-Dependencies point one way. `BodVodCore` never learns about crypto or UI.
+Dependencies point one way. `BodVodCore` never learns about crypto, storage, or UI.
+
+Each external dependency is quarantined in exactly one target: SwiftUI in `BodVodUI`,
+`libsqlite3` in `BodVodStore`, platform crypto in `BodVodSecurity`. That is what
+keeps Core compilable and testable with nothing but the Command Line Tools — and
+why 108 tests run with no Xcode installed.
+
+Note what is *absent*: `BodVodUI` does not depend on `BodVodStore`. The UI knows
+only the `WorkoutStore` protocol, and `BodVodDemo` — the app host — picks the
+concrete implementation. Swapping storage touches one file.
 
 ## Model
 
@@ -343,6 +355,51 @@ Status colour never carries meaning alone: every status mark ships with a symbol
 *and* a word. The heatmap also has a table view, since a colour-encoded chart must
 be readable without colour.
 
+## Persistence
+
+`WorkoutStore` is a protocol in `BodVodCore`, with `InMemoryWorkoutStore` beside it
+for tests. The SQLite driver lives in a **separate target**, `BodVodStore`, for the
+same reason `BodVodSecurity` is separate: Core imports nothing but `Foundation`, and
+linking a C library into it would end that. Only `BodVodStore` links `sqlite3`.
+
+Hand-rolled SQLite, not SwiftData — whose macros would make the core un-compilable
+without Xcode — and not CloudKit, which would mean data leaving the device. SQLite
+ships with the OS, so there is still no third-party dependency to audit.
+
+`BodVodUI` depends on the protocol only, never on `BodVodStore`. The app host picks
+the concrete store, so swapping it later touches one file.
+
+### Sessions are JSON payloads with their dates lifted out
+
+Not a normalised sessions/entries/sets schema, deliberately:
+
+- **The engine always consumes whole sessions.** `FatigueModel`,
+  `VolumeAccounting`, and `ProgressionEngine` each walk the complete list, so there
+  is no query a normalised schema would enable and this one does not.
+- **The JSON shape is already the export format**, already schema-versioned, and
+  already covered by round-trip tests. Normalising means a second encoding of the
+  same model, kept in step by hand.
+- **`started_at` and `ended_at` are still real indexed columns**, so date-range
+  queries are real queries rather than a full scan and filter.
+
+The moment a feature needs to query *inside* a session — "every set above 90% of
+estimated max" — is the moment to normalise, and the payload can migrate into tables
+then.
+
+Two schema versions exist and move independently: `PRAGMA user_version` versions the
+*database layout*, `BodVod.schemaVersion` versions the *encoded model*. Adding a
+table is not a change to the payload format. A file from a newer layout is **refused**
+rather than half-read.
+
+WAL journalling and `synchronous=FULL`: a training log is written a few times a
+minute at most, so there is nothing to gain by risking the last write, and a crash
+mid-write must not cost months of history.
+
+The raw `sqlite3` handle is owned by a small `SQLiteHandle` class rather than held
+directly by the actor. An actor's `deinit` is nonisolated and cannot touch
+non-Sendable isolated state — which a bare `OpaquePointer?` is — so without an owner
+the actor could not close its own database.
+
 ## Testing
 
 `swift test` cannot run — the Command Line Tools toolchain ships neither `XCTest`
@@ -369,10 +426,6 @@ Not written yet. Recorded here so the intent is not lost.
 - **Generator** — scores candidates on volume deficit, freshness, equipment,
   pattern balance, staleness, and stimulus-to-fatigue, then selects under a time
   budget, emitting a human-readable rationale per pick.
-- **Persistence** — a `WorkoutStore` protocol with an in-memory implementation for
-  tests and hand-rolled SQLite for real use. Deliberately not SwiftData, whose
-  macros would make the core un-compilable without Xcode, and not CloudKit, which
-  would mean data leaving the device.
 
 ### On the training numbers
 

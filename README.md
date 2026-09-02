@@ -10,8 +10,8 @@ commercial app can't.
 ## Status
 
 Early. This repository contains **the domain model, exercise catalog, strength
-maths, recovery model, and progression engine** — the workout generator and the
-app itself are not written yet.
+maths, recovery model, progression engine, persistence, and a SwiftUI
+interface** — the workout generator and the iOS app itself are not written yet.
 
 What's here:
 
@@ -26,13 +26,15 @@ What's here:
   your reported session RPE
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
-- A test harness and 97 test cases covering the model, catalog integrity, and
-  the engine maths
+- Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
+  work survives quitting
+- A test harness and 108 test cases covering the model, catalog integrity, the
+  engine maths, and persistence round-trips
 
-`make test` passes **97 cases / 5345 assertions**.
+`make test` passes **108 cases / 5400 assertions**.
 
-Not written yet: the workout generator, persistence, export/import, and both UI
-layers.
+Not written yet: the workout generator, export/import, and the iOS and watchOS
+app targets.
 
 ## Building
 
@@ -69,10 +71,16 @@ class of bug worth catching.
 make app        # opens the SwiftUI interface in a macOS window
 ```
 
-Five screens — Today, Recovery, Volume, Exercises, Settings — driven by real
-engine output over six weeks of generated sample history. Change the goal,
-experience level, or equipment in Settings and every other tab recomputes; scrub
-the clock forward on Recovery to watch fatigue decay on its half-life.
+Six screens — Today, Workout, Recovery, Volume, Exercises, Settings — driven by
+real engine output over six weeks of sample history. Start a workout, log sets
+with reps, load, and RIR, and watch fatigue, weekly volume, and the next
+prescription respond. Change the goal, experience level, or equipment in Settings
+and every tab recomputes; scrub the clock forward on Recovery to watch fatigue
+decay on its half-life.
+
+History is seeded from sample data on first launch but **written to SQLite**, so
+anything you log is really saved. The file lives at
+`~/Library/Application Support/BodVod/bodvod.sqlite`.
 
 **Xcode is not required for this.** SwiftUI compiles against the Command Line
 Tools macOS SDK, so `BodVodUI` is real, and `BodVodDemo` is a thin macOS host for
@@ -100,6 +108,7 @@ Packages/BodVodKit/
 │   ├── Strength/               e1RM estimation, plate maths
 │   ├── Recovery/               fatigue axes, volume landmarks, per-user tuning
 │   └── Progression/            what to lift next, and why
+├── Sources/BodVodStore/        hand-rolled SQLite; the only target linking it
 ├── Sources/BodVodUI/           SwiftUI: the only target that imports it
 ├── Sources/BodVodDemo/         macOS host so the UI can be run without Xcode
 ├── Sources/BodVodSecurity/     namespace only; implementation comes later

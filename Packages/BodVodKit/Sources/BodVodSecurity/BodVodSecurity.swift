@@ -9,7 +9,7 @@ import Foundation
 /// testable and makes the code that touches secrets small enough to read in
 /// one sitting, which is the whole point of a security boundary.
 ///
-/// Implementation lands in M4. See `docs/SECURITY.md` for the design.
+/// Not implemented yet. See `docs/SECURITY.md` for the design.
 public enum BodVodSecurity {
     /// Format version of the `.bodvod` encrypted archive container.
     ///

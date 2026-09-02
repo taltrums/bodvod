@@ -1,0 +1,445 @@
+import BodVodCore
+import BodVodStore
+import Foundation
+
+// Persistence tests.
+//
+// The harness is synchronous, so async store calls are bridged with a small
+// semaphore helper. Not elegant, but real: the alternative is an async harness,
+// which is a bigger change than these tests justify, and the bridge is confined
+// to this file.
+
+/// Run an async throwing operation from a synchronous test body.
+private func waitFor<T: Sendable>(
+    timeout: TimeInterval = 10,
+    _ operation: @escaping @Sendable () async throws -> T
+) throws -> T {
+    let box = ResultBox<T>()
+    let semaphore = DispatchSemaphore(value: 0)
+    Task {
+        do {
+            box.store(.success(try await operation()))
+        } catch {
+            box.store(.failure(error))
+        }
+        semaphore.signal()
+    }
+    guard semaphore.wait(timeout: .now() + timeout) == .success else {
+        throw StoreError.operationFailed("timed out after \(timeout)s")
+    }
+    return try box.take().get()
+}
+
+/// A lock-guarded slot, so the value can cross the Task boundary legally.
+private final class ResultBox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result: Result<T, Error>?
+
+    func store(_ value: Result<T, Error>) {
+        lock.lock()
+        result = value
+        lock.unlock()
+    }
+
+    func take() throws -> Result<T, Error> {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let result else {
+            throw StoreError.operationFailed("no result recorded")
+        }
+        return result
+    }
+}
+
+/// A fresh path in the temp directory, deleted by the caller.
+private func temporaryStoreURL() -> URL {
+    FileManager.default.temporaryDirectory
+        .appendingPathComponent("bodvod-tests-\(UUID().uuidString)")
+        .appendingPathComponent("store.sqlite")
+}
+
+private func removeStore(at url: URL) {
+    try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+}
+
+private let storeEpoch = Date(timeIntervalSince1970: 1_750_000_000)
+
+private func sampleSession(
+    daysAgo: Double,
+    exerciseID: String = "barbell-bench-press",
+    reps: Int = 8,
+    weightKg: Double = 100,
+    rpe: Double? = 7
+) -> WorkoutSession {
+    let start = storeEpoch.addingTimeInterval(-daysAgo * 24 * 3600)
+    return WorkoutSession(
+        startedAt: start,
+        endedAt: start.addingTimeInterval(3600),
+        title: "Session",
+        entries: [
+            ExerciseEntry(
+                exerciseID: exerciseID,
+                order: 0,
+                sets: [
+                    SetRecord(kind: .warmup, reps: 10, weightKg: weightKg * 0.5, rir: 5,
+                              isCompleted: true, completedAt: start),
+                    SetRecord(kind: .working, reps: reps, weightKg: weightKg, rir: 2,
+                              isCompleted: true, completedAt: start.addingTimeInterval(300)),
+                ]
+            )
+        ],
+        bodyweightKg: 78,
+        sessionRPE: rpe,
+        origin: .generated
+    )
+}
+
+let storeSuite = TestSuite(
+    "Store",
+    [
+        // MARK: - In-memory
+
+        TestCase("in-memory store round-trips sessions") { t in
+            let store = InMemoryWorkoutStore()
+            let session = sampleSession(daysAgo: 2)
+
+            try waitFor { try await store.save(session: session) }
+            let loaded = try waitFor { try await store.loadSessions() }
+
+            t.expectEqual(loaded.count, 1, "one session saved")
+            t.expectEqual(loaded.first?.id, session.id, "same id back")
+            t.expectEqual(loaded.first?.entries.count, 1, "entry survived")
+            t.expectEqual(loaded.first?.entries.first?.sets.count, 2, "both sets survived")
+        },
+
+        TestCase("in-memory store can be made to fail on demand") { t in
+            // An error path that cannot be triggered is an error path that is never
+            // really tested, so the fake can be told to break.
+            let store = InMemoryWorkoutStore()
+            try waitFor { await store.setFailure(.operationFailed("injected")) }
+
+            var threw = false
+            do {
+                _ = try waitFor { try await store.loadSessions() }
+            } catch {
+                threw = true
+            }
+            t.expect(threw, "an injected failure must surface")
+
+            try waitFor { await store.setFailure(nil) }
+            let loaded = try waitFor { try await store.loadSessions() }
+            t.expectEqual(loaded.count, 0, "and clearing it restores normal service")
+        },
+
+        // MARK: - SQLite
+
+        TestCase("data survives closing and reopening the database") { t in
+            // The whole point of persistence. Two separate store instances over one
+            // file, with the first closed before the second opens.
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+
+            let sessions = [
+                sampleSession(daysAgo: 9, reps: 8, weightKg: 95),
+                sampleSession(daysAgo: 2, reps: 10, weightKg: 100),
+            ]
+            let profile = UserProfile(
+                goal: .strength, experience: .advanced, units: .imperial,
+                sessionMinutes: 75, daysPerWeek: 5, bodyweightKg: 81,
+                priorityMuscles: [.sideDelts], recoveryScale: 1.4
+            )
+            let recovery = RecoveryProfile(
+                muscleHalfLifeHours: [.quads: 42], systemicHalfLifeHours: 30, scale: 1.4
+            )
+
+            do {
+                let store = try SQLiteWorkoutStore(url: url)
+                try waitFor { try await store.save(sessions: sessions) }
+                try waitFor { try await store.save(profile: profile) }
+                try waitFor { try await store.save(recovery: recovery) }
+                try waitFor { await store.close() }
+            }
+
+            let reopened = try SQLiteWorkoutStore(url: url)
+            let loaded = try waitFor { try await reopened.loadSessions() }
+            t.expectEqual(loaded.count, 2, "both sessions came back")
+            // Oldest first, as documented.
+            t.expect(
+                (loaded.first?.startedAt ?? .distantFuture)
+                    < (loaded.last?.startedAt ?? .distantPast),
+                "sessions are ordered oldest first"
+            )
+            t.expectEqual(loaded.first?.id, sessions[0].id, "the older one leads")
+
+            guard let restoredProfile = try waitFor({ try await reopened.loadProfile() }) else {
+                t.fail("profile did not survive")
+                return
+            }
+            t.expectEqual(restoredProfile.goal, .strength, "goal survived")
+            t.expectEqual(restoredProfile.experience, .advanced, "experience survived")
+            t.expectEqual(restoredProfile.units, .imperial, "units survived")
+            t.expectClose(restoredProfile.bodyweightKg ?? -1, 81, "bodyweight survived")
+            t.expectClose(restoredProfile.recoveryScale, 1.4, "recovery scale survived")
+            t.expect(
+                restoredProfile.priorityMuscles.contains(.sideDelts),
+                "priority muscles survived"
+            )
+
+            guard let restoredRecovery = try waitFor({
+                try await reopened.loadRecoveryProfile()
+            }) else {
+                t.fail("recovery profile did not survive")
+                return
+            }
+            t.expectClose(restoredRecovery.scale, 1.4, "scale survived")
+            t.expectClose(
+                restoredRecovery.muscleHalfLifeHours[.quads] ?? -1, 42,
+                "per-muscle override survived"
+            )
+            try waitFor { await reopened.close() }
+        },
+
+        TestCase("every field of a session survives the trip") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            let original = sampleSession(daysAgo: 1, reps: 6, weightKg: 82.5, rpe: 8.5)
+            try waitFor { try await store.save(session: original) }
+            guard let back = try waitFor({ try await store.loadSessions() }).first else {
+                t.fail("nothing came back")
+                return
+            }
+
+            t.expectEqual(back.id, original.id, "id")
+            t.expectEqual(back.title, original.title, "title")
+            t.expectClose(back.sessionRPE ?? -1, 8.5, "session RPE")
+            t.expectClose(back.bodyweightKg ?? -1, 78, "bodyweight")
+            t.expectEqual(back.origin, original.origin, "origin")
+            // Dates go through ISO-8601, so sub-second precision is not preserved;
+            // a second of tolerance is the honest assertion.
+            t.expect(
+                abs(back.startedAt.timeIntervalSince(original.startedAt)) < 1,
+                "started at survived"
+            )
+            t.expect(back.endedAt != nil, "ended at survived")
+
+            guard let entry = back.entries.first else {
+                t.fail("entry lost")
+                return
+            }
+            t.expectEqual(entry.exerciseID, "barbell-bench-press", "exercise slug")
+            t.expectEqual(entry.sets.count, 2, "set count")
+            // The warmup must still be a warmup — if kind were lost it would start
+            // counting toward volume.
+            t.expectEqual(entry.sets.first?.kind, .warmup, "warmup stayed a warmup")
+            t.expectEqual(entry.sets.last?.kind, .working, "working stayed working")
+            t.expectClose(entry.sets.last?.weightKg ?? -1, 82.5, "the half kilo survived")
+            t.expectClose(entry.sets.last?.rir ?? -1, 2, "RIR survived")
+            t.expectEqual(back.completedSetCount, 2, "both sets still count as completed")
+        },
+
+        TestCase("saving the same session twice updates rather than duplicates") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            var session = sampleSession(daysAgo: 1)
+            // Bound to a `let` before each save: a `var` cannot be captured by the
+            // `@Sendable` closure that carries it across to the actor.
+            let firstWrite = session
+            try waitFor { try await store.save(session: firstWrite) }
+
+            // Logging another set mid-workout means saving the same session again.
+            session.entries[0].sets.append(
+                SetRecord(kind: .working, reps: 7, weightKg: 100, rir: 1,
+                          isCompleted: true, completedAt: storeEpoch)
+            )
+            session.sessionRPE = 9
+            let secondWrite = session
+            try waitFor { try await store.save(session: secondWrite) }
+
+            let loaded = try waitFor { try await store.loadSessions() }
+            t.expectEqual(loaded.count, 1, "still one session, not two")
+            t.expectEqual(loaded.first?.entries.first?.sets.count, 3, "the new set is there")
+            t.expectClose(loaded.first?.sessionRPE ?? -1, 9, "and the updated RPE")
+        },
+
+        TestCase("deleting removes one session and leaves the rest") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            let keep = sampleSession(daysAgo: 5)
+            let drop = sampleSession(daysAgo: 3)
+            try waitFor { try await store.save(sessions: [keep, drop]) }
+            t.expectEqual(try waitFor { try await store.sessionCount() }, 2, "two saved")
+
+            try waitFor { try await store.deleteSession(id: drop.id) }
+            let left = try waitFor { try await store.loadSessions() }
+            t.expectEqual(left.count, 1, "one left")
+            t.expectEqual(left.first?.id, keep.id, "and it is the right one")
+
+            // Deleting something absent is not an error — it is already true.
+            try waitFor { try await store.deleteSession(id: UUID()) }
+            t.expectEqual(try waitFor { try await store.sessionCount() }, 1, "still one")
+        },
+
+        TestCase("date-range queries are resolved in SQL") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            try waitFor {
+                try await store.save(sessions: [
+                    sampleSession(daysAgo: 30),
+                    sampleSession(daysAgo: 5),
+                    sampleSession(daysAgo: 1),
+                ])
+            }
+
+            let week = try waitFor {
+                try await store.loadSessions(
+                    from: storeEpoch.addingTimeInterval(-7 * 24 * 3600),
+                    to: storeEpoch
+                )
+            }
+            t.expectEqual(week.count, 2, "only the two inside the window")
+
+            let none = try waitFor {
+                try await store.loadSessions(
+                    from: storeEpoch.addingTimeInterval(-100 * 24 * 3600),
+                    to: storeEpoch.addingTimeInterval(-60 * 24 * 3600)
+                )
+            }
+            t.expect(none.isEmpty, "an empty window returns nothing, not everything")
+        },
+
+        TestCase("deleting everything really does") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+
+            try waitFor { try await store.save(sessions: [sampleSession(daysAgo: 2)]) }
+            try waitFor { try await store.save(profile: UserProfile()) }
+            try waitFor { try await store.save(recovery: .default) }
+
+            try waitFor { try await store.deleteEverything() }
+            t.expectEqual(try waitFor { try await store.sessionCount() }, 0, "no sessions")
+            t.expect(
+                try waitFor { try await store.loadProfile() } == nil, "no profile"
+            )
+            t.expect(
+                try waitFor { try await store.loadRecoveryProfile() } == nil, "no recovery profile"
+            )
+
+            // And it survives a reopen — the delete was committed, not just in memory.
+            try waitFor { await store.close() }
+            let reopened = try SQLiteWorkoutStore(url: url)
+            t.expectEqual(
+                try waitFor { try await reopened.sessionCount() }, 0,
+                "still empty after reopening"
+            )
+            try waitFor { await reopened.close() }
+        },
+
+        TestCase("an empty store reads as empty, not as an error") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            t.expect(try waitFor { try await store.loadSessions() }.isEmpty, "no sessions")
+            t.expect(try waitFor { try await store.loadProfile() } == nil, "no profile yet")
+            t.expect(
+                try waitFor { try await store.loadRecoveryProfile() } == nil,
+                "no recovery profile yet"
+            )
+        },
+
+        TestCase("a closed store refuses work instead of crashing") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            try waitFor { await store.close() }
+
+            var threw = false
+            do {
+                _ = try waitFor { try await store.loadSessions() }
+            } catch {
+                threw = true
+            }
+            t.expect(threw, "using a closed store throws")
+
+            // Closing twice must be safe — otherwise deinit after an explicit close
+            // would double-free the handle.
+            try waitFor { await store.close() }
+            t.expect(true, "closing twice is safe")
+        },
+
+        TestCase("the engine runs off restored data identically") { t in
+            // The real check: persistence is only correct if the engine cannot tell
+            // the difference between fresh and reloaded sessions.
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            let catalog = ExerciseCatalog.bundled
+            let original = [
+                sampleSession(daysAgo: 6, reps: 8, weightKg: 95),
+                sampleSession(daysAgo: 2, reps: 12, weightKg: 100),
+            ]
+            try waitFor { try await store.save(sessions: original) }
+            let restored = try waitFor { try await store.loadSessions() }
+
+            let before = FatigueModel.state(
+                at: storeEpoch, sessions: original, catalog: catalog
+            )
+            let after = FatigueModel.state(
+                at: storeEpoch, sessions: restored, catalog: catalog
+            )
+            t.expectClose(after.systemic, before.systemic, tolerance: 1e-6, "systemic fatigue")
+            t.expectClose(
+                after.fatigue(for: .chest), before.fatigue(for: .chest),
+                tolerance: 1e-6, "chest fatigue"
+            )
+
+            let volumeBefore = VolumeAccounting.trailingWeek(
+                sessions: original, catalog: catalog, endingAt: storeEpoch
+            )
+            let volumeAfter = VolumeAccounting.trailingWeek(
+                sessions: restored, catalog: catalog, endingAt: storeEpoch
+            )
+            t.expectClose(
+                volumeAfter[.chest] ?? -1, volumeBefore[.chest] ?? -2,
+                tolerance: 1e-6, "weekly chest volume"
+            )
+
+            guard let bench = catalog.exercise(id: "barbell-bench-press") else {
+                t.fail("catalog is missing the bench press")
+                return
+            }
+            let profile = UserProfile()
+            let prescriptionBefore = ProgressionEngine.prescribe(
+                exercise: bench, history: original, profile: profile,
+                catalog: catalog, asOf: storeEpoch
+            )
+            let prescriptionAfter = ProgressionEngine.prescribe(
+                exercise: bench, history: restored, profile: profile,
+                catalog: catalog, asOf: storeEpoch
+            )
+            t.expectEqual(prescriptionAfter.reason, prescriptionBefore.reason, "same reason")
+            t.expectEqual(prescriptionAfter.reps, prescriptionBefore.reps, "same reps")
+            t.expectClose(
+                prescriptionAfter.weightKg ?? -1, prescriptionBefore.weightKg ?? -2,
+                tolerance: 1e-9, "same load"
+            )
+            t.note("prescription after reload: \(prescriptionAfter.summary())")
+        },
+    ]
+)

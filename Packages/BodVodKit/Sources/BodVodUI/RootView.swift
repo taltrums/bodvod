@@ -12,11 +12,12 @@ public struct RootView: View {
     @State private var tab: Tab = .today
 
     enum Tab: String, Hashable, CaseIterable {
-        case today, recovery, volume, catalog, settings
+        case today, workout, recovery, volume, catalog, settings
 
         var title: String {
             switch self {
             case .today: "Today"
+            case .workout: "Workout"
             case .recovery: "Recovery"
             case .volume: "Volume"
             case .catalog: "Exercises"
@@ -27,6 +28,7 @@ public struct RootView: View {
         var symbolName: String {
             switch self {
             case .today: "figure.strengthtraining.traditional"
+            case .workout: "checklist"
             case .recovery: "waveform.path.ecg"
             case .volume: "chart.bar"
             case .catalog: "list.bullet"
@@ -59,11 +61,15 @@ public struct RootView: View {
         // near-black surface, and every status colour clears 3:1 there rather than
         // two of them needing the icon-and-label fallback to stay readable.
         .preferredColorScheme(.dark)
+        // Load once, on appear. `task` rather than `onAppear` so the async store
+        // read is structured and cancelled with the view.
+        .task { await model.load() }
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {
         switch tab {
         case .today: TodayView(model: model)
+        case .workout: ActiveWorkoutView(model: model)
         case .recovery: RecoveryView(model: model)
         case .volume: VolumeView(model: model)
         case .catalog: CatalogView(model: model)
@@ -162,11 +168,17 @@ public struct SettingsView: View {
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
 
-                    Button("Apply the RPE-recalibrated value") {
-                        model.recovery = model.recalibrated
+                    HStack(spacing: 8) {
+                        Button("Apply the RPE-recalibrated value") {
+                            model.recovery = model.recalibrated
+                            Task { await model.saveSettings() }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Button("Save") { Task { await model.saveSettings() } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
 
                 group("About this build") {
@@ -175,12 +187,24 @@ public struct SettingsView: View {
                     detail("Exercises", "\(model.catalog.count)")
                     detail("Sessions loaded", "\(model.sessions.count)")
                     Text(
-                        "History here is generated sample data — persistence is not "
-                            + "built yet, so nothing you change is saved."
+                        "History starts as generated sample data, but it is written to "
+                            + "the store on first launch — anything you log from here is "
+                            + "really saved and survives quitting."
                     )
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+                    if let error = model.storeError {
+                        NoticeBanner(
+                            text: "Store error: \(error)",
+                            symbolName: "exclamationmark.triangle"
+                        )
+                    }
+                    Button("Delete everything and reseed sample data") {
+                        Task { await model.resetToSampleData() }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
             }
             .padding(Theme.gutter)

@@ -29,6 +29,7 @@ public struct TodayView: View {
                         + "count, and rationale below is real output from the "
                         + "progression engine."
                 )
+                startControls
                 summary
                 plan
             }
@@ -61,6 +62,38 @@ public struct TodayView: View {
                     symbolName: "exclamationmark.triangle.fill"
                 )
             }
+        }
+    }
+
+    /// Starting a workout is the primary action on this screen, so it sits above
+    /// the summary rather than under the plan.
+    @ViewBuilder private var startControls: some View {
+        if let active = model.activeSession {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Workout in progress")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    Text("\(active.completedSetCount) sets logged so far")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                }
+                Spacer()
+                Image(systemName: "arrow.right.circle.fill")
+                    .foregroundStyle(Theme.accent.resolve(scheme))
+            }
+            .card(padding: 12)
+        } else {
+            Button {
+                model.startWorkout()
+            } label: {
+                Label("Start this workout", systemImage: "play.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(model.plan.isEmpty)
         }
     }
 

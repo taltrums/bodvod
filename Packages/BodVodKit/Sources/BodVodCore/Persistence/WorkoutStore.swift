@@ -60,6 +60,11 @@ public protocol WorkoutStore: Sendable {
     func loadRecoveryProfile() async throws -> RecoveryProfile?
     func save(recovery: RecoveryProfile) async throws
 
+    /// Saved workout templates.
+    func loadTemplates() async throws -> [WorkoutTemplate]
+    func save(template: WorkoutTemplate) async throws
+    func deleteTemplate(id: UUID) async throws
+
     /// Push anything pending to durable storage and compact whatever the
     /// implementation defers.
     ///
@@ -102,6 +107,7 @@ public actor InMemoryWorkoutStore: WorkoutStore {
     private var sessions: [UUID: WorkoutSession] = [:]
     private var profile: UserProfile?
     private var recovery: RecoveryProfile?
+    private var templates: [UUID: WorkoutTemplate] = [:]
 
     /// Set to have every operation throw, so error paths can be tested. Nothing
     /// exercises a failure branch that cannot be triggered.
@@ -156,9 +162,25 @@ public actor InMemoryWorkoutStore: WorkoutStore {
         self.recovery = recovery
     }
 
+    public func loadTemplates() async throws -> [WorkoutTemplate] {
+        try checkInjectedFailure()
+        return templates.values.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    public func save(template: WorkoutTemplate) async throws {
+        try checkInjectedFailure()
+        templates[template.id] = template
+    }
+
+    public func deleteTemplate(id: UUID) async throws {
+        try checkInjectedFailure()
+        templates[id] = nil
+    }
+
     public func deleteEverything() async throws {
         try checkInjectedFailure()
         sessions.removeAll()
+        templates.removeAll()
         profile = nil
         recovery = nil
     }

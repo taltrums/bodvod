@@ -98,6 +98,9 @@ public final class AppModel {
     /// session covers everything.
     public private(set) var generated: GeneratedWorkout?
 
+    /// Saved templates, most recently used first.
+    public private(set) var templates: [WorkoutTemplate] = []
+
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
@@ -147,6 +150,8 @@ public final class AppModel {
             } else {
                 try await store.save(recovery: recovery)
             }
+
+            templates = try await store.loadTemplates()
 
             // Assigned last: `sessions` has a `didSet` that recomputes everything,
             // so setting it after the profile avoids computing twice with a stale one.
@@ -198,6 +203,84 @@ public final class AppModel {
             bodyweightKg: profile.bodyweightKg,
             origin: .generated
         )
+    }
+
+    // MARK: Templates
+
+    /// Templates ordered for display: most recently used first, then newest.
+    public var templatesForDisplay: [WorkoutTemplate] {
+        templates.sorted {
+            ($0.lastUsedAt ?? $0.createdAt) > ($1.lastUsedAt ?? $1.createdAt)
+        }
+    }
+
+    /// Save the workout in progress as a reusable template.
+    ///
+    /// Captures the shape only — which exercises, in what order, for how many sets.
+    /// Loads are deliberately not stored; see ``WorkoutTemplate``.
+    @discardableResult
+    public func saveActiveWorkoutAsTemplate(named name: String) async -> Bool {
+        guard let session = activeSession, !session.entries.isEmpty else { return false }
+        let template = WorkoutTemplate.capturing(session, name: name, createdAt: asOf)
+        guard !template.isEmpty else { return false }
+        return await save(template: template)
+    }
+
+    @discardableResult
+    public func save(template: WorkoutTemplate) async -> Bool {
+        do {
+            try await store.save(template: template)
+            templates = try await store.loadTemplates()
+            storeError = nil
+            return true
+        } catch {
+            storeError = String(describing: error)
+            return false
+        }
+    }
+
+    public func deleteTemplate(id: UUID) async {
+        do {
+            try await store.deleteTemplate(id: id)
+            templates = try await store.loadTemplates()
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+        }
+    }
+
+    /// Start a workout from a template.
+    ///
+    /// Loads come from the progression engine as it stands today, not from whatever they
+    /// were when the template was written — so the same template gets harder as you do.
+    public func startWorkout(from template: WorkoutTemplate) async {
+        guard activeSession == nil else { return }
+
+        let session = template.instantiate(
+            profile: profile, history: sessions, catalog: catalog,
+            recovery: recovery, asOf: asOf
+        )
+        guard !session.entries.isEmpty else {
+            storeError = "Nothing in \"\(template.name)\" is available with your current "
+                + "equipment and exclusions."
+            return
+        }
+        activeSession = session
+
+        // Record the use so the list can lead with what is actually used.
+        var touched = template
+        touched.lastUsedAt = asOf
+        await save(template: touched)
+    }
+
+    /// How many of a template's exercises are currently unavailable — equipment sold,
+    /// muscle excluded, exercise gone from the catalog. Surfaced so a template that has
+    /// quietly rotted says so.
+    public func unavailableCount(in template: WorkoutTemplate) -> Int {
+        template.items.count { item in
+            guard let exercise = catalog.exercise(id: item.exerciseID) else { return true }
+            return !profile.permits(exercise)
+        }
     }
 
     /// Start an empty workout you build yourself.

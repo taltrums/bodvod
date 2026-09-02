@@ -370,6 +370,36 @@ that question unanswerable. It survives export, and the engine otherwise treats 
 identically: freestyle work counts toward volume, fatigue, and records like anything
 else.
 
+### Saved routines
+
+`WorkoutTemplate` — "my push day", reusable. `SessionOrigin.template(templateID:)` had
+been in the model since M1 waiting for it.
+
+**A template stores the shape, never the loads.** That is the whole design. Freezing
+weights in would mean a routine written in January still prescribing January's numbers
+in June, quietly capping progress at whatever you could lift when you wrote it — and
+progressive overload is the point of the app. So a template records which exercises, in
+what order, for how many sets, and `ProgressionEngine` supplies the load fresh on every
+use. The consequence is intended: **the same routine gets harder on its own.**
+
+The template's stored rep target is a *fallback*, used only when an exercise has no
+history and the engine therefore declines to prescribe a load at all.
+
+Capturing a session records what was **performed**, not what was prescribed — save a
+workout where you dropped the fifth set and the routine says four sets, because that is
+what you are choosing to repeat.
+
+Routines rot: equipment gets sold, muscles get injured, custom exercises get deleted.
+Unavailable items are **skipped rather than forced**, `order` is renumbered densely so
+no gap is left, and the UI counts them up front — "2 of 5 unavailable right now" — rather
+than silently handing back a shorter workout than the name implies.
+
+Stored as one JSON array under a single `settings` key rather than in a table of their
+own. Same reasoning as sessions-as-payloads and stronger: templates number in the
+handful, are always read wholesale, and enable no new query — so a table would buy a
+schema migration and nothing else. The moment one needs to ask "which routines use the
+deadlift", that is when to promote them.
+
 ### Charts
 
 Three encodings, each picked from the data's job rather than by taste:

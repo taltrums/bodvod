@@ -466,6 +466,136 @@ let progressionSuite = TestSuite(
             t.expectGreater(strength.targetRIR, hypertrophy.targetRIR, "strength stays further out")
         },
 
+        // MARK: - Templates
+
+        TestCase("a template supplies the shape and the engine supplies the load") { t in
+            // The central design decision. Freezing weights into a template would cap
+            // your progress at whatever you could lift when you wrote it.
+            let history = [
+                logged("prog-bench", sets: 3, reps: 12, weightKg: 100, rir: 3, at: daysAgo(3))
+            ]
+            let template = WorkoutTemplate(
+                name: "Bench day",
+                // Deliberately different from what the engine will decide, so it is
+                // visible which one won.
+                items: [TemplateItem(exerciseID: "prog-bench", order: 0, sets: 5, reps: 20)],
+                createdAt: daysAgo(30)
+            )
+
+            let session = template.instantiate(
+                profile: UserProfile(), history: history, catalog: progCatalog, asOf: now
+            )
+
+            guard let entry = session.entries.first else {
+                t.fail("no entry produced")
+                return
+            }
+            t.expectEqual(entry.sets.count, 5, "the template decides how many sets")
+            t.expectEqual(entry.sets.first?.reps, 6, "but the engine decides the reps")
+            t.expectClose(
+                entry.sets.first?.weightKg ?? -1, 102.5, tolerance: 0.0001,
+                "and the load, from today's history rather than the template"
+            )
+            t.expectEqual(session.origin, .template(templateID: template.id), "origin recorded")
+            t.expectEqual(session.title, "Bench day", "named after the routine")
+            t.expectEqual(session.completedSetCount, 0, "nothing starts logged")
+        },
+
+        TestCase("a template falls back to its own reps with no history") { t in
+            // With nothing logged the engine declines to invent a load, so the
+            // template's stored rep target is the only guidance there is.
+            let template = WorkoutTemplate(
+                name: "First session",
+                items: [TemplateItem(exerciseID: "prog-bench", order: 0, sets: 3, reps: 10)],
+                createdAt: now
+            )
+            let session = template.instantiate(
+                profile: UserProfile(), history: [], catalog: progCatalog, asOf: now
+            )
+            t.expectEqual(session.entries.first?.sets.first?.reps, 10, "the template's reps")
+            t.expectClose(
+                session.entries.first?.sets.first?.weightKg ?? -1, 0,
+                "and no load, as with any first session"
+            )
+        },
+
+        TestCase("a template skips what is no longer available") { t in
+            // Routines rot: equipment gets sold, muscles get injured.
+            let template = WorkoutTemplate(
+                name: "Mixed",
+                items: [
+                    TemplateItem(exerciseID: "prog-bench", order: 0),
+                    TemplateItem(exerciseID: "prog-push-up", order: 1),
+                    TemplateItem(exerciseID: "no-such-exercise", order: 2),
+                ],
+                createdAt: now
+            )
+
+            let bodyweightOnly = UserProfile(equipment: .bodyweightOnly)
+            let session = template.instantiate(
+                profile: bodyweightOnly, history: [], catalog: progCatalog, asOf: now
+            )
+
+            t.expectEqual(session.entries.count, 1, "only the push-up survives")
+            t.expectEqual(session.entries.first?.exerciseID, "prog-push-up")
+            // Order is renumbered densely rather than leaving a gap where the bench was.
+            t.expectEqual(session.entries.first?.order, 0, "order stays dense")
+        },
+
+        TestCase("capturing a session records what was done, not what was planned") { t in
+            // Five sets prescribed, four performed. The routine should say four.
+            let session = WorkoutSession(
+                startedAt: daysAgo(1),
+                endedAt: now,
+                entries: [
+                    ExerciseEntry(
+                        exerciseID: "prog-bench", order: 0,
+                        sets: (0..<5).map { index in
+                            SetRecord(
+                                kind: .working, reps: 8, weightKg: 100, rir: 1,
+                                isCompleted: index < 4,
+                                completedAt: index < 4 ? daysAgo(1) : nil
+                            )
+                        }
+                    )
+                ]
+            )
+
+            let template = WorkoutTemplate.capturing(session, name: "Bench", createdAt: now)
+            t.expectEqual(template.items.count, 1, "one exercise")
+            t.expectEqual(template.items.first?.sets, 4, "four sets, not the five prescribed")
+            t.expectEqual(template.name, "Bench", "named")
+        },
+
+        TestCase("template names and sizes are bounded") { t in
+            let blank = WorkoutTemplate(name: "   ", items: [], createdAt: now)
+            t.expectEqual(blank.name, "Untitled", "blank names get a fallback")
+
+            let long = WorkoutTemplate(
+                name: String(repeating: "x", count: 500), items: [], createdAt: now
+            )
+            t.expect(
+                long.name.count <= WorkoutTemplate.maximumNameLength,
+                "name bounded, got \(long.name.count)"
+            )
+
+            let many = WorkoutTemplate(
+                name: "Everything",
+                items: (0..<50).map { TemplateItem(exerciseID: "prog-bench", order: $0) },
+                createdAt: now
+            )
+            t.expect(
+                many.items.count <= WorkoutTemplate.maximumItems,
+                "items bounded, got \(many.items.count)"
+            )
+            // Renumbered densely regardless of the input ordering.
+            t.expectEqual(many.items.map(\.order), Array(0..<many.items.count), "order dense")
+
+            let bounded = TemplateItem(exerciseID: "prog-bench", order: 0, sets: 999, reps: 999)
+            t.expect(bounded.sets <= 20, "sets bounded, got \(bounded.sets)")
+            t.expect(bounded.reps <= 100, "reps bounded, got \(bounded.reps)")
+        },
+
         TestCase("every reason explains itself") { t in
             for reason in ProgressionReason.allCases {
                 t.expect(!reason.displayName.isEmpty, "\(reason.rawValue) has no display name")

@@ -392,6 +392,91 @@ let storeSuite = TestSuite(
             try waitFor { await store.close() }
         },
 
+        // MARK: - Templates
+
+        TestCase("templates round-trip and survive a reopen") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+
+            let template = WorkoutTemplate(
+                name: "Push day",
+                items: [
+                    TemplateItem(exerciseID: "barbell-bench-press", order: 0, sets: 4, reps: 6),
+                    TemplateItem(exerciseID: "dumbbell-shoulder-press", order: 1, sets: 3, reps: 10),
+                ],
+                createdAt: storeEpoch
+            )
+
+            do {
+                let store = try SQLiteWorkoutStore(url: url)
+                try waitFor { try await store.save(template: template) }
+                try waitFor { await store.close() }
+            }
+
+            let reopened = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await reopened.close() } }
+            let loaded = try waitFor { try await reopened.loadTemplates() }
+
+            t.expectEqual(loaded.count, 1, "the template came back")
+            guard let back = loaded.first else { return }
+            t.expectEqual(back.id, template.id, "same id")
+            t.expectEqual(back.name, "Push day", "name survived")
+            t.expectEqual(back.items.count, 2, "both items survived")
+            t.expectEqual(back.items.first?.sets, 4, "set count survived")
+            t.expectEqual(back.items.first?.reps, 6, "rep target survived")
+            t.expectEqual(back.exerciseIDs, ["barbell-bench-press", "dumbbell-shoulder-press"],
+                          "order preserved")
+        },
+
+        TestCase("saving a template twice updates rather than duplicating") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            var template = WorkoutTemplate(
+                name: "Leg day",
+                items: [TemplateItem(exerciseID: "barbell-back-squat", order: 0)],
+                createdAt: storeEpoch
+            )
+            // Bound to a `let` first: a `var` cannot cross into the `@Sendable` closure.
+            let original = template
+            try waitFor { try await store.save(template: original) }
+
+            template.name = "Leg day (heavy)"
+            let renamed = template
+            try waitFor { try await store.save(template: renamed) }
+
+            let loaded = try waitFor { try await store.loadTemplates() }
+            t.expectEqual(loaded.count, 1, "still one template, not two")
+            t.expectEqual(loaded.first?.name, "Leg day (heavy)", "the rename applied")
+
+            try waitFor { try await store.deleteTemplate(id: renamed.id) }
+            t.expect(
+                try waitFor { try await store.loadTemplates() }.isEmpty, "and it deletes"
+            )
+        },
+
+        TestCase("deleting everything removes templates too") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            try waitFor {
+                try await store.save(template: WorkoutTemplate(
+                    name: "Anything",
+                    items: [TemplateItem(exerciseID: "barbell-back-squat", order: 0)],
+                    createdAt: storeEpoch
+                ))
+            }
+            try waitFor { try await store.deleteEverything() }
+            t.expect(
+                try waitFor { try await store.loadTemplates() }.isEmpty,
+                "templates are part of \"delete everything\""
+            )
+        },
+
         TestCase("an empty store reads as empty, not as an error") { t in
             let url = temporaryStoreURL()
             defer { removeStore(at: url) }

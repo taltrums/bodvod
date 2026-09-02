@@ -24,6 +24,8 @@ What's here:
 - A three-axis recovery model — per-muscle, systemic, and per-joint fatigue
   decaying independently — plus weekly volume landmarks that recalibrate against
   your reported session RPE
+- Saved routines that keep the exercises and sets but not the weights, so the same
+  routine gets harder as you do
 - A daily "how do you feel" report and rest-day override — the one input that is not
   your training log, since the app reads no health data
 - Double progression autoregulated by reps in reserve, which explains every
@@ -82,8 +84,8 @@ make app        # opens the SwiftUI interface in a macOS window
 
 Six screens — Today, Workout, Recovery, Volume, Exercises, Settings — driven by
 real engine output over six weeks of sample history. Today's session is generated — exercises chosen from what you owe and
-have recovered from, each with the reason it was picked. Start it, or build your own session from the
-catalog instead. Log sets with reps, load, and RIR, and watch fatigue, weekly volume, records, and the next
+have recovered from, each with the reason it was picked. Start it, build your own session from the
+catalog instead, or save a workout as a reusable routine. Log sets with reps, load, and RIR, and watch fatigue, weekly volume, records, and the next
 prescription respond. Change the goal, experience level, or equipment in Settings
 and every tab recomputes; scrub the clock forward on Recovery to watch fatigue
 decay on its half-life.

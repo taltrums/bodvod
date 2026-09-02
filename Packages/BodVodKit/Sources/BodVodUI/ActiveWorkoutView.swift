@@ -40,6 +40,7 @@ public struct ActiveWorkoutView: View {
                     finishControls(session)
                 } else {
                     empty
+                    TemplatesSection(model: model)
                 }
             }
             .padding(Theme.gutter)
@@ -342,6 +343,13 @@ public struct ActiveWorkoutView: View {
                     Text("Log at least one set before finishing.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                }
+
+                // Offered here rather than at the start: saving a routine should capture
+                // what you actually did, including the set you dropped.
+                if !session.entries.isEmpty, !isConfirmingDiscard {
+                    Divider().overlay(Theme.gridline.resolve(scheme))
+                    SaveAsTemplateControl(model: model)
                 }
             }
         }

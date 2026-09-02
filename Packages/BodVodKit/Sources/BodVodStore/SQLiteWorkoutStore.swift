@@ -380,6 +380,33 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         try saveSetting("recovery", recovery)
     }
 
+    // MARK: Templates
+    //
+    // Stored as a single JSON array under one settings key rather than in a table of
+    // their own. Same reasoning as sessions-as-payloads, and stronger here: templates
+    // number in the handful, are always read wholesale, and there is no query a table
+    // would enable. Using the existing `settings` table also means no schema migration
+    // for a feature that adds no new access pattern.
+    //
+    // If templates ever need to be queried individually — "which templates use the
+    // deadlift" — that is the point to promote them to a table.
+
+    public func loadTemplates() async throws -> [WorkoutTemplate] {
+        let stored = try loadSetting("templates", as: [WorkoutTemplate].self) ?? []
+        return stored.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    public func save(template: WorkoutTemplate) async throws {
+        var all = try await loadTemplates().filter { $0.id != template.id }
+        all.append(template)
+        try saveSetting("templates", all.sorted { $0.createdAt < $1.createdAt })
+    }
+
+    public func deleteTemplate(id: UUID) async throws {
+        let remaining = try await loadTemplates().filter { $0.id != id }
+        try saveSetting("templates", remaining)
+    }
+
     public func deleteEverything() async throws {
         let db = try db()
         try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")

@@ -23,11 +23,14 @@ public struct TodayView: View {
                         symbolName: "exclamationmark.triangle"
                     )
                 }
+                ReadinessRow(model: model)
                 generatorNotes
                 startControls
                 summary
                 plan
                 recordsSection
+                // Where the loads are actually being prescribed, not buried in a licence.
+                LimitationsNotice(isCompact: true)
             }
             .padding(Theme.gutter)
         }

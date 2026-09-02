@@ -31,6 +31,11 @@ private let testCurl = Exercise(
 private let recoveryCatalog = ExerciseCatalog(exercises: [testSquat, testCurl])
 
 private let epoch = Date(timeIntervalSince1970: 1_700_000_000)
+/// Readable stand-in for "the moment being evaluated" in the readiness cases.
+private let now = epoch.addingTimeInterval(48 * 3600)
+private func hoursAgo(_ hours: Double) -> Date {
+    now.addingTimeInterval(-hours * 3600)
+}
 
 private func session(
     exerciseID: String,
@@ -348,6 +353,155 @@ let recoverySuite = TestSuite(
                 t.expectClose(state.readiness(for: muscle), 1.0, tolerance: 1e-12)
             }
             t.expectClose(state.systemicReadiness, 1.0, tolerance: 1e-12)
+        },
+
+        // MARK: - Self-reported readiness
+
+        TestCase("a poor self-report raises fatigue, a good one lowers it") { t in
+            // The only channel through which anything outside the training log reaches
+            // the model. The app measures nothing about your body, so if you slept badly
+            // this is the one way it can know.
+            let workout = session(
+                exerciseID: "test-squat", sets: 4, reps: 8, weightKg: 100, at: hoursAgo(20)
+            )
+            let at = now
+
+            func systemic(_ multiplier: Double) -> Double {
+                FatigueModel.state(
+                    at: at, sessions: [workout], catalog: recoveryCatalog,
+                    selfReportedMultiplier: multiplier
+                ).systemic
+            }
+
+            let wrecked = systemic(1.6)
+            let normal = systemic(1.0)
+            let great = systemic(0.85)
+
+            t.expectGreater(wrecked, normal, "reporting wrecked reads as more fatigued")
+            t.expectGreater(normal, great, "reporting great reads as less")
+
+            // Still a legal fatigue value — the multiplier applies before saturation.
+            for value in [wrecked, normal, great] {
+                t.expect(value >= 0 && value <= 1, "out of range: \(value)")
+            }
+
+            // Absent report means no information, not bad news.
+            t.expectClose(
+                FatigueModel.state(
+                    at: at, sessions: [workout], catalog: recoveryCatalog
+                ).systemic,
+                normal, tolerance: 1e-12, "the default is neutral"
+            )
+        },
+
+        TestCase("an extreme multiplier cannot push fatigue out of range") { t in
+            let heavy = session(
+                exerciseID: "test-squat", sets: 20, reps: 8, weightKg: 150, rir: 0,
+                at: hoursAgo(1)
+            )
+            for multiplier in [0.0, 0.5, 1.0, 2.0, 99.0, -5.0, Double.nan] {
+                let state = FatigueModel.state(
+                    at: now, sessions: [heavy], catalog: recoveryCatalog,
+                    selfReportedMultiplier: multiplier
+                )
+                t.expect(
+                    state.systemic >= 0 && state.systemic <= 1 && state.systemic.isFinite,
+                    "multiplier \(multiplier) produced \(state.systemic)"
+                )
+                for muscle in Muscle.allCases {
+                    let value = state.fatigue(for: muscle)
+                    t.expect(
+                        value >= 0 && value <= 1 && value.isFinite,
+                        "multiplier \(multiplier), \(muscle.rawValue): \(value)"
+                    )
+                }
+            }
+        },
+
+        TestCase("readiness reports are one per day, bounded, and clamped") { t in
+            var reports: [ReadinessReport] = []
+            let today = ReadinessReport(day: now, feeling: 2)
+            reports = reports.upserting(today)
+            t.expectEqual(reports.count, 1, "filed")
+
+            // Filing again for the same day replaces rather than duplicating.
+            reports = reports.upserting(ReadinessReport(day: now, feeling: 5))
+            t.expectEqual(reports.count, 1, "still one report for today")
+            t.expectEqual(reports.report(on: now)?.feeling, 5, "the newer one won")
+
+            // Out-of-range feelings are clamped.
+            t.expectEqual(ReadinessReport(day: now, feeling: 99).feeling, 5, "clamped high")
+            t.expectEqual(ReadinessReport(day: now, feeling: -3).feeling, 1, "clamped low")
+
+            // Bounded, so the profile record cannot grow forever.
+            for day in 0..<(ReadinessReport.retentionDays + 20) {
+                reports = reports.upserting(
+                    ReadinessReport(day: hoursAgo(Double(day) * 24 + 24), feeling: 3)
+                )
+            }
+            t.expect(
+                reports.count <= ReadinessReport.retentionDays,
+                "retained \(reports.count), limit \(ReadinessReport.retentionDays)"
+            )
+
+            // A neutral report says nothing the model would not have assumed.
+            t.expect(ReadinessReport(day: now, feeling: 3).isNeutral, "3 with no rest day")
+            t.expect(!ReadinessReport(day: now, feeling: 1).isNeutral, "1 is not neutral")
+            t.expect(
+                !ReadinessReport(day: now, feeling: 3, isRestDay: true).isNeutral,
+                "a rest day is never neutral"
+            )
+        },
+
+        TestCase("a declared rest day is honoured, not scored around") { t in
+            let profile = UserProfile(
+                readinessReports: [ReadinessReport(day: now, feeling: 3, isRestDay: true)]
+            )
+            t.expect(profile.isRestDay(now), "the profile reports a rest day")
+
+            let workout = WorkoutGenerator.generate(
+                profile: profile, history: [], catalog: ExerciseCatalog.bundled, asOf: now
+            )
+            t.expect(workout.isEmpty, "no exercises are planned")
+            t.expect(
+                workout.notes.contains { $0.contains("rest day") },
+                "and it says why: \(workout.notes)"
+            )
+
+            // Without the rest day, the same profile gets a session.
+            let training = UserProfile()
+            t.expect(
+                !WorkoutGenerator.generate(
+                    profile: training, history: [], catalog: ExerciseCatalog.bundled, asOf: now
+                ).isEmpty,
+                "an ordinary day still produces a workout"
+            )
+        },
+
+        TestCase("readiness survives a profile round trip") { t in
+            let profile = UserProfile(
+                readinessReports: [
+                    ReadinessReport(day: now, feeling: 2, isRestDay: true, note: "slept badly")
+                ]
+            )
+            let data = try JSONEncoder().encode(profile)
+            let decoded = try JSONDecoder().decode(UserProfile.self, from: data)
+
+            guard let report = decoded.readiness(on: now) else {
+                t.fail("the report did not survive")
+                return
+            }
+            t.expectEqual(report.feeling, 2, "feeling survived")
+            t.expect(report.isRestDay, "rest day survived")
+            t.expectEqual(report.note, "slept badly", "note survived")
+            t.expectClose(decoded.fatigueMultiplier(on: now), 1.30, "multiplier applies")
+
+            // An old profile with no reports at all decodes to neutral.
+            let legacy = try JSONDecoder().decode(
+                UserProfile.self, from: Data(#"{"goal":"hypertrophy"}"#.utf8)
+            )
+            t.expect(legacy.readinessReports.isEmpty, "no reports")
+            t.expectClose(legacy.fatigueMultiplier(on: now), 1.0, "and so neutral")
         },
 
         // MARK: - Volume landmarks

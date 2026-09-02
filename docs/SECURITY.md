@@ -173,6 +173,14 @@ from anywhere. Therefore:
 - Full validation *before* anything is written, so a partial import cannot leave
   the database half-migrated.
 
+### What the app does not know — surfaced in the UI
+
+The app reads no health data and has no way to know a movement is contraindicated for
+someone. That limitation is stated **in the interface**, not only here and in `LICENSE`:
+a compact note on the Today screen where loads are actually prescribed, and the full
+version in Settings. Someone reading a licence file before their first workout is not
+who a disclaimer needs to reach.
+
 ### HealthKit ⬜
 
 Opt-in, minimal scopes: read bodyweight, write workouts. Nothing implicit, nothing

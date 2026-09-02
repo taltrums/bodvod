@@ -24,6 +24,8 @@ What's here:
 - A three-axis recovery model — per-muscle, systemic, and per-joint fatigue
   decaying independently — plus weekly volume landmarks that recalibrate against
   your reported session RPE
+- A daily "how do you feel" report and rest-day override — the one input that is not
+  your training log, since the app reads no health data
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
 - A workout generator that scores candidates on volume deficit, freshness, pattern

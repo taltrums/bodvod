@@ -112,8 +112,31 @@ public enum WorkoutGenerator {
         recovery: RecoveryProfile = .default,
         asOf date: Date
     ) -> GeneratedWorkout {
+        // A declared rest day is honoured outright, not scored around.
+        //
+        // The whole point of the setting is that you have decided, and a generator that
+        // answered "here are eight exercises anyway" would be ignoring the one explicit
+        // instruction it was given. Returned as an empty workout with the reason stated,
+        // rather than as a failure.
+        if profile.isRestDay(date) {
+            var restNotes = ["You marked today as a rest day."]
+            if let report = profile.readiness(on: date), let note = report.note,
+               !note.isEmpty {
+                restNotes.append(note)
+            }
+            return GeneratedWorkout(
+                generatedAt: date, picks: [], estimatedMinutes: 0,
+                budgetMinutes: profile.sessionMinutes,
+                unmetDeficits: [], notes: restNotes
+            )
+        }
+
         let fatigue = FatigueModel.state(
-            at: date, sessions: history, catalog: catalog, recovery: recovery
+            at: date, sessions: history, catalog: catalog, recovery: recovery,
+            // The self-report feeds selection: say you feel wrecked and every muscle
+            // reads as more fatigued, so the freshness axis steers toward lighter,
+            // less taxing work rather than the app insisting you are fine.
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -222,6 +245,15 @@ public enum WorkoutGenerator {
             notes.append(
                 "Capped at \(maximumExercises) exercises — past that a session stops "
                     + "being a workout and becomes a list."
+            )
+        }
+
+        if let report = profile.readiness(on: date), !report.isNeutral {
+            notes.append(
+                "You reported feeling \(report.displayName.lowercased()), so this session "
+                    + (report.fatigueMultiplier > 1
+                        ? "is built around what is freshest."
+                        : "leans into how recovered you are.")
             )
         }
 

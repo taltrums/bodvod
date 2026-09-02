@@ -231,6 +231,29 @@ to the published landmarks, which are quoted in direct sets. Sets referencing an
 exercise the catalog does not know are skipped rather than guessed at — a deleted
 custom exercise must not silently become volume for the wrong muscle.
 
+### The one input that is not the training log
+
+`ReadinessReport` — one question, five answers, once a day, never required.
+
+The app reads **no health data at all**: no HealthKit, no sleep, no resting heart rate,
+no HRV, no medical history. So the fatigue model is an *inference* from what you
+lifted, and this is the only channel through which reality can contradict it. A poor
+report multiplies accumulated fatigue by up to 1.6 before saturation — applied before
+rather than after, so the result stays inside 0…1 by construction and a bad morning
+cannot push an already-saturated axis past 1.
+
+The range is deliberately narrow, because a self-report is noisy and one bad morning
+should shade the plan rather than rewrite it. **Declaring a rest day is separate**, and
+the generator honours it outright instead of scoring around it — a generator that
+answered "here are eight exercises anyway" would be ignoring the one explicit
+instruction it was given.
+
+An absent report means *no information*, not bad news: the multiplier defaults to 1.0.
+
+One question rather than a wellness questionnaire, because eight sliders get filled in
+honestly for a week and then ignored — and the model would keep consuming stale input
+while trusting it, which is worse than not asking.
+
 `Recovery/RecoveryProfile.swift` makes all of it per-user, and
 `recalibrated(comparing:rate:)` moves the recovery scale toward reported session
 RPE: if the model says you are fresh and you keep reporting 9s, the model is

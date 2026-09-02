@@ -144,11 +144,21 @@ public enum FatigueModel {
     /// Sets logged in the future relative to `date` are ignored, so asking for a
     /// past state gives an honest answer rather than one contaminated by later
     /// workouts.
+    /// - Parameter selfReportedMultiplier: scales accumulated fatigue before it is
+    ///   saturated, from the user's daily self-report. 1.0 means no report, and
+    ///   therefore no adjustment. Applied *before* saturation so the result stays
+    ///   inside 0…1 by construction rather than needing another clamp — and so a poor
+    ///   report cannot push an already-saturated axis past 1.
+    ///
+    ///   This is the only place anything outside the training log influences the model.
+    ///   The app measures nothing about your body, so if you slept badly or are ill,
+    ///   this is the channel that says so.
     public static func state(
         at date: Date,
         sessions: [WorkoutSession],
         catalog: ExerciseCatalog,
-        recovery: RecoveryProfile = .default
+        recovery: RecoveryProfile = .default,
+        selfReportedMultiplier: Double = 1.0
     ) -> FatigueState {
         var muscleLoad: [Muscle: Double] = [:]
         var systemicLoad: Double = 0
@@ -195,10 +205,14 @@ public enum FatigueModel {
             }
         }
 
+        let multiplier = selfReportedMultiplier.isFinite
+            ? min(max(selfReportedMultiplier, 0.5), 2.0)
+            : 1.0
+
         return FatigueState(
-            muscle: muscleLoad.mapValues(saturate),
-            systemic: saturate(systemicLoad),
-            joint: jointLoad.mapValues(saturate),
+            muscle: muscleLoad.mapValues { saturate($0 * multiplier) },
+            systemic: saturate(systemicLoad * multiplier),
+            joint: jointLoad.mapValues { saturate($0 * multiplier) },
             asOf: date
         )
     }

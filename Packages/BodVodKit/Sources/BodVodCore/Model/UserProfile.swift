@@ -346,6 +346,14 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// reports in M2.
     public var recoveryScale: Double
 
+    /// Recent daily self-reports, newest first, bounded to
+    /// ``ReadinessReport/retentionDays``.
+    ///
+    /// Kept on the profile rather than given its own store table: they are tiny, they
+    /// are written whenever settings are, and a separate table would mean a protocol
+    /// change and a migration for a handful of integers.
+    public var readinessReports: [ReadinessReport]
+
     public init(
         goal: TrainingGoal = .hypertrophy,
         experience: ExperienceLevel = .intermediate,
@@ -357,7 +365,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         excludedExerciseIDs: Set<String> = [],
         excludedMuscles: Set<Muscle> = [],
         priorityMuscles: Set<Muscle> = [],
-        recoveryScale: Double = 1.0
+        recoveryScale: Double = 1.0,
+        readinessReports: [ReadinessReport] = []
     ) {
         self.goal = goal
         self.experience = experience
@@ -370,6 +379,9 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.excludedMuscles = excludedMuscles
         self.priorityMuscles = priorityMuscles
         self.recoveryScale = min(max(recoveryScale, 0.5), 2.0)
+        self.readinessReports = Array(
+            readinessReports.sorted { $0.day > $1.day }.prefix(ReadinessReport.retentionDays)
+        )
     }
 }
 
@@ -377,6 +389,7 @@ extension UserProfile {
     enum CodingKeys: String, CodingKey {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
+        case readinessReports
     }
 
     public init(from decoder: any Decoder) throws {
@@ -397,6 +410,8 @@ extension UserProfile {
         excludedMuscles = try c.decodeIfPresent(Set<Muscle>.self, forKey: .excludedMuscles) ?? []
         priorityMuscles = try c.decodeIfPresent(Set<Muscle>.self, forKey: .priorityMuscles) ?? []
         recoveryScale = try c.decodeIfPresent(Double.self, forKey: .recoveryScale) ?? 1.0
+        readinessReports = try c.decodeIfPresent(
+            [ReadinessReport].self, forKey: .readinessReports) ?? []
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range
@@ -413,6 +428,22 @@ extension UserProfile {
         // constraint rather than a preference.
         guard low <= high else { return exerciseRange }
         return RepRange(min: low, max: high)
+    }
+
+    /// Today's self-report, if one was filed.
+    public func readiness(on date: Date) -> ReadinessReport? {
+        readinessReports.report(on: date)
+    }
+
+    /// Fatigue multiplier for a given day. 1.0 when nothing was reported — an absent
+    /// report means "no information", not "I feel terrible".
+    public func fatigueMultiplier(on date: Date) -> Double {
+        readiness(on: date)?.fatigueMultiplier ?? 1.0
+    }
+
+    /// Whether the user has declared this a rest day.
+    public func isRestDay(_ date: Date) -> Bool {
+        readiness(on: date)?.isRestDay ?? false
     }
 
     /// Whether an exercise is allowed for this user, accounting for equipment,

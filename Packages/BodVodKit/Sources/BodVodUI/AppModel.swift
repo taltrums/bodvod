@@ -303,6 +303,30 @@ public final class AppModel {
         activeSession = nil
     }
 
+    /// Today's self-report, if one has been filed.
+    public var todayReadiness: ReadinessReport? {
+        profile.readiness(on: asOf)
+    }
+
+    /// File or replace today's self-report, and persist it.
+    ///
+    /// Assigning to `profile` recomputes the whole engine, so the plan and the heatmap
+    /// respond the moment the slider moves.
+    public func recordReadiness(feeling: Int, isRestDay: Bool, note: String? = nil) async {
+        let report = ReadinessReport(
+            day: asOf, feeling: feeling, isRestDay: isRestDay, note: note
+        )
+        profile.readinessReports = profile.readinessReports.upserting(report)
+        await saveSettings()
+    }
+
+    /// Withdraw today's report, returning to "no information".
+    public func clearReadiness() async {
+        let day = Calendar.current.startOfDay(for: asOf)
+        profile.readinessReports = profile.readinessReports.filter { $0.day != day }
+        await saveSettings()
+    }
+
     /// Fold deferred writes into the main database. Called when the app backgrounds.
     public func flush() async {
         do {
@@ -373,7 +397,8 @@ public final class AppModel {
     /// there is no cache-invalidation bug to have.
     private func recompute() {
         fatigue = FatigueModel.state(
-            at: asOf, sessions: sessions, catalog: catalog, recovery: recovery
+            at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
+            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf)
         )
         let weekly = VolumeAccounting.trailingWeek(
             sessions: sessions, catalog: catalog, endingAt: asOf

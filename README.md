@@ -185,20 +185,23 @@ wording of what that does and does not mean.
 
 **Copyright © Mohd Talha. All rights reserved.**
 
-**Free to use.** Download it, build it, train with it, keep your data. That costs
-nothing and always will.
+**The app is free to use.** Build it, train with it, keep your data. That costs
+nothing and always will. Personal use only — not for commercial use of any kind.
 
-**Not free to take.** No permission is granted to:
+**The code is not licensed to you.** You may read it and compile it to run your own
+copy. That is the extent of it. No permission is granted to:
 
-- redistribute this app or its source, modified or not
-- sell it, or any derivative of it, or bundle it into a paid product
+- modify, adapt, or build derivative works from it
+- reuse any part of it in another project
+- redistribute or mirror the app or its source, modified or not
+- sell it, or anything derived from it, or bundle it into a paid product
 - publish it to an app store under your own name
-- reuse the exercise catalog, the training model, or the engine in another product
+- reuse the exercise catalog, the training model, or the engine anywhere else
 
 The source is readable because you should be able to audit an app that holds your
-training history — not because it is up for grabs. "Source available" is not
-open source, and none of the usual open-source permissions apply here.
+training history — not because it is up for grabs. **Source available is not open
+source**, and none of the usual open-source permissions apply.
 
-Not accepting code contributions.
+See [LICENSE](LICENSE) for the full terms. Not accepting code contributions.
 
-If you want to use any part of this for something, ask.
+If you want to use any part of this for anything, ask.

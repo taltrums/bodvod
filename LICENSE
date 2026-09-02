@@ -1,0 +1,91 @@
+BodVod — Personal Use Licence
+Copyright © Mohd Talha. All rights reserved.
+
+This is proprietary software. It is NOT open source. Publishing the source here is
+so that anyone trusting this app with their training history can audit what it does
+with it — it does not place the code in the public domain and does not grant any of
+the permissions an open-source licence would.
+
+
+1. WHAT YOU MAY DO
+
+The licence granted here is to use the APP. It is not a licence to the code.
+
+You are granted a personal, non-exclusive, non-transferable, revocable licence to:
+
+  a. download and build this software for the sole purpose of running it on devices
+     you own or control — no binary is distributed yet, so building it is currently
+     the only way to run it, and that is the only reason compiling is permitted;
+  b. use the resulting app for your own personal training, indefinitely and free of
+     charge;
+  c. read the source code in order to audit what the app does with your data.
+
+No fee is required, ever, for any of the above.
+
+Nothing in this section grants any right to the source code itself beyond reading it
+and compiling it to run your own copy. In particular it grants no right to modify,
+adapt, reuse, or build anything else out of it.
+
+
+2. WHAT YOU MAY NOT DO
+
+Without prior written permission from the copyright holder, you may NOT:
+
+  a. use this software, or any part of it, for any commercial purpose;
+  b. modify, adapt, translate, reverse engineer, or create derivative works from
+     this software or its source code;
+  c. copy or reuse any portion of the source code, in any form, in any other work;
+  d. sell, rent, lease, sublicense, or otherwise charge for this software, its
+     source code, or anything derived from either;
+  e. distribute, publish, host, mirror, or share this software or its source code,
+     whether modified or unmodified, in whole or in part;
+  f. publish this software, or anything derived from it, to any app store,
+     marketplace, or distribution platform, under your name or any other;
+  g. incorporate any part of it into another product, service, or application,
+     commercial or otherwise. This expressly includes the exercise catalog data,
+     the training and recovery model, the workout generator, and the progression
+     engine, each of which is original work and separately protected;
+  h. remove, obscure, or alter this licence or any copyright notice.
+
+"Commercial purpose" includes use by or on behalf of a business, use in providing a
+paid service such as coaching or programming, and use in anything monetised by
+subscription, advertising, or sale.
+
+
+3. NO OTHER RIGHTS ARE GRANTED
+
+All rights not expressly granted in section 1 are reserved by the copyright holder.
+Nothing here transfers ownership of any copyright, trade mark, or other right.
+
+Contributions are not being accepted. Submitting one does not grant you any licence
+beyond section 1, nor create any obligation on the copyright holder.
+
+
+4. TERMINATION
+
+This licence terminates automatically and immediately if you breach any term of
+section 2. On termination you must stop using the software and destroy your copies.
+
+
+5. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE
+LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+6. NOT MEDICAL ADVICE
+
+This software produces training suggestions from population-level estimates in the
+strength and hypertrophy literature. They are not measurements of you, and they are
+not medical advice. Training carries risk of injury. You use it at your own risk and
+remain responsible for your own decisions. Consult a qualified professional where
+appropriate.
+
+
+7. PERMISSIONS
+
+Anything outside section 1 requires written permission. Ask.

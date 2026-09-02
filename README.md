@@ -9,8 +9,9 @@ commercial app can't.
 
 ## Status
 
-Early. This repository currently contains **the domain model and exercise
-catalog only** — the training engine and the app itself are not written yet.
+Early. This repository contains **the domain model, exercise catalog, strength
+maths, and recovery model** — the workout generator and the app itself are not
+written yet.
 
 What's here:
 
@@ -18,12 +19,18 @@ What's here:
 - 21 muscles, 47 equipment types, 31 movement patterns
 - A 177-exercise catalog, hand-tagged with muscle contributions, equipment
   requirements, movement pattern, skill level, and coaching cues
-- A test harness and 32 test cases covering the model and catalog integrity
+- e1RM estimation blending three formulas with a confidence band, and plate
+  maths that never prescribes a weight you cannot load
+- A three-axis recovery model — per-muscle, systemic, and per-joint fatigue
+  decaying independently — plus weekly volume landmarks that recalibrate against
+  your reported session RPE
+- A test harness and 74 test cases covering the model, catalog integrity, and
+  the engine maths
 
-`make test` passes **32 cases / 2008 assertions**.
+`make test` passes **74 cases / 4574 assertions**.
 
-Not written yet: strength math, the fatigue and recovery model, the workout
-generator, progression logic, persistence, export/import, and both UI layers.
+Not written yet: the workout generator, progression logic, persistence,
+export/import, and both UI layers.
 
 ## Building
 
@@ -68,14 +75,17 @@ resolved.
 Packages/BodVodKit/
 ├── Sources/BodVodCore/         pure Swift, Foundation only
 │   ├── Model/                  muscles, equipment, exercises, sets, sessions, profile
-│   └── Catalog/                exercise library + JSON resources
+│   ├── Catalog/                exercise library + JSON resources
+│   ├── Strength/               e1RM estimation, plate maths
+│   └── Recovery/               fatigue axes, volume landmarks, per-user tuning
 ├── Sources/BodVodSecurity/     namespace only; implementation comes later
 └── Sources/BodVodTestRunner/   test harness and suites
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the layers fit and why,
-and [docs/SECURITY.md](docs/SECURITY.md) for the threat model and what is and is
-not protected yet.
+[docs/DATA-FORMAT.md](docs/DATA-FORMAT.md) for the on-disk and export rules, and
+[docs/SECURITY.md](docs/SECURITY.md) for the threat model and what is and is not
+protected yet.
 
 ## Design notes
 

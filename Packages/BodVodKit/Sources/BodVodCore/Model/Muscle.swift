@@ -10,7 +10,16 @@ import Foundation
 ///
 /// Raw values are stable identifiers written to disk and to exports. **Never
 /// rename one** — add a new case and migrate instead. See `docs/DATA-FORMAT.md`.
-public enum Muscle: String, CaseIterable, Codable, Sendable, Hashable {
+///
+/// `CodingKeyRepresentable` so that `[Muscle: Double]` — weekly volume, per-muscle
+/// fatigue, per-user recovery half-lives — encodes as a readable JSON object.
+/// Without it Swift encodes non-`String`-keyed dictionaries as a flat alternating
+/// array: valid, but unreadable in an export you are meant to be able to open.
+/// Same reason ``Joint`` conforms. Raw values are unchanged, so this is not a
+/// migration.
+public enum Muscle:
+    String, CaseIterable, Codable, Sendable, Hashable, CodingKeyRepresentable
+{
     // Chest. Upper is separated because the clavicular head responds to a
     // distinct movement (incline pressing) and is a common weak point, so it is
     // worth being able to target and audit on its own.

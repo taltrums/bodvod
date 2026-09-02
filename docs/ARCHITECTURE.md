@@ -1,7 +1,8 @@
 # Architecture
 
-Reflects what exists today: the domain model and exercise catalog. Sections
-describing later layers are marked as planned — they are design intent, not code.
+Reflects what exists today: the domain model, exercise catalog, strength maths,
+and recovery model. Sections describing later layers are marked as planned — they
+are design intent, not code.
 
 ## The one decision everything else follows from
 
@@ -126,6 +127,103 @@ Loading returns a `CatalogLoadResult` carrying any failure reason rather than
 trapping or silently returning an empty list. An app that launches with no
 exercises and no explanation is far worse to debug than one that can say why.
 
+## Strength
+
+`Strength/OneRepMax.swift` blends Epley, Brzycki, and Lombardi rather than
+picking one. Below roughly 6 reps they agree within a percent or two; by 15 they
+can differ by 10%, and reporting a single number there would be false precision.
+So `StrengthEstimate` carries the blend, a confidence band, *and* what each
+formula said — the UI can show its working, which is the difference between a
+number you shrug at and one you can argue with.
+
+Two guards that matter more than they look:
+
+- **A single rep is the max, not an estimate of it.** Plain Epley returns 1.033×
+  at one rep, so an unguarded implementation reports a max 3% above a weight you
+  demonstrably lifted.
+- **Every entry point returns `Optional` and rejects non-finite results.** Above
+  30 reps the formulas are extrapolating past their evidence, and Brzycki's
+  denominator reaches zero at 37 and goes negative after. A NaN or negative
+  estimate would propagate silently into personal records and prescribed loads.
+
+`totalLoadKg` is where most trackers quietly go wrong: `SetRecord.weightKg`
+means different things per `LoadStyle` — per hand for a dumbbell pair, *added*
+load for a weighted pull-up. Every caller goes through it, so a +20 kg pull-up is
+treated as the ~100 kg lift it is.
+
+Reps in reserve are added to reps before estimating, since 8 with 2 left is the
+same evidence as 10 to failure. When RIR is absent, 0 is assumed — the opposite
+of `SetRecord.effort`'s assumption of 2. The asymmetry is deliberate: for fatigue,
+guessing mid-range is right; for a number that will load a bar, guessing low is
+safe and guessing high puts you under a weight you cannot lift.
+
+`Strength/PlateMath.swift` solves loading by **bounded exhaustive search** in
+integer milligrams.
+
+Exhaustive rather than greedy heaviest-first because greedy strands itself: asked
+for 30 kg per side from one 25, one 20, and two 10s, it takes the 25 and is stuck
+5 kg short, while 20 + 10 lands exactly. Any fix to greedy is backtracking
+wearing a hat. The space is small — the standard metric set is ~2,400
+combinations — and depth-first search with suffix-sum pruning visits a fraction.
+
+Integer arithmetic because 1.25 kg has no exact binary representation, and a
+float plate sum compared against a float target fails unpredictably. Milligrams
+rather than grams because imperial plates are stored in kilograms: 45 lb is
+20.41165665 kg, which is not a whole number of grams.
+
+The solver **never overshoots**, for the reason already stated in `Units.swift`:
+coming in one increment light costs you almost nothing, coming in heavy can cost
+you the set. A target under the bar's own weight yields the bare bar, because
+that *is* the answer.
+
+## Recovery
+
+Three axes decaying independently, in `Recovery/FatigueModel.swift`. One number
+cannot represent them:
+
+| Axis | Explains | Default half-life |
+|---|---|---|
+| Per-muscle | why you should not squat again tomorrow | 18–30 h by muscle size |
+| Systemic | why a day of heavy squats and pulls leaves you unable to do *anything* well | 36 h |
+| Per-joint | why your shoulders ache after six weeks of productive pressing | 60 h |
+
+The third axis is the one purely per-muscle models cannot see, and it is the
+failure mode of every tracker that only heat-maps muscles.
+
+Decay is exponential — half-life, not a linear "recovered after 48 h" rule, which
+produces a cliff edge where a muscle is fully fatigued one hour and fresh the
+next. `decayed` returns 0 rather than a NaN for nonsense inputs, because a NaN
+here would poison every readiness figure in the app.
+
+Fatigue **saturates**: `1 − e^(−load/8)`. Ten hard sets is not "ten units" of
+fatigue on a 0…1 scale, and linear accumulation would peg every axis at 1.0 after
+one session and leave it there.
+
+Per-set cost multiplies two deliberately distinct factors. `SetRecord.effort` is
+proximity to failure, from RIR. Intensity is load relative to max, inferred from
+rep count via `OneRepMax.intensityFraction`. They come apart — a triple with 3 in
+reserve is heavy but easy, a set of 20 to failure is light but brutal — and a
+model using only one mis-prices both. Intensity is floored at 0.5 so high-rep
+work does not look free.
+
+Per-muscle fatigue uses `fatigueCredit`, which unlike `setCredit` **includes
+stabilisers**. Bracing your trunk under a heavy bar is tiring even though it
+builds nothing, and the invariant that a stabiliser accrues fatigue while earning
+zero volume credit is asserted directly in the test suite.
+
+`Recovery/VolumeLandmarks.swift` holds MEV/MAV/MRV per muscle size, multiplied by
+`ExperienceLevel.volumeScale` so one table serves all three training ages.
+Accumulation counts *effective* sets via `setCredit`, keeping totals comparable
+to the published landmarks, which are quoted in direct sets. Sets referencing an
+exercise the catalog does not know are skipped rather than guessed at — a deleted
+custom exercise must not silently become volume for the wrong muscle.
+
+`Recovery/RecoveryProfile.swift` makes all of it per-user, and
+`recalibrated(comparing:rate:)` moves the recovery scale toward reported session
+RPE: if the model says you are fresh and you keep reporting 9s, the model is
+wrong about you. Deliberately gradual, requires at least three samples, and stays
+clamped to 0.5–2.0 — one session logged while ill must not be able to wreck it.
+
 ## Testing
 
 `swift test` cannot run — the Command Line Tools toolchain ships neither `XCTest`
@@ -149,15 +247,6 @@ bar, rack, or machine, leaving a no-equipment user with no back work at all.
 
 Not written yet. Recorded here so the intent is not lost.
 
-- **Strength** — e1RM estimation blending Epley, Brzycki, and Lombardi, with a
-  confidence band, since the formulas diverge above roughly 12 reps. Plate maths
-  solved by bounded exhaustive search rather than greedy heaviest-first, because
-  greedy strands itself with a limited plate set; arithmetic in whole grams,
-  because 1.25 kg has no exact binary representation.
-- **Recovery** — three fatigue axes decaying independently: per-muscle (half-life
-  scaled by muscle size), systemic, and per-joint on a slower curve. The third
-  axis is what catches "my chest feels fine but my shoulders ache after six weeks
-  of pressing", which a purely per-muscle model cannot see.
 - **Generator** — scores candidates on volume deficit, freshness, equipment,
   pattern balance, staleness, and stimulus-to-fatigue, then selects under a time
   budget, emitting a human-readable rationale per pick.
@@ -173,9 +262,10 @@ hypertrophy literature — the 48–72 hour "trained-muscle-is-recovered" heuris
 and Renaissance-Periodization-style volume landmarks. They are **not**
 measurements of any individual.
 
-Between-person variation in recovery is large, which is why they will be exposed
-as tunable settings rather than hard-coded, and why session RPE is collected on
-`WorkoutSession` — so the model can be checked against reported experience rather
-than assumed correct.
+Between-person variation in recovery is large, which is why every one of them is
+a tunable on `RecoveryProfile` rather than a hard-coded constant, and why session
+RPE is collected on `WorkoutSession` — so the model can be checked against
+reported experience rather than assumed correct. `RecoveryProfile.recalibrated`
+is what closes that loop.
 
 A defensible starting point, not medical advice.

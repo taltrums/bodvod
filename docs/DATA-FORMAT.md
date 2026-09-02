@@ -1,0 +1,139 @@
+# Data format
+
+Rules governing anything BodVod writes down — persisted state, exports, and the
+bundled catalog. Sections marked *planned* are design intent; everything else
+describes code that exists.
+
+The guiding constraint: **your data must outlive this app.** A file you cannot
+open and understand in ten years is not your data, it is the app's data. That
+rules out opaque binary formats, and it is why the encoders below go to some
+trouble to stay legible.
+
+## Schema version
+
+`BodVod.schemaVersion` (currently **1**) is bumped whenever the persisted shape
+changes in a way an older reader would get wrong.
+
+Every export embeds it. An importer that meets a version it does not understand
+must **refuse or migrate** — never half-read. A partially imported training
+history is worse than a failed import, because you will not notice until the
+numbers have been wrong for months.
+
+Adding an optional field does **not** require a bump: every decoder in the model
+is lenient (see below), so old readers skip unknown keys and new readers supply
+defaults for absent ones.
+
+## Raw values are permanent
+
+Every `String`-backed enum raw value is a stable on-disk identifier:
+`Muscle`, `Equipment`, `MovementPattern`, `LoadStyle`, `SetKind`, `MuscleRole`,
+`Joint`, `SkillLevel`, `PRKind`, `TrainingGoal`, `ExperienceLevel`, `Side`,
+`VolumeStatus`, `OneRepMaxFormula`.
+
+**Never rename one.** Add a new case and migrate. A rename silently orphans
+every historical record that referenced the old spelling — no crash, no error,
+just training history that quietly stops counting.
+
+The same applies to `Exercise.id` slugs. They are written into every logged set
+and every export, so a slug is a promise. Correcting an exercise's *name* is
+free; changing its id is not.
+
+Note the raw values are not always the Swift case name — `upperChest` is
+`"upper_chest"` on disk. The wire format is the raw value, always.
+
+## Units
+
+**Every weight is kilograms.** No exceptions, no per-record unit tags.
+
+`UnitSystem` is a display preference applied at the edges via `Mass.display`
+and `Mass.canonical`. Storing whatever the user last typed is how trackers end
+up with corrupt histories: change the setting once and every past number
+silently means something different.
+
+Weights are `Double` on disk. Internal plate arithmetic uses integer
+milligrams (`PlateMath`) because 1.25 kg has no exact binary representation, but
+that is an implementation detail and never reaches the file.
+
+Other units, all explicit in their field names: `durationSeconds`,
+`distanceMeters`, `restSecondsTaken`, `*HalfLifeHours`, `sessionMinutes`.
+
+Dates encode with `JSONEncoder`'s default strategy (seconds since the 2001
+reference date). *Planned:* switch exports to ISO-8601 before the first shipped
+export, since a bare number is not legible in a file you are meant to read.
+
+## Encoding conventions
+
+**Optional fields are omitted, not written as null.** Every model type
+hand-writes `encode(to:)` to skip defaults, so the bundled catalog and exports
+stay readable rather than tripling in size with `"aliases": []` noise.
+
+**Every decoder is lenient.** Missing optional keys fall back to defaults via
+`decodeIfPresent` rather than failing the whole file. A hand-edited export with
+one typo should lose one field, not your entire history. Only genuinely
+identifying fields are required — `Exercise.id`, `exerciseID`, `startedAt`.
+
+**Values are clamped on the way in, not trusted.** `RepRange` reorders reversed
+bounds, `SetRecord` floors negative reps at zero, `MuscleContribution` clamps
+fractions to 0…1, `RecoveryProfile` clamps its scale to 0.5–2.0, and
+`VolumeLandmarks` sorts misordered landmarks. Imported data is hostile input.
+
+**Enum-keyed dictionaries encode as objects, not arrays.** `Muscle`, `Joint`,
+and `OneRepMaxFormula` conform to `CodingKeyRepresentable`, so per-muscle
+fatigue is `{"quads": 0.62}` rather than Swift's default flat alternating
+`["quads", 0.62]`. Valid either way; only one is readable.
+
+**Sets encode as sorted arrays.** `Exercise.equipment` is a `Set` in memory but
+encodes sorted, so round-tripping a catalog file produces no spurious diff.
+
+**Enums with payloads are tag-and-fields, not nested objects.**
+`SessionOrigin` encodes as `{"kind": "program", "programID": "...", "week": 3,
+"day": 1}` rather than Swift's default single-key nesting.
+
+## Catalog files
+
+`Sources/BodVodCore/Catalog/Resources/catalog-*.json` — one file per body
+region, each a top-level array of `Exercise` objects, loaded via `Bundle.module`.
+
+JSON rather than Swift literals so a few hundred exercises do not slow every
+compile, so a corrected muscle weighting is a readable diff, and so the same
+decoder handles custom and imported exercises.
+
+Derived fields (`systemicCost`, `stimulusToFatigue`, `jointStress`,
+`restSeconds`, `repRange`) are **absent by default** and computed from pattern,
+mechanics, and load style. When present they are explicit per-exercise
+overrides, and the fact that an override exists is itself the signal that the
+exercise is unusual.
+
+`ExerciseCatalog.validate()` runs on every test run: unique ids, valid muscle
+references, primary muscles credited ≥ 0.5, load style agreeing with equipment.
+Hand-authored training data fails *silently* — a muscle credited 0.1 instead of
+1.0 produces no crash, just months of subtly wrong workouts.
+
+## Export container — planned
+
+Not implemented. The intended shape:
+
+```json
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-09-02T10:30:00Z",
+  "profile": { },
+  "recovery": { },
+  "sessions": [ ],
+  "personalRecords": [ ],
+  "customExercises": [ ]
+}
+```
+
+Constraints already decided:
+
+- **Plain JSON, uncompressed, unencrypted at rest inside the file.** Protection
+  is the container's job (see [SECURITY.md](SECURITY.md)); a file you cannot
+  read without the app defeats the purpose of exporting.
+- **Catalog exercises are referenced by slug, never inlined.** Only custom
+  exercises travel with the export, so improving a catalog entry retroactively
+  improves your history.
+- **Deterministic ordering** — sessions by date, everything else by id — so two
+  exports of unchanged data are byte-identical and diffable.
+- **No network.** Export writes a file you own. Nothing is uploaded, and
+  `Exercise.mediaFileName` is a container-relative filename, never a URL.

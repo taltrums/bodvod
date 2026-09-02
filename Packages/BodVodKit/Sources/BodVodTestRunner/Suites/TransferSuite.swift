@@ -344,6 +344,51 @@ let transferSuite = TestSuite(
             t.expectEqual(merged.count, 20, "all restored")
         },
 
+        // MARK: - Hand-built sessions
+
+        TestCase("a hand-built session is recorded as freestyle, not generated") { t in
+            // `origin` exists so it can eventually be answered whether generated
+            // sessions produce better results for you than the ones you write yourself.
+            // Recording a hand-built session as generated would make that unanswerable,
+            // and it survives export so the distinction is not lost on a new device.
+            let freestyle = WorkoutSession(
+                startedAt: transferEpoch,
+                endedAt: transferEpoch.addingTimeInterval(3600),
+                title: "My workout",
+                entries: [
+                    ExerciseEntry(
+                        exerciseID: "barbell-bench-press", order: 0,
+                        sets: [SetRecord(kind: .working, reps: 8, weightKg: 100, rir: 1,
+                                         isCompleted: true, completedAt: transferEpoch)]
+                    )
+                ],
+                bodyweightKg: 78,
+                origin: .freestyle
+            )
+
+            let archive = try DataTransfer.archive(
+                from: try exportFixture(sessions: [freestyle])
+            )
+            t.expectEqual(
+                archive.sessions.first?.origin, .freestyle,
+                "origin survived the round trip"
+            )
+
+            // And the engine treats it identically — a hand-built session is real
+            // training and must count toward volume and fatigue like any other.
+            let catalog = ExerciseCatalog.bundled
+            let volume = VolumeAccounting.trailingWeek(
+                sessions: archive.sessions, catalog: catalog, endingAt: transferEpoch
+            )
+            t.expectGreater(volume[.chest] ?? 0, 0, "freestyle work counts toward volume")
+            let fatigue = FatigueModel.state(
+                at: transferEpoch, sessions: archive.sessions, catalog: catalog
+            )
+            t.expectGreater(fatigue.systemic, 0, "and toward fatigue")
+            let records = RecordDetector.records(in: archive.sessions, catalog: catalog)
+            t.expect(!records.isEmpty, "and can set personal records")
+        },
+
         TestCase("the suggested filename is dated and stable") { t in
             let name = DataTransfer.suggestedFileName(for: transferEpoch)
             t.expect(name.hasPrefix("bodvod-"), "prefixed: \(name)")

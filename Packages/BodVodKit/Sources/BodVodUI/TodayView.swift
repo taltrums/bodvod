@@ -113,16 +113,30 @@ public struct TodayView: View {
             }
             .card(padding: 12)
         } else {
-            Button {
-                model.startWorkout()
-            } label: {
-                Label("Start this workout", systemImage: "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+            VStack(spacing: 6) {
+                Button {
+                    model.startWorkout()
+                } label: {
+                    Label("Start this workout", systemImage: "play.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.plan.isEmpty)
+
+                // The generated session is a suggestion, not an instruction. Building
+                // your own is a peer option, not buried in a menu.
+                Button {
+                    model.startFreestyleWorkout()
+                } label: {
+                    Label("Build my own instead", systemImage: "square.and.pencil")
+                        .font(.caption)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.plan.isEmpty)
         }
     }
 

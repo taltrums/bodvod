@@ -16,6 +16,9 @@ public struct ActiveWorkoutView: View {
     @State private var isFinishing = false
     /// Discard is armed by the first tap and committed by the second.
     @State private var isConfirmingDiscard = false
+    /// Shown when adding an exercise to a workout you are building yourself.
+    @State private var isPickingExercise = false
+    @State private var pickerQuery = ""
     @State private var reportedRPE: Double = 7
 
     public init(model: AppModel) {
@@ -33,6 +36,7 @@ public struct ActiveWorkoutView: View {
                     ForEach(session.orderedEntries) { entry in
                         entryCard(entry)
                     }
+                    addExerciseControl
                     finishControls(session)
                 } else {
                     empty
@@ -48,7 +52,7 @@ public struct ActiveWorkoutView: View {
 
     private func header(_ session: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("In progress")
+            Text(model.isFreestyle ? "Your own workout" : "In progress")
                 .font(.caption)
                 .foregroundStyle(Theme.accent.resolve(scheme))
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -121,6 +125,19 @@ public struct ActiveWorkoutView: View {
                         text: "Done", tint: Theme.statusGood, symbolName: "checkmark.circle"
                     )
                 }
+                // Only offered while nothing here is logged — removing completed sets
+                // would be silent data loss, so those must be un-ticked first.
+                if entry.completedSetCount == 0 {
+                    Button {
+                        model.removeExercise(entryID: entry.id)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove this exercise")
+                }
             }
 
             if let exercise, !exercise.cues.execution.isEmpty {
@@ -165,6 +182,82 @@ public struct ActiveWorkoutView: View {
             .controlSize(.small)
         }
         .card(padding: 12)
+    }
+
+    /// Available on any workout, not only hand-built ones — swapping in an extra
+    /// exercise mid-session is normal, and refusing would be pointless purity.
+    @ViewBuilder private var addExerciseControl: some View {
+        if isPickingExercise {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Add an exercise")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    Spacer()
+                    Button("Done") {
+                        isPickingExercise = false
+                        pickerQuery = ""
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                TextField("Search", text: $pickerQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+
+                let matches = model.addableExercises(matching: pickerQuery)
+                if matches.isEmpty {
+                    Text("Nothing matches, or you already have them all in this session.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                } else {
+                    // Capped: this is a picker inside a card, not the catalog browser.
+                    // Search narrows it, and the Exercises tab is there for browsing.
+                    ForEach(matches.prefix(12), id: \.id) { exercise in
+                        Button {
+                            model.addExercise(exercise)
+                            pickerQuery = ""
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "plus.circle")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.accent.resolve(scheme))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(exercise.name)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                                    Text(
+                                        exercise.primaryMuscles.map(\.displayName)
+                                            .joined(separator: ", ")
+                                    )
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 3)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if matches.count > 12 {
+                        Text("\(matches.count - 12) more — narrow the search.")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    }
+                }
+            }
+            .card(padding: 12)
+        } else {
+            Button {
+                isPickingExercise = true
+            } label: {
+                Label("Add an exercise", systemImage: "plus")
+                    .font(.caption)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
     }
 
     private func startRest(seconds: Int) {
@@ -265,10 +358,19 @@ public struct ActiveWorkoutView: View {
                 .font(.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Start today's workout") { model.startWorkout() }
-                .buttonStyle(.borderedProminent)
+            HStack(spacing: 8) {
+                Button("Start today's workout") { model.startWorkout() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(model.plan.isEmpty)
+
+                Button("Build my own") {
+                    model.startFreestyleWorkout()
+                    isPickingExercise = true
+                }
+                .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(model.plan.isEmpty)
+            }
         }
         .card(padding: 12)
     }

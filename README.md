@@ -82,8 +82,8 @@ make app        # opens the SwiftUI interface in a macOS window
 
 Six screens — Today, Workout, Recovery, Volume, Exercises, Settings — driven by
 real engine output over six weeks of sample history. Today's session is generated — exercises chosen from what you owe and
-have recovered from, each with the reason it was picked. Start it, log sets with
-reps, load, and RIR, and watch fatigue, weekly volume, records, and the next
+have recovered from, each with the reason it was picked. Start it, or build your own session from the
+catalog instead. Log sets with reps, load, and RIR, and watch fatigue, weekly volume, records, and the next
 prescription respond. Change the goal, experience level, or equipment in Settings
 and every tab recomputes; scrub the clock forward on Recovery to watch fatigue
 decay on its half-life.

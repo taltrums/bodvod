@@ -346,6 +346,30 @@ precision the model does not have — the model knows "lats", not where your lat
 are — and there is nowhere on a body outline to honestly put *systemic* fatigue,
 which is one of the three axes. The grid states exactly what is known.
 
+### Building your own session
+
+The generated plan is a suggestion, not an instruction, so "build my own" sits beside
+"start this workout" rather than in a menu. An empty session opens with
+`SessionOrigin.freestyle`, and exercises are added from a searchable picker filtered by
+`UserProfile.permits` — so it can only offer things your equipment, injuries, and
+experience allow.
+
+Added exercises arrive **already calibrated**: sets, reps, and load come from
+`ProgressionEngine`, the same prescription the generator would have produced. Choosing
+your own session should mean choosing the movements, not re-deriving your working weight
+from memory.
+
+Removing an exercise is refused once any of its sets are logged. Silently discarding
+completed sets is data loss, so they have to be un-ticked first and the decision made
+explicitly.
+
+The origin distinction is not cosmetic. `WorkoutSession.origin` exists so it can
+eventually be answered whether generated sessions produce better results *for you* than
+the ones you write yourself — recording a hand-built session as `.generated` would make
+that question unanswerable. It survives export, and the engine otherwise treats both
+identically: freestyle work counts toward volume, fatigue, and records like anything
+else.
+
 ### Charts
 
 Three encodings, each picked from the data's job rather than by taste:

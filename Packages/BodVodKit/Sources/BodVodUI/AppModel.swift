@@ -200,6 +200,93 @@ public final class AppModel {
         )
     }
 
+    /// Start an empty workout you build yourself.
+    ///
+    /// `SessionOrigin.freestyle` rather than `.generated`, and the distinction is not
+    /// cosmetic: `WorkoutSession.origin` exists so analytics can eventually answer
+    /// whether generated sessions actually produce better results *for you* than the
+    /// ones you write yourself. Recording a hand-built session as generated would make
+    /// that question unanswerable.
+    public func startFreestyleWorkout() {
+        guard activeSession == nil else { return }
+        activeSession = WorkoutSession(
+            startedAt: asOf,
+            title: "My workout",
+            entries: [],
+            bodyweightKg: profile.bodyweightKg,
+            origin: .freestyle
+        )
+    }
+
+    /// Add an exercise to the workout in progress.
+    ///
+    /// Sets, reps, and load come from ``ProgressionEngine`` rather than blank fields, so
+    /// choosing an exercise you have done before arrives already calibrated to your
+    /// history — the same prescription the generator would have made. Building your own
+    /// session should mean choosing the *movements*, not re-deriving your working weight
+    /// from memory.
+    public func addExercise(_ exercise: Exercise) {
+        guard var session = activeSession else { return }
+        guard !session.entries.contains(where: { $0.exerciseID == exercise.id }) else { return }
+
+        let prescription = ProgressionEngine.prescribe(
+            exercise: exercise, history: sessions, profile: profile,
+            catalog: catalog, recovery: recovery, asOf: asOf
+        )
+
+        session.entries.append(
+            ExerciseEntry(
+                exerciseID: exercise.id,
+                order: (session.entries.map(\.order).max() ?? -1) + 1,
+                sets: (0..<prescription.sets).map { _ in
+                    SetRecord(
+                        kind: .working,
+                        reps: prescription.reps,
+                        weightKg: prescription.weightKg ?? 0,
+                        isCompleted: false
+                    )
+                },
+                targetRestSeconds: prescription.restSeconds
+            )
+        )
+        activeSession = session
+    }
+
+    /// Remove an exercise from the workout in progress.
+    ///
+    /// Refuses once anything in it has been logged: silently discarding completed sets
+    /// is data loss, and the user has to uncomplete them first so the decision is
+    /// explicit.
+    @discardableResult
+    public func removeExercise(entryID: UUID) -> Bool {
+        guard var session = activeSession,
+              let index = session.entries.firstIndex(where: { $0.id == entryID })
+        else { return false }
+        guard session.entries[index].completedSetCount == 0 else { return false }
+
+        session.entries.remove(at: index)
+        // Renumber so `order` stays dense and the list cannot develop gaps.
+        for position in session.entries.indices {
+            session.entries[position].order = position
+        }
+        activeSession = session
+        return true
+    }
+
+    /// Exercises this user can do that are not already in the workout, for the picker.
+    public func addableExercises(matching query: String) -> [Exercise] {
+        let taken = Set(activeSession?.entries.map(\.exerciseID) ?? [])
+        let pool = query.isEmpty ? catalog.exercises : catalog.search(query)
+        return pool
+            .filter { profile.permits($0) && !taken.contains($0.id) }
+            .sorted { $0.name < $1.name }
+    }
+
+    /// Whether the workout in progress was built by hand.
+    public var isFreestyle: Bool {
+        activeSession?.origin == .freestyle
+    }
+
     /// Edit a set that has not been logged yet.
     public func update(
         setID: UUID,

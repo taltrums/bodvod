@@ -183,4 +183,22 @@ wording of what that does and does not mean.
 
 ## Licence
 
-All rights reserved. Free to use; not accepting code contributions.
+**Copyright © Mohd Talha. All rights reserved.**
+
+**Free to use.** Download it, build it, train with it, keep your data. That costs
+nothing and always will.
+
+**Not free to take.** No permission is granted to:
+
+- redistribute this app or its source, modified or not
+- sell it, or any derivative of it, or bundle it into a paid product
+- publish it to an app store under your own name
+- reuse the exercise catalog, the training model, or the engine in another product
+
+The source is readable because you should be able to audit an app that holds your
+training history — not because it is up for grabs. "Source available" is not
+open source, and none of the usual open-source permissions apply here.
+
+Not accepting code contributions.
+
+If you want to use any part of this for something, ask.

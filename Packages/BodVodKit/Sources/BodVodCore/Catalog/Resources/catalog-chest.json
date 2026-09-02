@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "barbell-bench-press",
+      "name": "Barbell Bench Press",
+      "aliases": ["bench press", "flat bench", "bench"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "flat_bench"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Eyes under the bar, shoulder blades pulled back and down, feet flat and driving into the floor.",
+        "execution": "Lower to the lower chest with elbows tucked to roughly 45°, then press back over the shoulders.",
+        "mistake": "Letting the shoulder blades flatten out, which puts the shoulder joint under the load instead of the chest."
+      }
+    },
+    {
+      "id": "barbell-incline-bench-press",
+      "name": "Incline Barbell Bench Press",
+      "aliases": ["incline bench", "incline press"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "adjustable_bench"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench at 30°, shoulder blades retracted, bar over the collarbone at the top.",
+        "execution": "Lower to the upper chest just below the collarbone, then press up and slightly back.",
+        "mistake": "Setting the bench steeper than about 45°, which turns it into a shoulder press."
+      }
+    },
+    {
+      "id": "barbell-decline-bench-press",
+      "name": "Decline Barbell Bench Press",
+      "aliases": ["decline bench"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "adjustable_bench"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lock your legs in, bench at 15–30° decline, grip just outside shoulder width.",
+        "execution": "Lower to the lower chest, press straight up over the shoulder joint.",
+        "mistake": "Sitting up quickly afterwards — get out of the decline slowly to avoid a head rush."
+      }
+    },
+    {
+      "id": "dumbbell-bench-press",
+      "name": "Dumbbell Bench Press",
+      "aliases": ["db bench", "flat dumbbell press"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "flat_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kick the dumbbells up with your knees, shoulder blades set, wrists stacked over elbows.",
+        "execution": "Lower until the dumbbells are level with your chest, press up without clanging them together.",
+        "mistake": "Flaring the elbows straight out to the sides, which stresses the shoulder and shortens the chest's leverage."
+      }
+    },
+    {
+      "id": "dumbbell-incline-bench-press",
+      "name": "Incline Dumbbell Press",
+      "aliases": ["incline db press"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench at 30°, sit back and let the bench set your shoulder blades before you press.",
+        "execution": "Press up and slightly inward, stopping just short of the dumbbells touching.",
+        "mistake": "Letting the dumbbells drift toward your face at the top, which hands the work to the front delts."
+      }
+    },
+    {
+      "id": "dumbbell-decline-bench-press",
+      "name": "Decline Dumbbell Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Secure your legs, start with the dumbbells over the lower chest.",
+        "execution": "Lower under control to chest level, press back to the start.",
+        "mistake": "Going too heavy — getting into position with the dumbbells is the risky part."
+      }
+    },
+    {
+      "id": "dumbbell-floor-press",
+      "name": "Dumbbell Floor Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 0.85, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie on the floor, knees bent, upper arms at roughly 45° to your torso.",
+        "execution": "Lower until your triceps touch the floor, pause, then press.",
+        "mistake": "Bouncing the elbows off the floor instead of pausing — the pause is the point."
+      }
+    },
+    {
+      "id": "dumbbell-squeeze-press",
+      "name": "Dumbbell Squeeze Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "flat_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 0.95, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hold two dumbbells pressed hard together over your chest, palms facing each other.",
+        "execution": "Keep crushing them together the whole time as you press and lower.",
+        "mistake": "Letting them separate — the inward pressure is what makes this different from a normal press."
+      }
+    },
+    {
+      "id": "dumbbell-fly",
+      "name": "Dumbbell Fly",
+      "aliases": ["flat fly", "db fly"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "flat_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Slight, fixed bend in the elbows; think of hugging a barrel.",
+        "execution": "Open until you feel a stretch across the chest, then bring the dumbbells back together.",
+        "mistake": "Bending and straightening the elbows, which converts it back into a press."
+      }
+    },
+    {
+      "id": "dumbbell-incline-fly",
+      "name": "Incline Dumbbell Fly",
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench at 30°, elbows softly bent and locked at that angle.",
+        "execution": "Arc the dumbbells out and down, then back together above the upper chest.",
+        "mistake": "Dropping the elbows below the shoulders under a heavy load, which strains the joint."
+      }
+    },
+    {
+      "id": "cable-chest-fly",
+      "name": "Cable Chest Fly",
+      "aliases": ["cable crossover", "mid cable fly"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pulleys at chest height, one foot forward, slight forward lean.",
+        "execution": "Bring the handles together in front of your sternum and squeeze for a beat.",
+        "mistake": "Using so much weight that your torso swings — the chest should be the only thing moving."
+      }
+    },
+    {
+      "id": "cable-high-to-low-fly",
+      "name": "High-to-Low Cable Fly",
+      "aliases": ["decline cable fly"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.2, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pulleys set high, step forward into a staggered stance.",
+        "execution": "Draw the handles down and together in front of your hips.",
+        "mistake": "Turning it into a pushdown by leading with the hands instead of the elbows."
+      }
+    },
+    {
+      "id": "cable-low-to-high-fly",
+      "name": "Low-to-High Cable Fly",
+      "aliases": ["incline cable fly"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pulleys at the bottom, handles in a neutral or slightly supinated grip.",
+        "execution": "Sweep up and inward until your hands meet around collarbone height.",
+        "mistake": "Shrugging as you finish, which hands the last third of the rep to the traps."
+      }
+    },
+    {
+      "id": "pec-deck",
+      "name": "Pec Deck",
+      "aliases": ["machine fly", "butterfly"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["pec_deck"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.2, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seat height so the handles sit at mid-chest level, back flat against the pad.",
+        "execution": "Close the pads together, hold the squeeze briefly, return slowly.",
+        "mistake": "Letting the pads snap back and yank your shoulders into overextension."
+      }
+    },
+    {
+      "id": "machine-chest-press",
+      "name": "Machine Chest Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["chest_press_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Handles level with mid-chest, back and shoulders pinned to the pad.",
+        "execution": "Press out until your elbows are almost straight, return under control.",
+        "mistake": "Letting the shoulders roll forward off the pad at the end of the press."
+      }
+    },
+    {
+      "id": "machine-incline-press",
+      "name": "Machine Incline Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["chest_press_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seat low enough that the handles start at upper-chest height.",
+        "execution": "Press up and forward along the machine's path, keeping contact with the pad.",
+        "mistake": "Craning the neck forward off the pad to help the last rep."
+      }
+    },
+    {
+      "id": "smith-machine-bench-press",
+      "name": "Smith Machine Bench Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["smith_machine", "flat_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Position the bench so the fixed bar path lands on your lower chest.",
+        "execution": "Unhook, lower to the chest, press to lockout.",
+        "mistake": "Placing the bench wrong so the bar path forces your shoulders into a bad angle."
+      }
+    },
+    {
+      "id": "push-up",
+      "name": "Push-Up",
+      "aliases": ["pushup", "press up"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hands slightly wider than the shoulders, body in one straight line from head to heels.",
+        "execution": "Lower until your chest is a fist off the floor, press back up, ribs down throughout.",
+        "mistake": "Letting the hips sag or the head poke forward, which shortens the range and loads the low back."
+      }
+    },
+    {
+      "id": "incline-push-up",
+      "name": "Incline Push-Up",
+      "aliases": ["hands elevated push up"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["flat_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 0.8, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands on a bench or box; the higher the surface, the easier the rep.",
+        "execution": "Lower your chest to the edge, press back up in one line.",
+        "mistake": "Piking at the hips instead of holding a straight body line."
+      }
+    },
+    {
+      "id": "decline-push-up",
+      "name": "Decline Push-Up",
+      "aliases": ["feet elevated push up"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["flat_bench"],
+      "contributions": [
+        {"muscle": "upper_chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Feet on a bench, hands on the floor, body braced in a straight line.",
+        "execution": "Lower your chest to the floor, press back up without letting the hips drop.",
+        "mistake": "Elevating the feet so high it becomes a shoulder press instead."
+      }
+    },
+    {
+      "id": "weighted-push-up",
+      "name": "Weighted Push-Up",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["weight_vest"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Vest on, or a plate set across the upper back with a partner's help.",
+        "execution": "Standard push-up mechanics, braced hard against the extra load.",
+        "mistake": "Loading up before your unweighted form is clean for 15 solid reps."
+      }
+    },
+    {
+      "id": "ring-push-up",
+      "name": "Ring Push-Up",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["gymnastic_rings"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Rings just off the floor, arms straight, body rigid.",
+        "execution": "Lower with the rings tracking slightly out, press back and turn the rings out at the top.",
+        "mistake": "Letting the rings wobble unchecked instead of actively holding them steady."
+      }
+    },
+    {
+      "id": "chest-dip",
+      "name": "Chest Dip",
+      "aliases": ["dip", "parallel bar dip"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["dip_station"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lean the torso forward about 30° and let the elbows travel slightly out.",
+        "execution": "Lower until you feel a strong chest stretch, press back up keeping the forward lean.",
+        "mistake": "Dropping below a comfortable shoulder depth, which is where dips start hurting people."
+      }
+    },
+    {
+      "id": "weighted-chest-dip",
+      "name": "Weighted Chest Dip",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["dip_station", "dip_belt"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Belt loaded, forward torso lean established before you unlock the elbows.",
+        "execution": "Controlled descent to a chest stretch, drive back to lockout.",
+        "mistake": "Adding load while the plates swing — keep the hips still or they will pull you off balance."
+      }
+    },
+    {
+      "id": "band-chest-press",
+      "name": "Band Chest Press",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 0.8, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Band anchored behind you at chest height, wrapped around your back, handles at your armpits.",
+        "execution": "Press forward and slightly together, resist on the way back.",
+        "mistake": "Letting the band snap you back — the return is half the work."
+      }
+    },
+    {
+      "id": "dumbbell-pullover",
+      "name": "Dumbbell Pullover",
+      "pattern": "shoulder_adduction",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell", "flat_bench"],
+      "contributions": [
+        {"muscle": "chest", "fraction": 0.7, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.3, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Lie along or across the bench, one dumbbell held over your chest in both hands.",
+        "execution": "Lower it back over your head with soft elbows until you feel the stretch, then pull it back over your chest.",
+        "mistake": "Overreaching into a range your shoulders cannot control — stop where the stretch is strong, not painful."
+      }
+    }
+  ]
+}

@@ -1,0 +1,519 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "barbell-curl",
+      "name": "Barbell Curl",
+      "aliases": ["bb curl", "standing barbell curl"],
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Shoulder-width underhand grip, elbows pinned at your sides.",
+        "execution": "Curl to the collarbone, lower until the arms are fully straight.",
+        "mistake": "Swinging the torso back — if your hips move, the weight is too heavy."
+      }
+    },
+    {
+      "id": "ez-bar-curl",
+      "name": "EZ-Bar Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["ez_bar"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Grip the inner angled section, wrists in a comfortable semi-supinated position.",
+        "execution": "Curl with the elbows fixed, squeeze at the top.",
+        "mistake": "Skipping this in favour of a straight bar when your wrists hurt — that is exactly what it is for."
+      }
+    },
+    {
+      "id": "dumbbell-curl",
+      "name": "Dumbbell Curl",
+      "aliases": ["db curl", "bicep curl"],
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Arms hanging, palms forward, elbows tucked in.",
+        "execution": "Curl up while supinating hard, then lower all the way down.",
+        "mistake": "Letting the elbows drift forward, which turns it into a front raise."
+      }
+    },
+    {
+      "id": "alternating-dumbbell-curl",
+      "name": "Alternating Dumbbell Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Both dumbbells hanging, torso still.",
+        "execution": "Curl one arm at a time, keeping the resting arm quiet.",
+        "mistake": "Using the alternating rhythm to build momentum from side to side."
+      }
+    },
+    {
+      "id": "hammer-curl",
+      "name": "Hammer Curl",
+      "aliases": ["neutral grip curl"],
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 0.9, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.7, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Palms facing each other throughout, elbows at your sides.",
+        "execution": "Curl straight up keeping the neutral grip, lower fully.",
+        "mistake": "Rotating the wrists as you go, which makes it a normal curl."
+      }
+    },
+    {
+      "id": "incline-dumbbell-curl",
+      "name": "Incline Dumbbell Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench at 45–60°, arms hanging straight down behind the body line.",
+        "execution": "Curl up without letting the elbows travel forward, lower to a full stretch.",
+        "mistake": "Shrugging the shoulders forward to cheat out of the hardest stretched position."
+      }
+    },
+    {
+      "id": "preacher-curl",
+      "name": "Preacher Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["ez_bar", "preacher_bench"],
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Armpits over the top of the pad, upper arms flat against it.",
+        "execution": "Curl up, then lower slowly to a near-straight arm.",
+        "mistake": "Dropping the last third fast — the stretched position is where preacher curls earn their keep."
+      }
+    },
+    {
+      "id": "concentration-curl",
+      "name": "Concentration Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell", "flat_bench"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seated, elbow braced against the inside of the thigh.",
+        "execution": "Curl up while supinating, squeeze hard, lower fully.",
+        "mistake": "Pushing off the thigh with the arm to help the rep."
+      }
+    },
+    {
+      "id": "cable-curl",
+      "name": "Cable Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Low pulley with a straight or EZ attachment, elbows at your sides.",
+        "execution": "Curl up against constant tension, resist the return.",
+        "mistake": "Standing too close, which slackens the cable at the bottom."
+      }
+    },
+    {
+      "id": "cable-rope-hammer-curl",
+      "name": "Cable Rope Hammer Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "biceps", "fraction": 0.9, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.65, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Rope on a low pulley, thumbs up, elbows tight.",
+        "execution": "Curl up keeping the rope ends apart, squeeze, lower slowly.",
+        "mistake": "Letting the elbows drift back so the shoulders take over."
+      }
+    },
+    {
+      "id": "spider-curl",
+      "name": "Spider Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Chest on an incline bench, arms hanging vertically toward the floor.",
+        "execution": "Curl up to the shoulders and squeeze hard in the fully shortened position.",
+        "mistake": "Swinging the arms — with gravity straight down there is nowhere to hide."
+      }
+    },
+    {
+      "id": "zottman-curl",
+      "name": "Zottman Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "contributions": [
+        {"muscle": "biceps", "fraction": 0.9, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.75, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Start with palms up, dumbbells at your sides.",
+        "execution": "Curl up palms-up, rotate to palms-down at the top, then lower slowly in that position.",
+        "mistake": "Going heavy — the palms-down lowering is the limiting factor, not the curl."
+      }
+    },
+    {
+      "id": "reverse-curl",
+      "name": "Reverse Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["ez_bar"],
+      "contributions": [
+        {"muscle": "forearms", "fraction": 1.0, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.6, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Overhand grip, elbows at your sides, wrists locked straight.",
+        "execution": "Curl up keeping the knuckles high, lower under control.",
+        "mistake": "Expecting the same load as a normal curl — this will be far lighter."
+      }
+    },
+    {
+      "id": "band-curl",
+      "name": "Band Curl",
+      "pattern": "elbow_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "biceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand on the band, hold an end in each hand, palms forward.",
+        "execution": "Curl up against rising tension, resist all the way back down.",
+        "mistake": "Letting the band recoil rather than controlling the descent."
+      }
+    },
+    {
+      "id": "close-grip-bench-press",
+      "name": "Close-Grip Bench Press",
+      "aliases": ["narrow grip bench"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "flat_bench"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.7, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands roughly shoulder-width — not touching, which wrecks the wrists.",
+        "execution": "Lower to the lower chest with elbows tucked, press to lockout.",
+        "mistake": "Gripping so narrow that the wrists bend back under load."
+      }
+    },
+    {
+      "id": "bench-dip",
+      "name": "Bench Dip",
+      "aliases": ["tricep dip"],
+      "pattern": "elbow_extension",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["flat_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "chest", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands on the bench edge beside your hips, legs out in front.",
+        "execution": "Lower until the upper arms are parallel to the floor, press back up.",
+        "mistake": "Dropping deeper than parallel, which puts the shoulder in a vulnerable internally rotated position."
+      }
+    },
+    {
+      "id": "skull-crusher",
+      "name": "Skull Crusher",
+      "aliases": ["lying triceps extension"],
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["ez_bar", "flat_bench"],
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Lie flat, arms vertical, elbows pointing at the ceiling.",
+        "execution": "Lower the bar to your forehead or just behind it, extend back up without moving the elbows.",
+        "mistake": "Letting the elbows drift back toward the shoulders, which turns it into a pullover."
+      }
+    },
+    {
+      "id": "dumbbell-skull-crusher",
+      "name": "Dumbbell Skull Crusher",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "flat_bench"],
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Lie flat, dumbbells over the shoulders with palms facing each other.",
+        "execution": "Lower beside the head, extend back up keeping the elbows still.",
+        "mistake": "Flaring the elbows out wide, which shifts load off the triceps."
+      }
+    },
+    {
+      "id": "overhead-cable-triceps-extension",
+      "name": "Overhead Cable Triceps Extension",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Rope on a low or mid pulley, face away, hands behind the head, elbows high.",
+        "execution": "Extend forward and up until the arms lock, return to a deep stretch.",
+        "mistake": "Dropping the elbows as you extend, which shortens the range where the long head works hardest."
+      }
+    },
+    {
+      "id": "dumbbell-overhead-triceps-extension",
+      "name": "Dumbbell Overhead Triceps Extension",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell"],
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "One dumbbell held overhead in both hands, elbows close to the ears.",
+        "execution": "Lower behind the head until you feel the stretch, extend to lockout.",
+        "mistake": "Letting the elbows splay wide, which is where the shoulder starts complaining."
+      }
+    },
+    {
+      "id": "cable-triceps-pushdown",
+      "name": "Cable Triceps Pushdown",
+      "aliases": ["tricep pushdown", "bar pushdown"],
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "High pulley, straight or V bar, elbows pinned to your sides.",
+        "execution": "Extend down to full lockout, control the return to about 90°.",
+        "mistake": "Leaning over the bar and pressing with the chest and shoulders."
+      }
+    },
+    {
+      "id": "rope-triceps-pushdown",
+      "name": "Rope Triceps Pushdown",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Rope on a high pulley, elbows tight to the ribs.",
+        "execution": "Push down and spread the rope ends apart at the bottom.",
+        "mistake": "Failing to separate the rope at the end, which loses the peak contraction."
+      }
+    },
+    {
+      "id": "single-arm-cable-pushdown",
+      "name": "Single-Arm Cable Pushdown",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "High pulley, single handle, underhand or neutral grip.",
+        "execution": "Extend down and lock out, keeping the upper arm fixed.",
+        "mistake": "Rotating the torso to help the arm through."
+      }
+    },
+    {
+      "id": "diamond-push-up",
+      "name": "Diamond Push-Up",
+      "pattern": "elbow_extension",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.6, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands together under the chest with thumbs and index fingers touching.",
+        "execution": "Lower your chest to your hands with the elbows brushing your ribs.",
+        "mistake": "Flaring the elbows wide, which removes the triceps emphasis entirely."
+      }
+    },
+    {
+      "id": "dumbbell-triceps-kickback",
+      "name": "Dumbbell Triceps Kickback",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Hinge forward, upper arm parallel to the torso and held there.",
+        "execution": "Extend the elbow until the arm is straight, squeeze, return to 90°.",
+        "mistake": "Swinging the upper arm — only the forearm should move."
+      }
+    },
+    {
+      "id": "band-triceps-pushdown",
+      "name": "Band Triceps Pushdown",
+      "pattern": "elbow_extension",
+      "mechanics": "isolation",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "triceps", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Band anchored overhead, elbows at your sides.",
+        "execution": "Extend down to lockout, resist the return.",
+        "mistake": "Standing too far from the anchor so there is no slack to work through."
+      }
+    },
+    {
+      "id": "barbell-wrist-curl",
+      "name": "Barbell Wrist Curl",
+      "pattern": "wrist_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "flat_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "forearms", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Forearms resting on the bench or thighs, wrists hanging over the edge, palms up.",
+        "execution": "Let the bar roll to the fingertips, then curl it back up with the wrists.",
+        "mistake": "Loading it like a curl — forearms need light weight and high reps."
+      }
+    },
+    {
+      "id": "reverse-wrist-curl",
+      "name": "Reverse Wrist Curl",
+      "pattern": "wrist_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "flat_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "forearms", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Forearms supported, palms facing down, wrists over the edge.",
+        "execution": "Extend the wrists upward, lower slowly.",
+        "mistake": "Using anything but very light weight — the extensors are much weaker than the flexors."
+      }
+    },
+    {
+      "id": "farmers-carry",
+      "name": "Farmer's Carry",
+      "pattern": "carry",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "restSeconds": 120,
+      "contributions": [
+        {"muscle": "forearms", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.6, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "obliques", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "A heavy dumbbell or kettlebell in each hand, shoulders back, chest tall.",
+        "execution": "Walk with short controlled steps, ribs stacked over the hips.",
+        "mistake": "Letting the shoulders round forward and the torso lean — that is a carry you should end."
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+# BodVod
+
+A personal workout tracker for iOS and Apple Watch. Fitbod's idea — generate my
+next session from what I've recovered from — but with the reasoning shown, real
+autoregulation, no subscription, no account, and no data leaving my phone.
+
+Built for one user. That is the point: it can make opinionated choices a
+commercial app can't.
+
+## Status
+
+Early. This repository currently contains **the domain model and exercise
+catalog only** — the training engine and the app itself are not written yet.
+
+What's here:
+
+- A dependency-free Swift package that compiles and runs today
+- 21 muscles, 47 equipment types, 31 movement patterns
+- A 177-exercise catalog, hand-tagged with muscle contributions, equipment
+  requirements, movement pattern, skill level, and coaching cues
+- A test harness and 32 test cases covering the model and catalog integrity
+
+`make test` passes **32 cases / 2008 assertions**.
+
+Not written yet: strength math, the fatigue and recovery model, the workout
+generator, progression logic, persistence, export/import, and both UI layers.
+
+## Building
+
+Zero external dependencies, so it builds with just the Command Line Tools — no
+Xcode required:
+
+```bash
+make build          # compile
+make test           # run the test suite
+make test-verbose   # include per-case diagnostic notes
+FILTER=plate make test   # run only matching cases
+```
+
+### Why there is a custom test runner
+
+The Command Line Tools toolchain ships neither `XCTest` nor `swift-testing`, so
+`swift test` fails outright on this machine. Tests therefore run through a small
+assert harness (`Sources/BodVodTestRunner`) that reports pass/fail per case.
+Suites are plain functions taking a `TestContext`, so converting them to
+`swift-testing` once Xcode is installed is mechanical: `expect` becomes
+`#expect`, and each `TestCase` becomes an `@Test` function.
+
+Suites are registered explicitly in `Suites/AllSuites.swift` — a suite can never
+silently stop running.
+
+The harness is itself tested, including that its float comparison rejects `NaN`.
+A naive `abs(a - b) > tolerance` check silently *passes* `NaN`, because NaN
+compares false against everything — and a NaN strength estimate is exactly the
+class of bug worth catching.
+
+### The iOS and watchOS apps
+
+Not buildable yet: Xcode is not installed, so there is no iOS SDK, no watchOS
+SDK, and no simulator. The package was deliberately built to be
+platform-agnostic — `Foundation` only, no SwiftUI, no SwiftData — so all the
+interesting logic can be written and verified before that dependency is
+resolved.
+
+## Layout
+
+```
+Packages/BodVodKit/
+├── Sources/BodVodCore/         pure Swift, Foundation only
+│   ├── Model/                  muscles, equipment, exercises, sets, sessions, profile
+│   └── Catalog/                exercise library + JSON resources
+├── Sources/BodVodSecurity/     namespace only; implementation comes later
+└── Sources/BodVodTestRunner/   test harness and suites
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the layers fit and why,
+and [docs/SECURITY.md](docs/SECURITY.md) for the threat model and what is and is
+not protected yet.
+
+## Design notes
+
+**Equipment is a requirement set, not a category.** A barbell bench press needs
+`[barbell, flat_bench]`. If you own a barbell but no bench, it will not be
+offered. Coarse "equipment type" buckets get exactly this case wrong.
+
+**Effective set credit.** A bench press credits chest 1.0, front delts 0.5,
+triceps 0.5, and abs 0.3 as a *stabiliser*. Stabilisers accrue fatigue but earn
+**zero** growth credit — bracing your trunk under a heavy bar is tiring, but it
+is not ab training. This convention keeps weekly volume comparable to published
+MEV/MAV/MRV landmarks, which are quoted in *direct* sets.
+
+**Costly fields are derived, not authored.** Only what genuinely varies per
+exercise is hand-tagged: name, pattern, mechanics, load style, equipment, muscle
+contributions, skill, cues. Systemic cost, stimulus-to-fatigue ratio, joint
+stress, default rest, and suitable rep range are all derived from pattern +
+mechanics + load style, with optional per-exercise overrides. Hand-tagging five
+more axes across 177 exercises would have guaranteed inconsistency; deriving them
+means every barbell hinge is treated alike unless there is a stated reason not to.
+
+**The catalog is validated mechanically.** Hand-authored training data fails
+*silently* — a muscle credited 0.1 instead of 1.0 produces no crash, just months
+of subtly wrong workouts. So `validate()` checks unique ids, valid muscle
+references, primary muscles credited at least 0.5, and load style agreeing with
+equipment, on every test run. It has already caught one real gap: every back
+exercise required a bar or machine, leaving a bodyweight-only user with no back
+work at all.
+
+## Data conventions
+
+- **All weights are stored in kilograms.** Unit preference converts at display
+  time only. Storing whatever was last typed is how logs become unreadable after
+  a settings change.
+- **Warm-up sets never count** toward volume, fatigue, or personal records.
+- **Exercise ids are permanent.** They are written into every logged set and
+  every export, so they are never renamed; new cases are added and migrated.
+
+## Licence
+
+Personal project, all rights reserved. Not accepting contributions.

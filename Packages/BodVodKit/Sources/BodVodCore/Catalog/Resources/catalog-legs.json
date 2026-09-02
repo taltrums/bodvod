@@ -1,0 +1,834 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "barbell-back-squat",
+      "name": "Barbell Back Squat",
+      "aliases": ["back squat", "squat"],
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.75, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.6, "role": "stabiliser"},
+        {"muscle": "abs", "fraction": 0.45, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Bar on the upper back, feet shoulder-width, big breath into a braced trunk.",
+        "execution": "Sit down and back, knees tracking over the toes, to at least parallel; drive up through mid-foot.",
+        "mistake": "Letting the knees collapse inward or the chest fold forward as you come out of the hole."
+      }
+    },
+    {
+      "id": "barbell-front-squat",
+      "name": "Barbell Front Squat",
+      "aliases": ["front squat"],
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "upper_back", "fraction": 0.4, "role": "stabiliser"},
+        {"muscle": "adductors", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bar racked on the front delts, elbows high, torso vertical.",
+        "execution": "Squat straight down keeping the elbows up, drive back to standing.",
+        "mistake": "Letting the elbows drop, which rounds the back and dumps the bar forward."
+      }
+    },
+    {
+      "id": "barbell-box-squat",
+      "name": "Barbell Box Squat",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack", "box"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Box set so the hip crease finishes just below the knee, wider stance.",
+        "execution": "Sit back until you touch the box, pause without relaxing, then drive up.",
+        "mistake": "Dropping onto the box, which loads the spine rather than the legs."
+      }
+    },
+    {
+      "id": "goblet-squat",
+      "name": "Goblet Squat",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["kettlebell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.65, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "adductors", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kettlebell or dumbbell held at the chest, elbows tucked in.",
+        "execution": "Squat between your knees keeping the chest up, elbows brushing the inside of the thighs.",
+        "mistake": "Letting the weight pull you forward instead of holding it tight to the sternum."
+      }
+    },
+    {
+      "id": "dumbbell-squat",
+      "name": "Dumbbell Squat",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.65, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Dumbbells hanging at your sides or racked on the shoulders.",
+        "execution": "Squat to depth with a tall chest, stand up through the whole foot.",
+        "mistake": "Being limited by grip rather than legs — rack them on the shoulders if so."
+      }
+    },
+    {
+      "id": "hack-squat",
+      "name": "Hack Squat",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["hack_squat_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "adductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Shoulders under the pads, back flat against the platform, feet mid-plate.",
+        "execution": "Descend until the thighs pass parallel, drive back without locking out hard.",
+        "mistake": "Placing the feet too high, which turns a quad exercise into a glute exercise."
+      }
+    },
+    {
+      "id": "leg-press",
+      "name": "Leg Press",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["leg_press_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "adductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Feet shoulder-width on the platform, lower back flat against the seat.",
+        "execution": "Lower until the knees reach about 90°, press back without locking the knees hard.",
+        "mistake": "Going so deep that the pelvis tucks and the lumbar spine rounds off the pad."
+      }
+    },
+    {
+      "id": "smith-machine-squat",
+      "name": "Smith Machine Squat",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["smith_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bar on the upper back, feet slightly forward of the bar path.",
+        "execution": "Squat down along the fixed track, drive up through the heels.",
+        "mistake": "Placing the feet directly under the bar, which forces the knees far forward."
+      }
+    },
+    {
+      "id": "bodyweight-squat",
+      "name": "Bodyweight Squat",
+      "aliases": ["air squat"],
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 0.8, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.55, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Feet shoulder-width, arms out in front for balance.",
+        "execution": "Sit down to full depth, stand up squeezing the glutes.",
+        "mistake": "Rushing reps rather than owning the bottom position."
+      }
+    },
+    {
+      "id": "conventional-deadlift",
+      "name": "Conventional Deadlift",
+      "aliases": ["deadlift"],
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.9, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.85, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lats", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Bar over mid-foot, shins close, lats engaged, back flat and braced hard.",
+        "execution": "Push the floor away, keeping the bar against the legs, and finish by standing tall.",
+        "mistake": "Yanking the bar off the floor before the back is set — take the slack out first, every rep."
+      }
+    },
+    {
+      "id": "sumo-deadlift",
+      "name": "Sumo Deadlift",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.7, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.7, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Wide stance, toes turned out, hands inside the knees, hips close to the bar.",
+        "execution": "Spread the floor with your feet and stand, keeping the chest up throughout.",
+        "mistake": "Starting with the hips too high, which turns it into a stiff-legged pull."
+      }
+    },
+    {
+      "id": "romanian-deadlift",
+      "name": "Romanian Deadlift",
+      "aliases": ["rdl"],
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Standing tall with the bar at the hips, knees softly bent and kept there.",
+        "execution": "Push the hips back, sliding the bar down the thighs until you feel a strong hamstring stretch, then drive the hips forward.",
+        "mistake": "Turning it into a squat by bending the knees more as you descend."
+      }
+    },
+    {
+      "id": "dumbbell-romanian-deadlift",
+      "name": "Dumbbell Romanian Deadlift",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.75, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells in front of the thighs, soft knees, chest up.",
+        "execution": "Hinge at the hips letting the dumbbells travel down the legs, then stand tall.",
+        "mistake": "Rounding the upper back to reach lower — depth comes from the hips, not the spine."
+      }
+    },
+    {
+      "id": "trap-bar-deadlift",
+      "name": "Trap Bar Deadlift",
+      "aliases": ["hex bar deadlift"],
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["trap_bar"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.7, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.7, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand in the centre of the bar, neutral handles, chest up.",
+        "execution": "Stand straight up, keeping the bar close to your body line.",
+        "mistake": "Overlooking it as a beginner's deadlift — the neutral grip and higher handles are far kinder to the back."
+      }
+    },
+    {
+      "id": "deficit-deadlift",
+      "name": "Deficit Deadlift",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "weight_plate"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.85, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.8, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand on a 2–4 cm platform, bar at normal height.",
+        "execution": "Pull from the extended range with the same braced flat back.",
+        "mistake": "Adding a deficit before your normal deadlift position is solid."
+      }
+    },
+    {
+      "id": "good-morning",
+      "name": "Good Morning",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.8, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.7, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Bar on the upper back as for a squat, knees slightly bent.",
+        "execution": "Hinge forward to roughly parallel with a flat back, then drive the hips forward.",
+        "mistake": "Loading it like a squat — this needs far less weight than it looks like it should."
+      }
+    },
+    {
+      "id": "kettlebell-swing",
+      "name": "Kettlebell Swing",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["kettlebell"],
+      "skill": "intermediate",
+      "restSeconds": 90,
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.8, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"},
+        {"muscle": "front_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kettlebell a foot in front of you, hinge and hike it back between the legs.",
+        "execution": "Snap the hips forward to float the bell to chest height; let it fall and re-hinge.",
+        "mistake": "Squatting and lifting the bell with the arms instead of projecting it with the hips."
+      }
+    },
+    {
+      "id": "barbell-hip-thrust",
+      "name": "Barbell Hip Thrust",
+      "pattern": "hip_extension",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "flat_bench"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "quads", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Upper back on the bench, bar across the hips on a pad, feet planted shin-vertical at the top.",
+        "execution": "Drive the hips up to full extension, ribs down, squeeze hard, lower under control.",
+        "mistake": "Hyperextending the lower back at the top instead of finishing with a glute squeeze."
+      }
+    },
+    {
+      "id": "machine-hip-thrust",
+      "name": "Machine Hip Thrust",
+      "pattern": "hip_extension",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["hip_thrust_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Belt or pad across the hips, back supported, feet flat.",
+        "execution": "Extend the hips fully, pause, return without letting the weight rest.",
+        "mistake": "Using a short range and never reaching full hip extension."
+      }
+    },
+    {
+      "id": "glute-bridge",
+      "name": "Glute Bridge",
+      "pattern": "hip_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie on your back, knees bent, heels close to the glutes.",
+        "execution": "Press through the heels to lift the hips to a straight line, squeeze, lower.",
+        "mistake": "Arching the lower back to get higher rather than extending the hips."
+      }
+    },
+    {
+      "id": "single-leg-hip-thrust",
+      "name": "Single-Leg Hip Thrust",
+      "pattern": "hip_extension",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["flat_bench"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "abductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Upper back on the bench, one foot planted, the other leg tucked or extended.",
+        "execution": "Drive up on one leg to full hip extension, keeping the pelvis level.",
+        "mistake": "Letting the working-side hip drop, which hides the imbalance you are trying to fix."
+      }
+    },
+    {
+      "id": "cable-pull-through",
+      "name": "Cable Pull-Through",
+      "pattern": "hip_extension",
+      "mechanics": "compound",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.65, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Rope on a low pulley, face away, rope between the legs, hinge forward.",
+        "execution": "Drive the hips forward to stand tall against the cable.",
+        "mistake": "Pulling with the arms instead of letting the hips do all the work."
+      }
+    },
+    {
+      "id": "nordic-hamstring-curl",
+      "name": "Nordic Hamstring Curl",
+      "pattern": "knee_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kneel with the ankles anchored, body in a straight line from knee to head.",
+        "execution": "Lower forward as slowly as you can control, catch with the hands, push back up.",
+        "mistake": "Hinging at the hips to make it easier — the line from knee to shoulder must stay straight."
+      }
+    },
+    {
+      "id": "single-leg-romanian-deadlift",
+      "name": "Single-Leg Romanian Deadlift",
+      "aliases": ["sldl", "single leg rdl"],
+      "pattern": "single_leg_hinge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "abductors", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand on one leg, dumbbell in the opposite hand, soft knee.",
+        "execution": "Hinge forward letting the free leg extend behind you, keeping the hips square.",
+        "mistake": "Letting the free-side hip rotate open, which removes the hamstring stretch."
+      }
+    },
+    {
+      "id": "bulgarian-split-squat",
+      "name": "Bulgarian Split Squat",
+      "aliases": ["rear foot elevated split squat", "bss"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "flat_bench"],
+      "isUnilateral": true,
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abductors", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Rear foot on the bench, front foot far enough forward that the front shin stays near-vertical at depth.",
+        "execution": "Lower straight down until the back knee nears the floor, drive up through the front foot.",
+        "mistake": "Standing too close to the bench, which jams the front knee and kills the range."
+      }
+    },
+    {
+      "id": "dumbbell-walking-lunge",
+      "name": "Dumbbell Walking Lunge",
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "adductors", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells at your sides, torso tall.",
+        "execution": "Step forward into a lunge until the back knee is just off the floor, then step through.",
+        "mistake": "Taking short steps that push the front knee far past the toes."
+      }
+    },
+    {
+      "id": "reverse-lunge",
+      "name": "Reverse Lunge",
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand tall, dumbbells at your sides.",
+        "execution": "Step back and lower the knee toward the floor, then drive through the front leg to stand.",
+        "mistake": "Leaning the torso forward, which shifts the work away from the front leg."
+      }
+    },
+    {
+      "id": "barbell-lunge",
+      "name": "Barbell Lunge",
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "isUnilateral": true,
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Bar on the upper back, feet hip-width.",
+        "execution": "Step out into a lunge, drop the back knee, drive back up.",
+        "mistake": "Attempting these with a bar before your balance is solid holding dumbbells."
+      }
+    },
+    {
+      "id": "split-squat",
+      "name": "Split Squat",
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.7, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Feet in a fixed staggered stance, both feet on the floor.",
+        "execution": "Lower straight down, drive back up without moving the feet.",
+        "mistake": "Drifting the stance narrower over the set until it becomes a squat."
+      }
+    },
+    {
+      "id": "step-up",
+      "name": "Step-Up",
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "box"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abductors", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Box at roughly knee height, dumbbells at your sides.",
+        "execution": "Drive up through the stepping leg without pushing off the trailing foot, lower slowly.",
+        "mistake": "Bouncing off the bottom leg, which makes the working leg do almost nothing."
+      }
+    },
+    {
+      "id": "pistol-squat",
+      "name": "Pistol Squat",
+      "aliases": ["single leg squat"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.7, "role": "primary"},
+        {"muscle": "abductors", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand on one leg with the other extended in front, arms forward for balance.",
+        "execution": "Sit down to full depth on one leg, then stand back up.",
+        "mistake": "Chasing these without the ankle mobility to keep the heel down."
+      }
+    },
+    {
+      "id": "leg-extension",
+      "name": "Leg Extension",
+      "pattern": "knee_extension",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["leg_extension_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Knees at the machine's pivot, pad on the lower shin, back against the seat.",
+        "execution": "Extend to straight, hold for a beat, lower under control.",
+        "mistake": "Slamming into lockout with a heavy stack rather than squeezing into it."
+      }
+    },
+    {
+      "id": "seated-leg-curl",
+      "name": "Seated Leg Curl",
+      "pattern": "knee_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["leg_curl_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "calves", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Knees at the pivot, thigh pad snug, back flat.",
+        "execution": "Curl the heels under as far as they will go, squeeze, return slowly.",
+        "mistake": "Lifting the hips off the seat to gain leverage."
+      }
+    },
+    {
+      "id": "lying-leg-curl",
+      "name": "Lying Leg Curl",
+      "pattern": "knee_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["leg_curl_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "calves", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Face down, knees just off the end of the pad, ankles under the roller.",
+        "execution": "Curl the heels toward the glutes, lower without letting the weight drop.",
+        "mistake": "Arching the lower back and lifting the hips to finish the rep."
+      }
+    },
+    {
+      "id": "standing-calf-raise",
+      "name": "Standing Calf Raise",
+      "pattern": "ankle_extension",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["calf_raise_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "calves", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Balls of the feet on the platform, heels free to drop below.",
+        "execution": "Rise as high as possible, pause, then lower into a deep stretch.",
+        "mistake": "Bouncing through a short range instead of using the full stretch and contraction."
+      }
+    },
+    {
+      "id": "seated-calf-raise",
+      "name": "Seated Calf Raise",
+      "pattern": "ankle_extension",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["calf_raise_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "calves", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Pad across the lower thighs, balls of the feet on the platform.",
+        "execution": "Press up onto the toes, hold, then lower to a full stretch.",
+        "mistake": "Rushing — the bent-knee position needs slow reps to be worth anything."
+      }
+    },
+    {
+      "id": "dumbbell-calf-raise",
+      "name": "Dumbbell Calf Raise",
+      "pattern": "ankle_extension",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "calves", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells at your sides, balls of the feet on a step or plate.",
+        "execution": "Rise onto the toes, pause at the top, lower into the stretch.",
+        "mistake": "Holding a wall for so much support that you unload the calves."
+      }
+    },
+    {
+      "id": "hip-abduction-machine",
+      "name": "Hip Abduction Machine",
+      "pattern": "hip_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["abductor_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abductors", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seated with the pads against the outside of the knees.",
+        "execution": "Press the knees apart, hold briefly, return under control.",
+        "mistake": "Slamming the pads out with body English instead of driving with the hips."
+      }
+    },
+    {
+      "id": "hip-adduction-machine",
+      "name": "Hip Adduction Machine",
+      "pattern": "hip_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["adductor_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "adductors", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Seated with the pads against the inside of the knees, legs apart.",
+        "execution": "Squeeze the knees together, hold, return slowly to a stretch.",
+        "mistake": "Letting the legs snap back out, which is how adductors get strained."
+      }
+    },
+    {
+      "id": "cable-hip-abduction",
+      "name": "Cable Hip Abduction",
+      "pattern": "hip_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine", "ankle_strap"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "abductors", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Ankle strap on the far leg, low pulley, hold the machine for balance.",
+        "execution": "Sweep the leg out to the side with a straight knee, return slowly.",
+        "mistake": "Leaning the torso away to gain range instead of moving at the hip."
+      }
+    },
+    {
+      "id": "cable-glute-kickback",
+      "name": "Cable Glute Kickback",
+      "pattern": "hip_extension",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine", "ankle_strap"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Ankle strap on the working leg, low pulley, slight forward lean.",
+        "execution": "Drive the leg back to full hip extension, squeeze, return under control.",
+        "mistake": "Arching the lower back to gain extra range instead of stopping at the hip's limit."
+      }
+    },
+    {
+      "id": "banded-lateral-walk",
+      "name": "Banded Lateral Walk",
+      "aliases": ["monster walk", "crab walk"],
+      "pattern": "hip_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abductors", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Band around the knees or ankles, quarter-squat position.",
+        "execution": "Step sideways keeping constant band tension, without letting the knees cave.",
+        "mistake": "Letting the feet drag together between steps, which releases the tension."
+      }
+    }
+  ]
+}

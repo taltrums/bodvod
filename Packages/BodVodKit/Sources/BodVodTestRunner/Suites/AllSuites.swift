@@ -1,0 +1,9 @@
+// Central registry of test suites.
+//
+// Explicit rather than auto-discovered: Swift has no test reflection outside
+// XCTest, and an explicit list means a suite can never silently stop running.
+let allSuites: [TestSuite] = [
+    harnessSuite,
+    modelSuite,
+    catalogSuite,
+]

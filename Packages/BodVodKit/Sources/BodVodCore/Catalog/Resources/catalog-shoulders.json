@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "barbell-overhead-press",
+      "name": "Barbell Overhead Press",
+      "aliases": ["ohp", "military press", "standing press"],
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "upper_chest", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"},
+        {"muscle": "lower_back", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Bar on the front delts, grip just outside the shoulders, glutes and abs braced hard.",
+        "execution": "Press straight up, moving your head back out of the way, then finish with the bar over the mid-foot.",
+        "mistake": "Leaning back through the lower spine to get the bar up instead of bracing and pressing vertically."
+      }
+    },
+    {
+      "id": "seated-barbell-overhead-press",
+      "name": "Seated Barbell Overhead Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "adjustable_bench", "squat_rack"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "upper_chest", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench upright, back supported, feet planted.",
+        "execution": "Press from the collarbone to lockout directly overhead.",
+        "mistake": "Arching hard off the backrest, which is just a bench press with extra steps."
+      }
+    },
+    {
+      "id": "dumbbell-shoulder-press",
+      "name": "Dumbbell Shoulder Press",
+      "aliases": ["db overhead press", "standing db press"],
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Dumbbells at shoulder height, elbows slightly in front of the body, ribs down.",
+        "execution": "Press up and slightly in until the dumbbells nearly touch overhead.",
+        "mistake": "Flaring the elbows straight out to the sides, which pinches the shoulder at the top."
+      }
+    },
+    {
+      "id": "seated-dumbbell-shoulder-press",
+      "name": "Seated Dumbbell Shoulder Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Backrest upright or one notch back, dumbbells at ear height.",
+        "execution": "Press to lockout, lower until your upper arms are just below parallel.",
+        "mistake": "Stopping halfway down and robbing yourself of the stretched position."
+      }
+    },
+    {
+      "id": "arnold-press",
+      "name": "Arnold Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.65, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Start with palms facing you, dumbbells in front of the collarbones.",
+        "execution": "Rotate the palms outward as you press, reversing the rotation on the way down.",
+        "mistake": "Rushing the rotation — the turn should happen smoothly through the whole press."
+      }
+    },
+    {
+      "id": "machine-shoulder-press",
+      "name": "Machine Shoulder Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["shoulder_press_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seat height so the handles start at shoulder level, back flat on the pad.",
+        "execution": "Press to nearly full extension, return under control.",
+        "mistake": "Setting the seat too low, which forces the shoulders into an awkward starting angle."
+      }
+    },
+    {
+      "id": "smith-machine-overhead-press",
+      "name": "Smith Machine Overhead Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["smith_machine", "adjustable_bench"],
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "side_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench positioned so the fixed bar path passes close to your face.",
+        "execution": "Press to lockout along the machine's track.",
+        "mistake": "Sitting too far forward or back, which fights the fixed path all the way up."
+      }
+    },
+    {
+      "id": "landmine-press",
+      "name": "Landmine Press",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["landmine", "weight_plate"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hold the end of the sleeve at the shoulder in a half-kneeling or standing stance.",
+        "execution": "Press up and forward along the bar's natural arc.",
+        "mistake": "Overlooking this when overhead pressing bothers your shoulder — the angle is far friendlier."
+      }
+    },
+    {
+      "id": "pike-push-up",
+      "name": "Pike Push-Up",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "side_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "upper_chest", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands and feet on the floor, hips high, body in an inverted V.",
+        "execution": "Lower the crown of your head toward the floor between your hands, then press back up.",
+        "mistake": "Letting the hips drop so it becomes an ordinary push-up."
+      }
+    },
+    {
+      "id": "handstand-push-up",
+      "name": "Handstand Push-Up",
+      "pattern": "vertical_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.7, "role": "secondary"},
+        {"muscle": "side_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Kick up against a wall, hands slightly wider than the shoulders.",
+        "execution": "Lower until your head lightly touches the floor, press back to a locked handstand.",
+        "mistake": "Attempting these before you can hold a stable wall handstand for 30 seconds."
+      }
+    },
+    {
+      "id": "dumbbell-lateral-raise",
+      "name": "Dumbbell Lateral Raise",
+      "aliases": ["side raise", "lat raise"],
+      "pattern": "shoulder_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.3, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells at your sides, tiny bend in the elbows, torso still.",
+        "execution": "Raise out to shoulder height leading with the elbows, lower slowly.",
+        "mistake": "Swinging the weight up with a hip thrust — this is one exercise where light and strict wins."
+      }
+    },
+    {
+      "id": "cable-lateral-raise",
+      "name": "Cable Lateral Raise",
+      "pattern": "shoulder_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Low pulley, cable running across the body, handle in the far hand.",
+        "execution": "Raise out to shoulder height against constant cable tension.",
+        "mistake": "Standing too close to the stack, which kills the tension at the bottom."
+      }
+    },
+    {
+      "id": "leaning-cable-lateral-raise",
+      "name": "Leaning Cable Lateral Raise",
+      "pattern": "shoulder_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.2, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hold the machine upright with one hand and lean away from the stack.",
+        "execution": "Raise the handle out and up, using the lean to extend the range at the bottom.",
+        "mistake": "Leaning so far that you cannot control the descent."
+      }
+    },
+    {
+      "id": "machine-lateral-raise",
+      "name": "Machine Lateral Raise",
+      "pattern": "shoulder_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["shoulder_press_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pads against the outside of the upper arms, elbows at the pivot point.",
+        "execution": "Push the pads out and up to shoulder height, lower slowly.",
+        "mistake": "Pushing with the hands rather than driving the upper arms into the pads."
+      }
+    },
+    {
+      "id": "dumbbell-front-raise",
+      "name": "Dumbbell Front Raise",
+      "pattern": "shoulder_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells in front of the thighs, arms straight, core braced.",
+        "execution": "Raise to shoulder height under control, lower slowly.",
+        "mistake": "Rocking backwards to launch the weight up."
+      }
+    },
+    {
+      "id": "plate-front-raise",
+      "name": "Plate Front Raise",
+      "pattern": "shoulder_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "plate_loaded",
+      "equipment": ["weight_plate"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hold a plate at the 3 and 9 o'clock positions, arms hanging.",
+        "execution": "Raise to eye level with straight arms, lower under control.",
+        "mistake": "Choosing a plate heavy enough to force a swing."
+      }
+    },
+    {
+      "id": "cable-front-raise",
+      "name": "Cable Front Raise",
+      "pattern": "shoulder_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "front_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_chest", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Low pulley behind you, handle held in front of the thigh.",
+        "execution": "Raise to shoulder height with a straight arm against constant tension.",
+        "mistake": "Letting the cable pull your arm behind the body at the bottom."
+      }
+    },
+    {
+      "id": "dumbbell-rear-delt-fly",
+      "name": "Dumbbell Rear Delt Fly",
+      "aliases": ["bent over rear delt raise", "reverse fly"],
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hinge until your torso is near parallel, dumbbells hanging under the shoulders.",
+        "execution": "Raise out to the sides with soft elbows until your arms reach torso height.",
+        "mistake": "Using so much weight that you row instead of fly."
+      }
+    },
+    {
+      "id": "cable-rear-delt-fly",
+      "name": "Cable Rear Delt Fly",
+      "aliases": ["reverse cable crossover"],
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pulleys at shoulder height, cables crossed, handles in opposite hands.",
+        "execution": "Sweep the arms out and back in a wide arc, squeezing at the end.",
+        "mistake": "Letting the elbows bend progressively, turning it into a wide row."
+      }
+    },
+    {
+      "id": "reverse-pec-deck",
+      "name": "Reverse Pec Deck",
+      "aliases": ["machine reverse fly"],
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "machine_stack",
+      "equipment": ["reverse_fly_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Chest against the pad, handles at shoulder height, arms nearly straight.",
+        "execution": "Open the arms out and back until they are in line with the shoulders.",
+        "mistake": "Shrugging as you open, which recruits the traps instead of the rear delts."
+      }
+    },
+    {
+      "id": "upright-row",
+      "name": "Upright Row",
+      "pattern": "shoulder_abduction",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.7, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Grip slightly wider than the shoulders to keep the wrists neutral.",
+        "execution": "Pull the bar to lower-chest height, leading with the elbows.",
+        "mistake": "Pulling above chest height with a narrow grip, which is a well-known way to irritate a shoulder."
+      }
+    },
+    {
+      "id": "band-lateral-raise",
+      "name": "Band Lateral Raise",
+      "pattern": "shoulder_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "side_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.25, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand on the band, hold the ends at your sides.",
+        "execution": "Raise out to shoulder height, resisting the band on the way down.",
+        "mistake": "Letting the band snap your arms back down."
+      }
+    }
+  ]
+}

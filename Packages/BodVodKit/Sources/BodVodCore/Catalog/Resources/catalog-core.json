@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "plank",
+      "name": "Plank",
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Forearms and toes on the floor, elbows under the shoulders.",
+        "execution": "Hold a straight line from head to heels, ribs pulled down, glutes squeezed.",
+        "mistake": "Chasing longer holds with sagging hips — 30 hard seconds beats three sloppy minutes."
+      }
+    },
+    {
+      "id": "side-plank",
+      "name": "Side Plank",
+      "pattern": "anti_lateral_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abductors", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "On one forearm, elbow under the shoulder, feet stacked.",
+        "execution": "Lift the hips into a straight line and hold, staying square to the wall.",
+        "mistake": "Letting the top hip rotate forward, which turns it back into a front plank."
+      }
+    },
+    {
+      "id": "ab-wheel-rollout",
+      "name": "Ab Wheel Rollout",
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["ab_wheel"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lats", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kneel with the wheel under the shoulders, pelvis tucked so the lower back is flat.",
+        "execution": "Roll out as far as you can hold the flat back, then pull back with the abs.",
+        "mistake": "Rolling out until the lower back arches, which loads the spine rather than the abs."
+      }
+    },
+    {
+      "id": "hanging-leg-raise",
+      "name": "Hanging Leg Raise",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["pull_up_bar"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hang from the bar with straight arms and no swing.",
+        "execution": "Raise straight legs to horizontal or higher by curling the pelvis up.",
+        "mistake": "Swinging into each rep instead of pausing dead still at the bottom."
+      }
+    },
+    {
+      "id": "hanging-knee-raise",
+      "name": "Hanging Knee Raise",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["pull_up_bar"],
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hang from the bar, shoulders active, body still.",
+        "execution": "Draw the knees up past the hips, curling the pelvis toward the ribs.",
+        "mistake": "Stopping at 90° so only the hip flexors work and the abs never shorten."
+      }
+    },
+    {
+      "id": "captains-chair-leg-raise",
+      "name": "Captain's Chair Leg Raise",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["roman_chair"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Forearms on the pads, back against the rest, legs hanging.",
+        "execution": "Raise the knees or straight legs, curling the pelvis at the top.",
+        "mistake": "Pushing down through the arms to generate the lift."
+      }
+    },
+    {
+      "id": "lying-leg-raise",
+      "name": "Lying Leg Raise",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie on your back, hands under the hips or at your sides, legs straight.",
+        "execution": "Raise the legs to vertical, then lower slowly without letting the lower back arch.",
+        "mistake": "Letting the back peel off the floor at the bottom — stop before that point."
+      }
+    },
+    {
+      "id": "crunch",
+      "name": "Crunch",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "On your back, knees bent, hands at the temples not behind the head.",
+        "execution": "Curl the ribs toward the pelvis, lifting the shoulder blades off the floor.",
+        "mistake": "Yanking on the neck and hinging at the hips instead of flexing the spine."
+      }
+    },
+    {
+      "id": "cable-crunch",
+      "name": "Cable Crunch",
+      "aliases": ["kneeling cable crunch"],
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Kneel facing the stack, rope held beside the head, hips fixed.",
+        "execution": "Curl the ribcage down toward the pelvis, then return under control.",
+        "mistake": "Hinging at the hips like a bow, which lets the lats do the work."
+      }
+    },
+    {
+      "id": "bicycle-crunch",
+      "name": "Bicycle Crunch",
+      "pattern": "rotation",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.7, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "On your back, hands at the temples, legs off the floor.",
+        "execution": "Bring one elbow toward the opposite knee while extending the other leg, alternating slowly.",
+        "mistake": "Racing through reps by pulling on the neck."
+      }
+    },
+    {
+      "id": "russian-twist",
+      "name": "Russian Twist",
+      "pattern": "rotation",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["medicine_ball"],
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Seated, torso leaning back around 45°, feet up or planted.",
+        "execution": "Rotate the ribcage from side to side, keeping the chest tall.",
+        "mistake": "Waving the arms side to side while the torso stays still."
+      }
+    },
+    {
+      "id": "cable-woodchopper",
+      "name": "Cable Woodchopper",
+      "pattern": "rotation",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "High pulley, stand side-on with both hands on the handle.",
+        "execution": "Rotate through the torso and pull diagonally down across the body, pivoting the back foot.",
+        "mistake": "Pulling with the arms instead of rotating through the trunk."
+      }
+    },
+    {
+      "id": "pallof-press",
+      "name": "Pallof Press",
+      "pattern": "anti_rotation",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.6, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Cable at chest height, stand side-on, handle held at the sternum.",
+        "execution": "Press straight out and hold, resisting the cable's pull to rotate you.",
+        "mistake": "Letting the torso turn toward the stack — the point is that nothing rotates."
+      }
+    },
+    {
+      "id": "dead-bug",
+      "name": "Dead Bug",
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "On your back, knees and arms up at 90°, lower back pressed flat.",
+        "execution": "Extend one arm and the opposite leg away, keeping the back flat, then return.",
+        "mistake": "Letting the lower back lift off the floor as the limbs extend."
+      }
+    },
+    {
+      "id": "hollow-body-hold",
+      "name": "Hollow Body Hold",
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["none"],
+      "skill": "intermediate",
+      "restSeconds": 75,
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "On your back, lower back pressed into the floor, arms overhead.",
+        "execution": "Lift the shoulders and legs into a shallow banana shape and hold.",
+        "mistake": "Lowering the legs until the lower back arches — raise them instead to keep it flat."
+      }
+    },
+    {
+      "id": "v-up",
+      "name": "V-Up",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie flat with arms overhead and legs straight.",
+        "execution": "Fold at the hips, reaching hands to feet, then lower under control.",
+        "mistake": "Using a floor bounce to launch each rep."
+      }
+    },
+    {
+      "id": "dragon-flag",
+      "name": "Dragon Flag",
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["flat_bench"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Lie on a bench gripping behind your head, body vertical from the shoulders.",
+        "execution": "Lower the whole body as one rigid line, then raise it back up.",
+        "mistake": "Bending at the hips — if the body folds, regress to a tuck version."
+      }
+    },
+    {
+      "id": "weighted-decline-sit-up",
+      "name": "Weighted Decline Sit-Up",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["adjustable_bench", "weight_plate"],
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Legs secured on a decline bench, plate held at the chest.",
+        "execution": "Curl up leading with the ribs, lower slowly to the start.",
+        "mistake": "Free-falling backwards at the end of each rep."
+      }
+    },
+    {
+      "id": "copenhagen-plank",
+      "name": "Copenhagen Plank",
+      "pattern": "anti_lateral_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["flat_bench"],
+      "isUnilateral": true,
+      "skill": "advanced",
+      "restSeconds": 75,
+      "contributions": [
+        {"muscle": "adductors", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.55, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Side plank position with the top leg resting on a bench at shin or knee height.",
+        "execution": "Lift the hips and hold, driving the top leg down into the bench.",
+        "mistake": "Starting from the ankle instead of the knee — this is far harder than it looks."
+      }
+    },
+    {
+      "id": "suitcase-carry",
+      "name": "Suitcase Carry",
+      "pattern": "anti_lateral_flexion",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell"],
+      "isUnilateral": true,
+      "restSeconds": 90,
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.7, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "One heavy dumbbell in one hand, shoulders level.",
+        "execution": "Walk without leaning away from the load, ribs stacked over the hips.",
+        "mistake": "Letting the torso tip sideways, which removes the anti-side-bend work entirely."
+      }
+    },
+    {
+      "id": "mountain-climber",
+      "name": "Mountain Climber",
+      "pattern": "anti_extension",
+      "mechanics": "compound",
+      "loadStyle": "time_or_distance",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.35, "role": "stabiliser"},
+        {"muscle": "quads", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "High plank position, shoulders over the hands.",
+        "execution": "Drive the knees toward the chest alternately, keeping the hips low and level.",
+        "mistake": "Bouncing the hips up and down instead of holding the plank."
+      }
+    },
+    {
+      "id": "burpee",
+      "name": "Burpee",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "restSeconds": 90,
+      "contributions": [
+        {"muscle": "quads", "fraction": 0.7, "role": "primary"},
+        {"muscle": "chest", "fraction": 0.6, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "glutes", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand tall with room in front of you.",
+        "execution": "Drop into a push-up, come back to your feet, and jump.",
+        "mistake": "Letting the low back sag when you hit the floor as fatigue accumulates."
+      }
+    },
+    {
+      "id": "dumbbell-thruster",
+      "name": "Dumbbell Thruster",
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "intermediate",
+      "restSeconds": 120,
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.8, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Dumbbells racked at the shoulders, feet shoulder-width.",
+        "execution": "Squat to depth, then drive up and press overhead in one continuous motion.",
+        "mistake": "Pausing at the top of the squat, which loses the leg drive that makes the press possible."
+      }
+    },
+    {
+      "id": "sled-push",
+      "name": "Sled Push",
+      "pattern": "carry",
+      "mechanics": "compound",
+      "loadStyle": "time_or_distance",
+      "equipment": ["sled"],
+      "restSeconds": 150,
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "calves", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.4, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hands on the uprights, arms locked, torso leaning into the sled.",
+        "execution": "Drive with short powerful steps, keeping a straight line from head to heel.",
+        "mistake": "Standing too upright, which leaves you pushing with your arms rather than your legs."
+      }
+    },
+    {
+      "id": "weighted-neck-flexion",
+      "name": "Weighted Neck Flexion",
+      "pattern": "neck_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["flat_bench", "weight_plate"],
+      "skill": "intermediate",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "neck", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Lie face up on a bench with the head off the end, a towel-wrapped plate on the forehead.",
+        "execution": "Nod the chin to the chest slowly, then lower under full control.",
+        "mistake": "Using any real weight before several weeks of unloaded work — necks need patience."
+      }
+    },
+    {
+      "id": "weighted-neck-extension",
+      "name": "Weighted Neck Extension",
+      "pattern": "neck_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["flat_bench", "weight_plate"],
+      "skill": "intermediate",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "neck", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie face down with the head off the end of the bench, plate held on the back of the head.",
+        "execution": "Extend the neck through a comfortable range, lower slowly.",
+        "mistake": "Forcing end-range extension — stop well short of any pinching."
+      }
+    }
+  ]
+}

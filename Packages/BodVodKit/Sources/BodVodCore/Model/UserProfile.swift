@@ -1,0 +1,352 @@
+import Foundation
+
+/// What you are training for. Sets rep ranges, rest, and how aggressively load
+/// progresses.
+public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
+    case strength
+    case hypertrophy
+    case endurance
+    case generalFitness = "general_fitness"
+
+    public var displayName: String {
+        switch self {
+        case .strength: "Strength"
+        case .hypertrophy: "Muscle Growth"
+        case .endurance: "Endurance"
+        case .generalFitness: "General Fitness"
+        }
+    }
+
+    /// Preferred rep range, intersected with each exercise's suitable range.
+    public var preferredRepRange: RepRange {
+        switch self {
+        case .strength: RepRange(min: 3, max: 6)
+        case .hypertrophy: RepRange(min: 6, max: 12)
+        case .endurance: RepRange(min: 12, max: 20)
+        case .generalFitness: RepRange(min: 8, max: 12)
+        }
+    }
+
+    /// Reps to leave in reserve on working sets.
+    ///
+    /// Strength work stays further from failure so technique holds and fatigue
+    /// stays manageable; hypertrophy work goes closer, since proximity to failure
+    /// is a large part of the growth stimulus.
+    public var targetRIR: Double {
+        switch self {
+        case .strength: 2.5
+        case .hypertrophy: 1.5
+        case .endurance: 2.0
+        case .generalFitness: 2.0
+        }
+    }
+
+    /// Multiplier on default rest. Heavy strength work needs longer.
+    public var restMultiplier: Double {
+        switch self {
+        case .strength: 1.3
+        case .hypertrophy: 1.0
+        case .endurance: 0.7
+        case .generalFitness: 1.0
+        }
+    }
+}
+
+/// Training age, which drives volume tolerance and how fast load can climb.
+public enum ExperienceLevel: String, CaseIterable, Codable, Sendable {
+    /// Under roughly six months of consistent training.
+    case beginner
+    /// Six months to two years.
+    case intermediate
+    /// Multiple years of consistent, progressive training.
+    case advanced
+
+    public var displayName: String {
+        switch self {
+        case .beginner: "Beginner"
+        case .intermediate: "Intermediate"
+        case .advanced: "Advanced"
+        }
+    }
+
+    public var rank: Int {
+        switch self {
+        case .beginner: 0
+        case .intermediate: 1
+        case .advanced: 2
+        }
+    }
+
+    /// Scales the MEV/MAV/MRV volume landmarks.
+    ///
+    /// Beginners grow on notably less volume and tolerate less of it; advanced
+    /// lifters need more to keep progressing. Applied multiplicatively in M2 so
+    /// one table serves all three levels.
+    public var volumeScale: Double {
+        switch self {
+        case .beginner: 0.7
+        case .intermediate: 1.0
+        case .advanced: 1.25
+        }
+    }
+
+    /// Fraction of load to add when a progression is earned. A beginner can add
+    /// 5% to a lift week over week; an advanced lifter adding 5% weekly would be
+    /// squatting a car by Christmas.
+    public var progressionRate: Double {
+        switch self {
+        case .beginner: 0.05
+        case .intermediate: 0.025
+        case .advanced: 0.0125
+        }
+    }
+}
+
+/// One denomination of plate you own.
+///
+/// A list rather than a `[Double: Int]` dictionary because dictionaries with
+/// non-String keys encode to JSON as a flat alternating array, which is
+/// unreadable in an export — and readable exports are a stated goal.
+public struct PlateSpec: Codable, Sendable, Hashable, Comparable {
+    public let weightKg: Double
+    /// How many of this plate you have **per side** of the bar.
+    public let countPerSide: Int
+
+    public init(weightKg: Double, countPerSide: Int) {
+        self.weightKg = weightKg
+        self.countPerSide = max(0, countPerSide)
+    }
+
+    public static func < (lhs: PlateSpec, rhs: PlateSpec) -> Bool {
+        lhs.weightKg < rhs.weightKg
+    }
+}
+
+/// What gear you have and in what increments it can be loaded.
+///
+/// This exists so the app never prescribes a weight you cannot physically make.
+/// "Add 2.5 kg" is useless advice if your smallest plate pair is 5 kg, and
+/// "77.5 kg" is useless on a dumbbell rack that jumps in 2 kg steps.
+public struct EquipmentProfile: Codable, Sendable, Hashable {
+    public var available: Set<Equipment>
+
+    /// Weight of your barbell. 20 kg is the standard men's Olympic bar; women's
+    /// bars are 15 kg and many gym "fixed" bars are lighter.
+    public var barbellKg: Double
+    /// Weight of your EZ / curl bar.
+    public var ezBarKg: Double
+    /// Plates available per side.
+    public var plates: [PlateSpec]
+
+    /// Discrete dumbbell weights you have access to. When empty,
+    /// ``dumbbellIncrementKg`` is used to model an adjustable set instead.
+    public var fixedDumbbellsKg: [Double]
+    public var dumbbellIncrementKg: Double
+    public var dumbbellMaxKg: Double
+
+    /// Pin increment on cable stacks and selectorised machines.
+    public var cableIncrementKg: Double
+    public var machineIncrementKg: Double
+
+    public init(
+        available: Set<Equipment> = Equipment.fullGym,
+        barbellKg: Double = 20,
+        ezBarKg: Double = 10,
+        plates: [PlateSpec] = EquipmentProfile.standardMetricPlates,
+        fixedDumbbellsKg: [Double] = [],
+        dumbbellIncrementKg: Double = 2.5,
+        dumbbellMaxKg: Double = 50,
+        cableIncrementKg: Double = 5,
+        machineIncrementKg: Double = 5
+    ) {
+        self.available = available
+        self.barbellKg = barbellKg
+        self.ezBarKg = ezBarKg
+        self.plates = plates
+        self.fixedDumbbellsKg = fixedDumbbellsKg
+        self.dumbbellIncrementKg = dumbbellIncrementKg
+        self.dumbbellMaxKg = dumbbellMaxKg
+        self.cableIncrementKg = cableIncrementKg
+        self.machineIncrementKg = machineIncrementKg
+    }
+
+    /// A typical metric commercial-gym plate set.
+    public static let standardMetricPlates: [PlateSpec] = [
+        PlateSpec(weightKg: 25, countPerSide: 4),
+        PlateSpec(weightKg: 20, countPerSide: 2),
+        PlateSpec(weightKg: 15, countPerSide: 1),
+        PlateSpec(weightKg: 10, countPerSide: 2),
+        PlateSpec(weightKg: 5, countPerSide: 2),
+        PlateSpec(weightKg: 2.5, countPerSide: 2),
+        PlateSpec(weightKg: 1.25, countPerSide: 2),
+    ]
+
+    /// A typical imperial plate set, expressed in kilograms since kilograms are
+    /// canonical throughout.
+    public static let standardImperialPlates: [PlateSpec] = [
+        PlateSpec(weightKg: Mass.kg(fromPounds: 45), countPerSide: 4),
+        PlateSpec(weightKg: Mass.kg(fromPounds: 35), countPerSide: 1),
+        PlateSpec(weightKg: Mass.kg(fromPounds: 25), countPerSide: 2),
+        PlateSpec(weightKg: Mass.kg(fromPounds: 10), countPerSide: 2),
+        PlateSpec(weightKg: Mass.kg(fromPounds: 5), countPerSide: 2),
+        PlateSpec(weightKg: Mass.kg(fromPounds: 2.5), countPerSide: 2),
+    ]
+
+    /// Smallest total weight change achievable on a barbell — twice the lightest
+    /// plate, since plates go on in pairs.
+    public var smallestBarbellIncrementKg: Double {
+        guard let lightest = plates.filter({ $0.countPerSide > 0 }).map(\.weightKg).min() else {
+            return 2.5
+        }
+        return lightest * 2
+    }
+
+    /// Smallest achievable change for a given load style.
+    public func smallestIncrementKg(for style: LoadStyle) -> Double {
+        switch style {
+        case .barbell, .plateLoaded:
+            smallestBarbellIncrementKg
+        case .dumbbellPair, .dumbbellSingle:
+            fixedDumbbellsKg.isEmpty
+                ? dumbbellIncrementKg
+                : smallestGap(in: fixedDumbbellsKg) ?? dumbbellIncrementKg
+        case .cable:
+            cableIncrementKg
+        case .machineStack:
+            machineIncrementKg
+        case .bodyweightLoadable:
+            smallestBarbellIncrementKg / 2 // a single plate on a dip belt
+        case .bodyweight, .band, .timeOrDistance:
+            0
+        }
+    }
+
+    private func smallestGap(in weights: [Double]) -> Double? {
+        let sorted = weights.sorted()
+        guard sorted.count > 1 else { return nil }
+        return zip(sorted, sorted.dropFirst()).map { $1 - $0 }.min()
+    }
+
+    /// A bodyweight-only setup.
+    public static let bodyweightOnly = EquipmentProfile(
+        available: Equipment.bodyweightOnly,
+        plates: [],
+        dumbbellIncrementKg: 0,
+        dumbbellMaxKg: 0
+    )
+}
+
+/// Everything the engine needs to know about you.
+public struct UserProfile: Codable, Sendable, Hashable {
+    public var goal: TrainingGoal
+    public var experience: ExperienceLevel
+    public var units: UnitSystem
+    public var equipment: EquipmentProfile
+
+    /// Target session length in minutes. The generator treats this as a real
+    /// budget and will not hand you a 90-minute workout when you said 45.
+    public var sessionMinutes: Int
+    /// Sessions per week you intend to train. Sets how weekly volume is spread.
+    public var daysPerWeek: Int
+
+    public var bodyweightKg: Double?
+
+    /// Exercises never to suggest. Populated by "don't show me this again", which
+    /// matters more than it sounds: one exercise that hurts your shoulder is
+    /// enough to make a generated program unusable.
+    public var excludedExerciseIDs: Set<String>
+    /// Muscles to avoid loading entirely, for injuries.
+    public var excludedMuscles: Set<Muscle>
+    /// Muscles to bias volume toward — lagging areas you want prioritised.
+    public var priorityMuscles: Set<Muscle>
+
+    /// Per-user scaling of recovery speed, applied to every muscle's half-life.
+    ///
+    /// Above 1.0 means you recover faster than the population default. Exposed
+    /// because between-individual variation in recovery is large, and because the
+    /// alternative — pretending one table fits everyone — is what makes recovery
+    /// features feel wrong to so many people. Recalibrated from your session-RPE
+    /// reports in M2.
+    public var recoveryScale: Double
+
+    public init(
+        goal: TrainingGoal = .hypertrophy,
+        experience: ExperienceLevel = .intermediate,
+        units: UnitSystem = .metric,
+        equipment: EquipmentProfile = EquipmentProfile(),
+        sessionMinutes: Int = 60,
+        daysPerWeek: Int = 4,
+        bodyweightKg: Double? = nil,
+        excludedExerciseIDs: Set<String> = [],
+        excludedMuscles: Set<Muscle> = [],
+        priorityMuscles: Set<Muscle> = [],
+        recoveryScale: Double = 1.0
+    ) {
+        self.goal = goal
+        self.experience = experience
+        self.units = units
+        self.equipment = equipment
+        self.sessionMinutes = max(10, sessionMinutes)
+        self.daysPerWeek = min(max(1, daysPerWeek), 7)
+        self.bodyweightKg = bodyweightKg
+        self.excludedExerciseIDs = excludedExerciseIDs
+        self.excludedMuscles = excludedMuscles
+        self.priorityMuscles = priorityMuscles
+        self.recoveryScale = min(max(recoveryScale, 0.5), 2.0)
+    }
+}
+
+extension UserProfile {
+    enum CodingKeys: String, CodingKey {
+        case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
+        case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = UserProfile()
+        goal = try c.decodeIfPresent(TrainingGoal.self, forKey: .goal) ?? defaults.goal
+        experience = try c.decodeIfPresent(ExperienceLevel.self, forKey: .experience)
+            ?? defaults.experience
+        units = try c.decodeIfPresent(UnitSystem.self, forKey: .units) ?? defaults.units
+        equipment = try c.decodeIfPresent(EquipmentProfile.self, forKey: .equipment)
+            ?? defaults.equipment
+        sessionMinutes = try c.decodeIfPresent(Int.self, forKey: .sessionMinutes)
+            ?? defaults.sessionMinutes
+        daysPerWeek = try c.decodeIfPresent(Int.self, forKey: .daysPerWeek) ?? defaults.daysPerWeek
+        bodyweightKg = try c.decodeIfPresent(Double.self, forKey: .bodyweightKg)
+        excludedExerciseIDs = try c.decodeIfPresent(
+            Set<String>.self, forKey: .excludedExerciseIDs) ?? []
+        excludedMuscles = try c.decodeIfPresent(Set<Muscle>.self, forKey: .excludedMuscles) ?? []
+        priorityMuscles = try c.decodeIfPresent(Set<Muscle>.self, forKey: .priorityMuscles) ?? []
+        recoveryScale = try c.decodeIfPresent(Double.self, forKey: .recoveryScale) ?? 1.0
+    }
+
+    /// Rep range to actually prescribe for an exercise: the user's goal range
+    /// clamped into the range where the exercise works.
+    ///
+    /// This is why an endurance-goal user gets 12–20 rep cable flyes but still
+    /// gets 6–8 rep deadlifts, instead of being handed a set of 20 deadlifts.
+    public func repRange(for exercise: Exercise) -> RepRange {
+        let goalRange = goal.preferredRepRange
+        let exerciseRange = exercise.suitableRepRange
+        let low = max(goalRange.min, exerciseRange.min)
+        let high = min(goalRange.max, exerciseRange.max)
+        // No overlap: the exercise's own range wins, since it reflects a physical
+        // constraint rather than a preference.
+        guard low <= high else { return exerciseRange }
+        return RepRange(min: low, max: high)
+    }
+
+    /// Whether an exercise is allowed for this user, accounting for equipment,
+    /// explicit exclusions, injuries, and technical skill.
+    public func permits(_ exercise: Exercise) -> Bool {
+        if excludedExerciseIDs.contains(exercise.id) { return false }
+        if !exercise.isAvailable(with: equipment.available) { return false }
+        if exercise.trainedMuscles.contains(where: excludedMuscles.contains) { return false }
+        // Allow one level of reach beyond current experience — that is how you
+        // learn a lift — but not two.
+        if exercise.skill.rank > experience.rank + 1 { return false }
+        return true
+    }
+}

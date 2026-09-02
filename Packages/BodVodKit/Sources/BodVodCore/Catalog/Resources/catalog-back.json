@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 1,
+  "exercises": [
+    {
+      "id": "pull-up",
+      "name": "Pull-Up",
+      "aliases": ["pullup", "overhand pull up"],
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["pull_up_bar"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Overhand grip just outside shoulder width, hang with shoulders actively pulled down.",
+        "execution": "Drive the elbows down and back until your chin clears the bar, lower under control.",
+        "mistake": "Kipping and swinging to get up — if you cannot control the descent, use assistance instead."
+      }
+    },
+    {
+      "id": "chin-up",
+      "name": "Chin-Up",
+      "aliases": ["chinup", "underhand pull up", "supinated pull up"],
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["pull_up_bar"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.7, "role": "secondary"},
+        {"muscle": "upper_back", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Underhand grip at roughly shoulder width, chest up.",
+        "execution": "Pull your chest toward the bar, elbows tracking forward and down.",
+        "mistake": "Stopping short — the last few inches are where the biceps and lats do the most work."
+      }
+    },
+    {
+      "id": "neutral-grip-pull-up",
+      "name": "Neutral-Grip Pull-Up",
+      "aliases": ["hammer grip pull up"],
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["pull_up_bar"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "upper_back", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Palms facing each other on parallel handles.",
+        "execution": "Pull until the handles reach your upper chest.",
+        "mistake": "Ignoring this variation when your shoulders or elbows are cranky — it is the friendliest grip of the three."
+      }
+    },
+    {
+      "id": "weighted-pull-up",
+      "name": "Weighted Pull-Up",
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["pull_up_bar", "dip_belt"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Belt loaded and hanging still before you begin the first rep.",
+        "execution": "Same mechanics as a strict pull-up, with no swinging to compensate.",
+        "mistake": "Adding weight before you own 10 clean bodyweight reps."
+      }
+    },
+    {
+      "id": "assisted-pull-up",
+      "name": "Assisted Pull-Up",
+      "aliases": ["machine assisted pull up"],
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["assisted_pull_up_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Knees on the pad, hands where you would grip a real pull-up bar.",
+        "execution": "Pull your chest to the bar; more counterweight means more help.",
+        "mistake": "Forgetting that a higher number on this stack means an easier set, not a harder one."
+      }
+    },
+    {
+      "id": "lat-pulldown",
+      "name": "Lat Pulldown",
+      "aliases": ["pulldown", "wide grip pulldown"],
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["lat_pulldown_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "rear_delts", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Thighs locked under the pad, slight backward lean, chest tall.",
+        "execution": "Pull the bar to your upper chest by driving the elbows down.",
+        "mistake": "Leaning back progressively further to move more weight, which turns it into a row."
+      }
+    },
+    {
+      "id": "close-grip-lat-pulldown",
+      "name": "Close-Grip Lat Pulldown",
+      "pattern": "vertical_pull",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["lat_pulldown_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "upper_back", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Narrow overhand or neutral grip, torso close to vertical.",
+        "execution": "Pull to the sternum, squeeze, control the return to a full stretch.",
+        "mistake": "Cutting the top short and never letting the lats lengthen fully."
+      }
+    },
+    {
+      "id": "straight-arm-pulldown",
+      "name": "Straight-Arm Pulldown",
+      "aliases": ["lat prayer", "cable pullover"],
+      "pattern": "shoulder_adduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "High pulley, straight bar or rope, hinge forward slightly with locked elbows.",
+        "execution": "Sweep the bar down to your thighs in an arc, keeping the elbows fixed.",
+        "mistake": "Bending the elbows, which quietly converts it into a triceps pushdown."
+      }
+    },
+    {
+      "id": "barbell-row",
+      "name": "Barbell Row",
+      "aliases": ["bent over row", "bb row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.75, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "stabiliser"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hinge to about 45°, back flat and braced, bar hanging under the shoulders.",
+        "execution": "Pull the bar to your lower ribs, elbows back, then lower without rounding.",
+        "mistake": "Standing up as you pull, which uses momentum and loads the low back instead of the back muscles."
+      }
+    },
+    {
+      "id": "pendlay-row",
+      "name": "Pendlay Row",
+      "aliases": ["dead stop row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.7, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.55, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Torso parallel to the floor, bar resting on the ground before every rep.",
+        "execution": "Explode the bar to the lower chest, then return it fully to the floor and reset.",
+        "mistake": "Letting the torso rise between reps instead of holding the parallel position."
+      }
+    },
+    {
+      "id": "underhand-barbell-row",
+      "name": "Underhand Barbell Row",
+      "aliases": ["yates row", "supinated row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.7, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.55, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.45, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Underhand grip, torso around 60° from the floor.",
+        "execution": "Pull to the navel with the elbows tight to your sides.",
+        "mistake": "Overloading it and letting the elbows flare, which loses the lat emphasis."
+      }
+    },
+    {
+      "id": "dumbbell-row",
+      "name": "Single-Arm Dumbbell Row",
+      "aliases": ["one arm row", "db row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_single",
+      "equipment": ["dumbbell", "flat_bench"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.7, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "obliques", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "One hand and knee on the bench, back flat, dumbbell hanging straight down.",
+        "execution": "Row to the hip with the elbow close, letting the shoulder blade travel.",
+        "mistake": "Twisting the torso to help — the ribcage should stay square to the floor."
+      }
+    },
+    {
+      "id": "chest-supported-dumbbell-row",
+      "name": "Chest-Supported Dumbbell Row",
+      "aliases": ["incline bench row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell", "adjustable_bench"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.7, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bench at 30–45°, chest flat against the pad, arms hanging straight down.",
+        "execution": "Row until your hands reach your hips, pause, lower slowly.",
+        "mistake": "Peeling your chest off the pad — the support is what removes the low back from the equation."
+      }
+    },
+    {
+      "id": "seated-cable-row",
+      "name": "Seated Cable Row",
+      "aliases": ["cable row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "cable",
+      "equipment": ["seated_row_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.7, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Feet planted, knees softly bent, torso upright, arms extended.",
+        "execution": "Pull the handle to your navel, squeeze the shoulder blades, return to a full stretch.",
+        "mistake": "Rocking the torso back and forth to swing the weight through."
+      }
+    },
+    {
+      "id": "wide-grip-seated-row",
+      "name": "Wide-Grip Seated Row",
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "cable",
+      "equipment": ["seated_row_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "lats", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Wide overhand grip on a straight bar attachment.",
+        "execution": "Pull to the upper abdomen with the elbows flared out to about 60°.",
+        "mistake": "Shrugging the shoulders up at the end instead of pulling them back."
+      }
+    },
+    {
+      "id": "machine-row",
+      "name": "Machine Row",
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "machine_stack",
+      "equipment": ["seated_row_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.65, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Chest against the pad, seat height so the handles are at mid-torso.",
+        "execution": "Row back until your shoulder blades pinch, return under control.",
+        "mistake": "Letting the weight stack slam back down between reps."
+      }
+    },
+    {
+      "id": "t-bar-row",
+      "name": "T-Bar Row",
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["landmine", "weight_plate"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.75, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Straddle the bar, hinge to 45°, neutral grip on the handle.",
+        "execution": "Row into your lower chest, hold the squeeze for a beat.",
+        "mistake": "Using so much weight that every rep becomes a jerk from the hips."
+      }
+    },
+    {
+      "id": "landmine-row",
+      "name": "Landmine Row",
+      "aliases": ["single arm landmine row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["landmine", "weight_plate"],
+      "isUnilateral": true,
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.7, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "obliques", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand beside the bar in a staggered stance, hinge forward, grip the end of the sleeve.",
+        "execution": "Row the bar back along your side toward the hip.",
+        "mistake": "Rotating the shoulders open instead of keeping them level."
+      }
+    },
+    {
+      "id": "inverted-row",
+      "name": "Inverted Row",
+      "aliases": ["bodyweight row", "australian pull up"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["squat_rack", "barbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.6, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Bar at hip height, hang underneath with a straight body line and heels on the floor.",
+        "execution": "Pull your chest to the bar, keeping the hips locked in line with the shoulders.",
+        "mistake": "Letting the hips sag so only the upper body travels."
+      }
+    },
+    {
+      "id": "ring-row",
+      "name": "Ring Row",
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["gymnastic_rings"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.6, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Rings at hip height, body straight, arms extended.",
+        "execution": "Pull until the rings reach your ribs, turning the palms in at the top.",
+        "mistake": "Walking the feet back before you can hold a rigid plank position."
+      }
+    },
+    {
+      "id": "meadows-row",
+      "name": "Meadows Row",
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "plate_loaded",
+      "equipment": ["landmine", "weight_plate"],
+      "isUnilateral": true,
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "lats", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.65, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "obliques", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand perpendicular to the landmine in a staggered stance, torso near parallel.",
+        "execution": "Row the sleeve up and back, letting the shoulder blade move freely.",
+        "mistake": "Squaring up to the bar, which removes the stretch this variation exists for."
+      }
+    },
+    {
+      "id": "face-pull",
+      "name": "Face Pull",
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "cable",
+      "equipment": ["cable_machine"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "traps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Rope at upper-chest or face height, thumbs pointing back.",
+        "execution": "Pull the rope apart toward your forehead, finishing with the hands beside your ears.",
+        "mistake": "Going heavy and rowing it to the chin — this one is about position, not load."
+      }
+    },
+    {
+      "id": "barbell-shrug",
+      "name": "Barbell Shrug",
+      "pattern": "shoulder_elevation",
+      "mechanics": "isolation",
+      "loadStyle": "barbell",
+      "equipment": ["barbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "traps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bar at arms' length, shoulders relaxed down, chest tall.",
+        "execution": "Shrug straight up toward the ears, pause, lower fully.",
+        "mistake": "Rolling the shoulders backwards, which adds joint stress without adding stimulus."
+      }
+    },
+    {
+      "id": "dumbbell-shrug",
+      "name": "Dumbbell Shrug",
+      "pattern": "shoulder_elevation",
+      "mechanics": "isolation",
+      "loadStyle": "dumbbell_pair",
+      "equipment": ["dumbbell"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "traps", "fraction": 1.0, "role": "primary"},
+        {"muscle": "forearms", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Dumbbells at your sides, arms straight.",
+        "execution": "Elevate the shoulders as high as they will go, hold, then lower under control.",
+        "mistake": "Bending the elbows to turn it into a partial upright row."
+      }
+    },
+    {
+      "id": "rack-pull",
+      "name": "Rack Pull",
+      "pattern": "hinge",
+      "mechanics": "compound",
+      "loadStyle": "barbell",
+      "equipment": ["barbell", "squat_rack"],
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "lower_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.7, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "lats", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Bar set at or just below the knee, shins close, back braced flat.",
+        "execution": "Drive the hips through and stand tall, then lower to the pins.",
+        "mistake": "Treating the shortened range as licence to round the back under a heavier load."
+      }
+    },
+    {
+      "id": "back-extension",
+      "name": "Back Extension",
+      "aliases": ["hyperextension"],
+      "pattern": "spinal_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["roman_chair"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "lower_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Pad just below the hip crease so the hips can flex freely.",
+        "execution": "Lower until you feel a hamstring stretch, then extend to a straight line — no further.",
+        "mistake": "Hyperextending hard at the top, which compresses the lumbar spine for no benefit."
+      }
+    },
+    {
+      "id": "reverse-hyperextension",
+      "name": "Reverse Hyperextension",
+      "pattern": "hip_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight_loadable",
+      "equipment": ["roman_chair"],
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Torso on the pad, legs hanging free, hands gripping for support.",
+        "execution": "Raise the legs to horizontal by squeezing the glutes, then lower slowly.",
+        "mistake": "Swinging the legs up with momentum rather than driving with the glutes."
+      }
+    },
+    {
+      "id": "band-pull-apart",
+      "name": "Band Pull-Apart",
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "band",
+      "equipment": ["resistance_band"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.6, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Band held at chest height, arms straight, hands shoulder-width apart.",
+        "execution": "Pull the band apart until your arms form a straight line, then return slowly.",
+        "mistake": "Bending the elbows, which shortens the lever and hides how weak the position is."
+      }
+    },
+    {
+      "id": "dead-hang",
+      "name": "Dead Hang",
+      "pattern": "carry",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["pull_up_bar"],
+      "skill": "beginner",
+      "restSeconds": 90,
+      "contributions": [
+        {"muscle": "forearms", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Full grip on the bar, arms straight, feet off the floor.",
+        "execution": "Hang for time, staying relaxed through the shoulders but not slack.",
+        "mistake": "Chasing a longer time by using straps, which defeats the grip training entirely."
+      }
+    },
+    {
+      "id": "superman",
+      "name": "Superman",
+      "aliases": ["prone back extension"],
+      "pattern": "spinal_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "lower_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.35, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie face down, arms extended overhead, legs straight.",
+        "execution": "Lift the chest, arms, and legs off the floor together, hold for a beat, lower slowly.",
+        "mistake": "Cranking the neck back to gain height instead of extending through the whole spine."
+      }
+    },
+    {
+      "id": "prone-t-raise",
+      "name": "Prone T Raise",
+      "aliases": ["prone reverse fly", "floor rear delt raise"],
+      "pattern": "shoulder_transverse_abduction",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "rear_delts", "fraction": 1.0, "role": "primary"},
+        {"muscle": "upper_back", "fraction": 0.7, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie face down with arms straight out to the sides forming a T, thumbs up.",
+        "execution": "Lift the arms as high as they will go by squeezing the shoulder blades together, hold, lower slowly.",
+        "mistake": "Lifting with the lower back instead of the shoulder blades — the chest stays down."
+      }
+    },
+    {
+      "id": "prone-y-raise",
+      "name": "Prone Y Raise",
+      "pattern": "shoulder_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "traps", "fraction": 0.6, "role": "primary"},
+        {"muscle": "rear_delts", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Face down with arms overhead at roughly 45° out, forming a Y, thumbs up.",
+        "execution": "Raise the arms off the floor, driving the shoulder blades down and together.",
+        "mistake": "Shrugging the shoulders toward the ears rather than pulling them down your back."
+      }
+    }
+  ]
+}

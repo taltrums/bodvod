@@ -32,6 +32,7 @@ public struct TodayView: View {
                 startControls
                 summary
                 plan
+                recordsSection
             }
             .padding(Theme.gutter)
         }
@@ -133,6 +134,30 @@ public struct TodayView: View {
             accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
             symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle"
         )
+    }
+
+    /// All-time bests, most recent first. Capped: this is a summary, and an
+    /// exhaustive PR list belongs on its own screen if it ever earns one.
+    @ViewBuilder private var recordsSection: some View {
+        if !model.records.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionHeader(
+                    title: "Personal records",
+                    subtitle: "\(model.records.count) all-time bests, derived from your log"
+                )
+                VStack(spacing: 0) {
+                    ForEach(Array(model.recentRecords.prefix(8)), id: \.slotID) { record in
+                        RecordRow(
+                            record: record,
+                            exerciseName: model.exerciseName(for: record),
+                            units: model.profile.units
+                        )
+                        Divider().overlay(Theme.gridline.resolve(scheme))
+                    }
+                }
+                .card(padding: 12)
+            }
+        }
     }
 
     private var plan: some View {

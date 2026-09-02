@@ -237,3 +237,47 @@ struct NoticeBanner: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
+
+/// One personal record, as a row.
+struct RecordRow: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let record: PersonalRecord
+    let exerciseName: String
+    let units: UnitSystem
+    /// Set for a record earned in the current workout, which gets the loud treatment.
+    var isNew = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: isNew ? "trophy.fill" : "trophy")
+                .font(.system(size: 11))
+                .foregroundStyle(isNew ? Theme.statusWarning : Theme.inkMuted.resolve(scheme))
+                .frame(width: 14)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(exerciseName)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text(record.kind.displayName)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            }
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(record.formattedValue(in: units))
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                if let context = record.formattedContext(in: units) {
+                    Text(context)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                }
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}

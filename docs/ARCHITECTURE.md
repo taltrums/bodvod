@@ -1,8 +1,9 @@
 # Architecture
 
 Reflects what exists today: the domain model, exercise catalog, strength maths,
-recovery model, progression engine, persistence, and the SwiftUI layer. Sections
-describing later layers are marked as planned — they are design intent, not code.
+recovery model, progression engine, personal records, persistence, and the SwiftUI
+layer. Sections describing later layers are marked as planned — they are design
+intent, not code.
 
 ## The one decision everything else follows from
 
@@ -43,7 +44,7 @@ Dependencies point one way. `BodVodCore` never learns about crypto, storage, or 
 Each external dependency is quarantined in exactly one target: SwiftUI in `BodVodUI`,
 `libsqlite3` in `BodVodStore`, platform crypto in `BodVodSecurity`. That is what
 keeps Core compilable and testable with nothing but the Command Line Tools — and
-why 108 tests run with no Xcode installed.
+why the whole suite runs with no Xcode installed.
 
 Note what is *absent*: `BodVodUI` does not depend on `BodVodStore`. The UI knows
 only the `WorkoutStore` protocol, and `BodVodDemo` — the app host — picks the
@@ -399,6 +400,42 @@ The raw `sqlite3` handle is owned by a small `SQLiteHandle` class rather than he
 directly by the actor. An actor's `deinit` is nonisolated and cannot touch
 non-Sendable isolated state — which a bare `OpaquePointer?` is — so without an owner
 the actor could not close its own database.
+
+## Personal records
+
+`Records/RecordDetector.swift`. Four kinds, because "personal record" is ambiguous
+and the ambiguity hides progress: adding a rep at the same weight *is* progress even
+though the weight did not move, and grinding out a heavier single while your
+estimated max falls is getting worse at a flattering number.
+
+**Records are derived, never stored.** They are a pure function of the logged sets,
+so a saved copy is a cache that can disagree with the log it came from — and a PR
+list contradicting your own history is worse than no PR list. Fixing a mis-logged set
+correspondingly un-sets any record it wrongly earned, which a stored table would get
+wrong. The cost is that `PersonalRecord.id` is a fresh `UUID` on every pass, so
+`slotID` exists as a stable key for diffing lists.
+
+Rep records are keyed **per weight**: a rep record at 80 kg says nothing about one at
+100 kg, so they are separate slots rather than one competing number.
+
+Weight-based kinds use the **logged** `weightKg`, not the interpreted total load — a
+record is something you recognise and repeat, and "30 kg dumbbells" or "+40 kg
+pull-up" is what you would say out loud. Estimated 1RM is the exception: it goes
+through `OneRepMax`, which interprets per-hand and bodyweight load properly, because
+a strength estimate has to be comparable across exercises.
+
+Three rules the detector will not break:
+
+- **Matching is not beating.** `isBeaten(by:)` requires strictly greater, so
+  equalling your best reports nothing.
+- **Ties keep the earliest date.** You set that record the first time you did it, not
+  the last time you matched it.
+- **A session is never compared against itself.** Include it in its own baseline and
+  every set ties with itself, so nothing is ever a record — a bug with a test of its
+  own.
+
+Detection runs **live** during a workout, not at the end: a PR only feels like one in
+the moment the set goes down.
 
 ## Testing
 

@@ -10,8 +10,8 @@ commercial app can't.
 ## Status
 
 Early. This repository contains **the domain model, exercise catalog, strength
-maths, recovery model, progression engine, persistence, and a SwiftUI
-interface** — the workout generator and the iOS app itself are not written yet.
+maths, recovery model, progression engine, personal records, persistence, and a
+SwiftUI interface** — the workout generator and the iOS app itself are not written yet.
 
 What's here:
 
@@ -26,12 +26,14 @@ What's here:
   your reported session RPE
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
+- Personal records across four kinds, derived from your log rather than stored,
+  and detected live as you finish each set
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
-- A test harness and 108 test cases covering the model, catalog integrity, the
-  engine maths, and persistence round-trips
+- A test harness and 124 test cases covering the model, catalog integrity, the
+  engine maths, records, and persistence round-trips
 
-`make test` passes **108 cases / 5400 assertions**.
+`make test` passes **124 cases / 5482 assertions**.
 
 Not written yet: the workout generator, export/import, and the iOS and watchOS
 app targets.
@@ -107,7 +109,9 @@ Packages/BodVodKit/
 │   ├── Catalog/                exercise library + JSON resources
 │   ├── Strength/               e1RM estimation, plate maths
 │   ├── Recovery/               fatigue axes, volume landmarks, per-user tuning
-│   └── Progression/            what to lift next, and why
+│   ├── Progression/            what to lift next, and why
+│   ├── Records/                personal-record detection
+│   └── Persistence/            WorkoutStore protocol + in-memory impl
 ├── Sources/BodVodStore/        hand-rolled SQLite; the only target linking it
 ├── Sources/BodVodUI/           SwiftUI: the only target that imports it
 ├── Sources/BodVodDemo/         macOS host so the UI can be run without Xcode

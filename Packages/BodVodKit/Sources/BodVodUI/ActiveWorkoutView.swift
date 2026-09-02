@@ -64,6 +64,30 @@ public struct ActiveWorkoutView: View {
             .font(.caption)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
 
+            // Records are detected live, not at the end: a PR only feels like one
+            // in the moment the set goes down.
+            let earned = model.activeRecords
+            if !earned.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    StatusChip(
+                        text: earned.count == 1
+                            ? "1 personal record"
+                            : "\(earned.count) personal records",
+                        tint: Theme.statusWarning,
+                        symbolName: "trophy.fill"
+                    )
+                    ForEach(earned, id: \.slotID) { record in
+                        RecordRow(
+                            record: record,
+                            exerciseName: model.exerciseName(for: record),
+                            units: model.profile.units,
+                            isNew: true
+                        )
+                    }
+                }
+                .card(padding: 12)
+            }
+
             if let error = model.storeError {
                 NoticeBanner(text: "Save failed: \(error)", symbolName: "exclamationmark.triangle")
             }
@@ -85,6 +109,11 @@ public struct ActiveWorkoutView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
+                if !model.activeRecords(forExercise: entry.exerciseID).isEmpty {
+                    StatusChip(
+                        text: "PR", tint: Theme.statusWarning, symbolName: "trophy.fill"
+                    )
+                }
                 if entry.isFinished {
                     StatusChip(
                         text: "Done", tint: Theme.statusGood, symbolName: "checkmark.circle"

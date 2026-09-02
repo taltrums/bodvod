@@ -85,6 +85,11 @@ public final class AppModel {
     /// the one actually in use.
     public private(set) var recalibrated: RecoveryProfile
 
+    /// All-time bests, derived from history rather than stored — see
+    /// ``RecordDetector``. Recomputed with everything else, so editing a mis-logged
+    /// set correctly un-sets any record it wrongly earned.
+    public private(set) var records: [PersonalRecord] = []
+
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
@@ -338,6 +343,9 @@ public final class AppModel {
         recalibrated = FatigueModel.recalibrate(
             recovery, sessions: sessions, catalog: catalog
         )
+        records = RecordDetector.records(
+            in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+        )
     }
 
     /// The day's plan.
@@ -416,6 +424,41 @@ public final class AppModel {
     /// The joints carrying the most accumulated stress, worst first.
     public var joints: [(joint: Joint, stress: Double)] {
         fatigue.jointsByStress.filter { $0.stress > 0.01 }
+    }
+
+    /// Records set most recently first. What the Today screen shows.
+    public var recentRecords: [PersonalRecord] {
+        records.sorted { $0.achievedAt > $1.achievedAt }
+    }
+
+    /// Records the in-progress workout has earned so far.
+    ///
+    /// Computed live rather than at the end, so a PR is visible the moment the set
+    /// is logged — which is the only moment it actually feels like one.
+    public var activeRecords: [PersonalRecord] {
+        guard let activeSession else { return [] }
+        return RecordDetector.newRecords(
+            in: activeSession,
+            history: sessions + [activeSession],
+            catalog: catalog,
+            bodyweightKg: profile.bodyweightKg
+        )
+    }
+
+    /// Records earned so far by one exercise in the current workout.
+    public func activeRecords(forExercise exerciseID: String) -> [PersonalRecord] {
+        activeRecords.filter { $0.exerciseID == exerciseID }
+    }
+
+    /// All-time bests for one exercise.
+    public func records(forExercise exerciseID: String) -> [PersonalRecord] {
+        records.filter { $0.exerciseID == exerciseID }
+    }
+
+    /// Display name for a record's exercise, falling back to the slug so a record
+    /// for a deleted custom exercise is still legible rather than blank.
+    public func exerciseName(for record: PersonalRecord) -> String {
+        catalog.exercise(id: record.exerciseID)?.name ?? record.exerciseID
     }
 
     /// Shift the clock, so recovery can be inspected into the future.

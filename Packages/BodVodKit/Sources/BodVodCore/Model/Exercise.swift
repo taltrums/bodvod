@@ -30,8 +30,29 @@ public struct MuscleContribution: Codable, Sendable, Hashable {
 
     public init(muscle: Muscle, fraction: Double, role: MuscleRole) {
         self.muscle = muscle
-        self.fraction = min(max(fraction, 0), 1)
+        self.fraction = fraction.isFinite ? min(max(fraction, 0), 1) : 0
         self.role = role
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case muscle, fraction, role
+    }
+
+    /// Decodes *through* the memberwise initialiser, so the clamp above actually
+    /// applies to stored and imported data.
+    ///
+    /// The synthesized decoder assigns the stored properties directly and skips it
+    /// entirely — which meant a `fraction` of `1e6` decoded happily and multiplied one
+    /// muscle's volume and fatigue credit by a million. Silent corruption, no crash,
+    /// and far harder to notice than a trap. Validation that only runs when Swift code
+    /// constructs the value is validation that never runs on the path that matters.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            muscle: try c.decode(Muscle.self, forKey: .muscle),
+            fraction: try c.decode(Double.self, forKey: .fraction),
+            role: try c.decode(MuscleRole.self, forKey: .role)
+        )
     }
 }
 
@@ -87,9 +108,28 @@ public struct RepRange: Codable, Sendable, Hashable {
 
     public init(min: Int, max: Int) {
         // Tolerate reversed input rather than trapping: this data can come from
-        // a user-authored custom exercise or an imported file.
-        self.min = Swift.max(1, Swift.min(min, max))
-        self.max = Swift.max(1, Swift.max(min, max))
+        // a user-authored custom exercise or an imported file. Capped as well as
+        // floored, because `midpoint` adds the two and `Int.max` on both sides
+        // overflows that addition.
+        let ceiling = 1000
+        let low = Swift.min(min, max)
+        let high = Swift.max(min, max)
+        self.min = Swift.min(Swift.max(1, low), ceiling)
+        self.max = Swift.min(Swift.max(1, high), ceiling)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case min, max
+    }
+
+    /// Decodes through the memberwise initialiser so the reordering and the bounds
+    /// actually apply — the synthesized decoder bypassed both.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            min: try c.decode(Int.self, forKey: .min),
+            max: try c.decode(Int.self, forKey: .max)
+        )
     }
 
     public func contains(_ reps: Int) -> Bool {

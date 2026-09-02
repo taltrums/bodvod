@@ -12,4 +12,5 @@ let allSuites: [TestSuite] = [
     storeSuite,
     recordsSuite,
     generatorSuite,
+    hardeningSuite,
 ]

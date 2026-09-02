@@ -85,9 +85,23 @@ one typo should lose one field, not your entire history. Only genuinely
 identifying fields are required — `Exercise.id`, `exerciseID`, `startedAt`.
 
 **Values are clamped on the way in, not trusted.** `RepRange` reorders reversed
-bounds, `SetRecord` floors negative reps at zero, `MuscleContribution` clamps
-fractions to 0…1, `RecoveryProfile` clamps its scale to 0.5–2.0, and
-`VolumeLandmarks` sorts misordered landmarks. Imported data is hostile input.
+bounds and caps them, `SetRecord` floors negative reps at zero, `MuscleContribution`
+clamps fractions to 0…1, `PlateSpec` bounds weight and count, `RecoveryProfile`
+clamps its scale to 0.5–2.0, and `VolumeLandmarks` sorts misordered landmarks and
+drops non-finite ones. Imported data is hostile input.
+
+**A clamp only counts if the decoder runs it.** Swift's *synthesized* `Codable`
+conformance assigns stored properties directly and never calls your initialiser, so
+validation written in a memberwise `init` is dead code on every decode path — the
+one path that matters. An earlier version of this file claimed the four clamps above
+were protecting stored data while three of them were being bypassed exactly that way:
+a `MuscleContribution.fraction` of `1e6` decoded happily and multiplied one muscle's
+volume and fatigue credit by a million, silently.
+
+So every validating type here declares `init(from:)` explicitly and **delegates to
+`self.init(...)`**. If you add a type with a validating initialiser, it needs its own
+decoder too, and a test that decodes hostile JSON rather than constructing the value
+in Swift — constructing it proves nothing, because that path was never broken.
 
 **Enum-keyed dictionaries encode as objects, not arrays.** `Muscle`, `Joint`,
 and `OneRepMaxFormula` conform to `CodingKeyRepresentable`, so per-muscle

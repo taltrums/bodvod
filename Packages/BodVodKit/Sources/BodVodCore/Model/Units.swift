@@ -95,10 +95,23 @@ public enum Mass {
     ) -> String {
         let value = display(kg, in: system)
         let rounded = (value * 10).rounded() / 10
-        let text: String = if abs(rounded.rounded() - rounded) < 0.05 {
-            String(Int(rounded.rounded()))
+
+        // `Int(Double)` traps on non-finite input and on anything outside `Int`'s
+        // range, and this function is called on every weight the UI draws. A single
+        // absurd value in stored history would take the whole screen down, so the
+        // conversion is guarded rather than trusted — the same guard
+        // ``PlateMath/milligrams(_:)`` already applies.
+        let text: String
+        if !rounded.isFinite {
+            text = "—"
+        } else if rounded.magnitude >= 1e15 {
+            // Past this there are no meaningful decimals left in a `Double` anyway,
+            // and `Int` conversion is close enough to its limit to be unsafe.
+            text = String(format: "%.0f", rounded)
+        } else if abs(rounded.rounded() - rounded) < 0.05 {
+            text = String(Int(rounded.rounded()))
         } else {
-            String(format: "%.1f", rounded)
+            text = String(format: "%.1f", rounded)
         }
         return includeUnit ? "\(text) \(system.abbreviation)" : text
     }

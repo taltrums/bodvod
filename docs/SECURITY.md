@@ -3,9 +3,16 @@
 Scope: a single-user iOS and watchOS app holding personal training history on
 device. No server, no account, no third party.
 
-**Current state:** only the domain model and exercise catalog exist. There is no
-persistence, no crypto, and no app yet — so most controls below are design intent.
-Marked honestly rather than implied.
+**Current state:** the engine, SQLite persistence, and a macOS SwiftUI host all
+exist. **There is no crypto and no at-rest protection of any kind** — training
+history sits on disk in plaintext today. There is no iOS app target yet, which is the
+only reason the Data Protection gap below is not already live.
+
+An earlier version of this section claimed no persistence and no app existed, which
+was true when written and became false without anyone noticing. That staleness is
+what let the plaintext-at-rest gap ship: "Known gaps" is the artifact you read to
+decide whether at-rest work is outstanding, and it asserted the work was not needed
+yet. A security document that under-reports the attack surface is worse than none.
 
 Legend: ✅ true today · 🚧 designed, not built · ⬜ planned
 
@@ -33,8 +40,10 @@ Stated so the boundary is a decision rather than an oversight:
   add false confidence.
 - **A determined attacker who knows your passcode.** The passcode is the trust
   root; nothing above it can compensate.
-- **Forensic recovery of deleted rows.** SQLite leaves data in free pages. A
-  `VACUUM` on delete is planned, but this is not a hard guarantee.
+- **Forensic recovery below the filesystem.** `deleteEverything()` now checkpoints
+  and `VACUUM`s, which was measured to take recoverable records from 34-of-36 to zero.
+  What remains out of scope is recovery from unlinked disk blocks or SSD
+  wear-levelling spare area, which no application-level control can reach.
 - **Traffic analysis.** There is no traffic.
 
 ## Controls that are true today
@@ -77,6 +86,14 @@ while remaining strict about types, and to clamp values into legal ranges on the
 way in (`RepRange` tolerates reversed bounds, `MuscleContribution` clamps its
 fraction to 0–1, `UserProfile` clamps recovery scale and days per week). A
 malformed field fails that record rather than corrupting the model.
+
+This was **not** true until it was audited. `RepRange`, `MuscleContribution`,
+`PlateSpec`, and `VolumeLandmarks` had validating memberwise initialisers and
+*synthesized* decoders, so their clamps never ran on decode — a `fraction` of `1e6`
+was accepted, and unbounded `PlateSpec` values overflowed `Int` inside `PlateMath`
+and crashed the app on launch. All four now declare `init(from:)` and delegate to
+`self.init(...)`, and `Suites/HardeningSuite.swift` decodes hostile JSON to prove it.
+See [DATA-FORMAT.md](DATA-FORMAT.md) for the rule.
 
 ## Planned controls
 
@@ -162,11 +179,26 @@ the app target.
 
 Honest list of what is *not* handled:
 
-- No persistence exists yet, so none of the at-rest protections are real.
+- **Training history is stored in plaintext, with no protection class.** Persistence
+  exists; none of the at-rest controls above do. Verified: no `FileProtection`,
+  `kSecAttr`, or `CryptoKit` usage anywhere in the package.
+- **Most of the data lives in the WAL, not the database file.** `bodvod.sqlite` is
+  ~4 KB against a ~150 KB `bodvod.sqlite-wal`, and `close()` is never called by the
+  app, so the WAL is never checkpointed on quit — that is the steady state.
+  `strings bodvod.sqlite-wal` yields plaintext weights and exercise ids. This is the
+  specific way the protection-class fix gets done wrong: SQLite creates `-wal` and
+  `-shm` *after* the main file and they do **not** inherit its class, so each must be
+  set explicitly.
+- **No iOS target yet, so the Data Protection gap is latent rather than live.** When
+  one lands, the database will inherit the iOS default
+  `completeUntilFirstUserAuthentication` — precisely the class rejected above — unless
+  it is set deliberately. Nothing in the code or the tests will flag that.
+- **No backup exclusion** (`isExcludedFromBackupKey`), so plaintext history reaches
+  Time Machine and unencrypted device backups. That is threat row 3, marked realistic.
 - The recovery key flow is designed but unbuilt, so encrypted export cannot be
   relied on as a backup.
-- No `VACUUM` on delete, so deleted rows may persist in free pages.
 - No integrity check on the database — corruption would surface as a decode
   failure rather than a clear diagnostic.
-- Nothing beyond the model and catalog has been security-reviewed, because
-  nothing beyond that is written.
+- The demo host is unsandboxed with no entitlements, so any process running as this
+  user can read the store. No file mode fixes same-user access; the parent directory
+  is `drwx------`, so other local accounts cannot reach it.

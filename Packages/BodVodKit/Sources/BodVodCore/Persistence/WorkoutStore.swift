@@ -60,8 +60,14 @@ public protocol WorkoutStore: Sendable {
     func loadRecoveryProfile() async throws -> RecoveryProfile?
     func save(recovery: RecoveryProfile) async throws
 
-    /// Remove everything. Exists so "delete all my data" is a real, testable
-    /// operation rather than something the user has to trust.
+    /// Remove everything.
+    ///
+    /// Implementations must make this mean it. A plain SQL `DELETE` unlinks rows
+    /// while leaving them recoverable in free pages, so a store backed by a database
+    /// has to reclaim those too — `SQLiteWorkoutStore` checkpoints and `VACUUM`s for
+    /// exactly this reason. Reporting zero rows while the bytes are still on disk is
+    /// the failure this method exists to prevent, and it is not a failure the caller
+    /// can detect.
     func deleteEverything() async throws
 }
 

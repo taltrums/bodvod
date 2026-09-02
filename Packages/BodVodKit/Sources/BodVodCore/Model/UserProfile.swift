@@ -113,8 +113,26 @@ public struct PlateSpec: Codable, Sendable, Hashable, Comparable {
     public let countPerSide: Int
 
     public init(weightKg: Double, countPerSide: Int) {
-        self.weightKg = weightKg
-        self.countPerSide = max(0, countPerSide)
+        // Bounded, not merely floored. `PlateMath` multiplies weight by count while
+        // computing its pruning ceiling, and an unbounded pair overflows `Int` and
+        // traps. A hundred plates a side is already far past any real rack.
+        self.weightKg = weightKg.isFinite && weightKg > 0 ? Swift.min(weightKg, 1000) : 0
+        self.countPerSide = Swift.min(Swift.max(0, countPerSide), 100)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case weightKg, countPerSide
+    }
+
+    /// Decodes through the memberwise initialiser so the bounds above apply to a
+    /// stored or imported profile. The synthesized decoder skipped them, which made a
+    /// crafted `plates` array a crash-on-launch.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            weightKg: try c.decode(Double.self, forKey: .weightKg),
+            countPerSide: try c.decode(Int.self, forKey: .countPerSide)
+        )
     }
 
     public static func < (lhs: PlateSpec, rhs: PlateSpec) -> Bool {

@@ -21,11 +21,31 @@ public struct VolumeLandmarks: Codable, Sendable, Hashable {
 
     public init(mev: Double, mav: Double, mrv: Double) {
         // Tolerate misordered input rather than trapping: these can come from a
-        // hand-edited settings file.
-        let sorted = [mev, mav, mrv].sorted()
+        // hand-edited settings file. Non-finite values are dropped to zero first,
+        // because `sorted()` on a collection containing NaN has no defined ordering
+        // and would leave the three landmarks in an arbitrary arrangement.
+        func clean(_ value: Double) -> Double {
+            value.isFinite ? Swift.max(0, value) : 0
+        }
+        let sorted = [clean(mev), clean(mav), clean(mrv)].sorted()
         self.mev = sorted[0]
         self.mav = sorted[1]
         self.mrv = sorted[2]
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case mev, mav, mrv
+    }
+
+    /// Decodes through the memberwise initialiser so the sort and the finite check
+    /// apply. The synthesized decoder bypassed both.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            mev: try c.decode(Double.self, forKey: .mev),
+            mav: try c.decode(Double.self, forKey: .mav),
+            mrv: try c.decode(Double.self, forKey: .mrv)
+        )
     }
 }
 

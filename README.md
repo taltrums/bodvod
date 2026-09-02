@@ -33,10 +33,11 @@ What's here:
   and detected live as you finish each set
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
-- A test harness and 146 test cases covering the model, catalog integrity, the
-  engine maths, generation, records, and persistence round-trips
+- A test harness and 156 test cases covering the model, catalog integrity, the
+  engine maths, generation, records, persistence round-trips, and robustness
+  against hostile stored data
 
-`make test` passes **146 cases / 5876 assertions**.
+`make test` passes **156 cases / 5963 assertions**.
 
 Not written yet: export/import, encryption at rest, and the iOS and watchOS app
 targets.

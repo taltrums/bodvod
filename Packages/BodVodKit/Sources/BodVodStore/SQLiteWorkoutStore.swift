@@ -368,6 +368,27 @@ public actor SQLiteWorkoutStore: WorkoutStore {
             try? Self.exec(db, "ROLLBACK;")
             throw error
         }
+
+        // `DELETE` unlinks rows; it does not reclaim their pages. Measured on a real
+        // database, 34 of 36 training records were still recoverable with `strings`
+        // *after* this method returned and while `SELECT count(*)` reported zero.
+        // `PRAGMA secure_delete` is `FAST` by default and only zeroes free space in
+        // pages already being rewritten, so it does not save you here.
+        //
+        // Both statements run outside the transaction because neither is permitted
+        // inside one, and **the order matters**: `VACUUM` first, then checkpoint.
+        //
+        // Checkpointing first looks right and does nothing. In WAL mode `VACUUM`
+        // writes the rebuilt database into the WAL, so the main file keeps its old
+        // pages until a checkpoint moves the compacted version across. The first
+        // version of this fix had the two the other way round and left every record
+        // recoverable — the regression test in `StoreSuite` caught it, which is why
+        // that test reads the raw file bytes instead of trusting the row count.
+        //
+        // Failures here are deliberately not swallowed: a delete that silently leaves
+        // data behind is exactly the outcome this method exists to prevent.
+        try Self.exec(db, "VACUUM;")
+        try Self.exec(db, "PRAGMA wal_checkpoint(TRUNCATE);")
     }
 }
 

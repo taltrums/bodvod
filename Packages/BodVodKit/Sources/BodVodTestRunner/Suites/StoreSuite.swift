@@ -347,6 +347,51 @@ let storeSuite = TestSuite(
             try waitFor { await reopened.close() }
         },
 
+        TestCase("deleting everything leaves no recoverable residue on disk") { t in
+            // Not a paraphrase of the previous test. `DELETE` unlinks rows but leaves
+            // them in free pages: measured on a real database, 34 of 36 training
+            // records were still recoverable with `strings` while the app reported zero
+            // rows. So this reads the raw bytes rather than trusting the row count —
+            // asserting `count == 0` is exactly the check that missed it.
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+
+            // A weight distinctive enough that finding it in the file is unambiguous.
+            let marker = "83.5"
+            let sessions = (0..<12).map { index in
+                sampleSession(daysAgo: Double(index), weightKg: 83.5)
+            }
+            try waitFor { try await store.save(sessions: sessions) }
+
+            func residueCount() -> Int {
+                var found = 0
+                for suffix in ["", "-wal", "-shm"] {
+                    let path = url.path + suffix
+                    guard let data = FileManager.default.contents(atPath: path),
+                          let text = String(data: data, encoding: .isoLatin1)
+                    else { continue }
+                    found += text.components(separatedBy: marker).count - 1
+                }
+                return found
+            }
+
+            let before = residueCount()
+            t.expectGreater(before, 0, "the marker should be on disk before deleting")
+
+            try waitFor { try await store.deleteEverything() }
+            t.expectEqual(try waitFor { try await store.sessionCount() }, 0, "rows are gone")
+
+            let after = residueCount()
+            t.expectEqual(
+                after, 0,
+                "\(after) plaintext copies of \(marker) survived deleteEverything() — "
+                    + "the checkpoint and VACUUM are not reclaiming free pages"
+            )
+            t.note("residue: \(before) occurrences before, \(after) after")
+            try waitFor { await store.close() }
+        },
+
         TestCase("an empty store reads as empty, not as an error") { t in
             let url = temporaryStoreURL()
             defer { removeStore(at: url) }

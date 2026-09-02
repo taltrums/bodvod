@@ -25,10 +25,25 @@ public enum RecordDetector {
         init(exerciseID: String, kind: PRKind, weightKg: Double) {
             self.exerciseID = exerciseID
             self.kind = kind
-            weightGrams = kind == .repsAtWeight
-                ? Int((weightKg * 1000).rounded())
-                : 0
+            weightGrams = kind == .repsAtWeight ? RecordDetector.grams(weightKg) : 0
         }
+    }
+
+    /// Kilograms as whole grams, saturating instead of trapping.
+    ///
+    /// `Int(Double)` traps on non-finite input and on anything outside `Int`'s range.
+    /// Record keys are built from `SetRecord.weightKg`, which decodes with no clamp,
+    /// so a single absurd stored value would crash the app on launch — records are
+    /// recomputed inside `recompute()` the moment history loads. Saturating is right
+    /// here rather than refusing: the value is only a dictionary key, so collapsing
+    /// two absurd weights into one bucket is harmless, while trapping is not.
+    public static func grams(_ kg: Double) -> Int {
+        let scaled = (kg * 1000).rounded()
+        guard scaled.isFinite else { return 0 }
+        guard scaled.magnitude < Double(Int.max) else {
+            return scaled > 0 ? Int.max : Int.min
+        }
+        return Int(scaled)
     }
 
     // MARK: All-time bests
@@ -234,7 +249,7 @@ extension PersonalRecord {
     /// Needed because records are recomputed rather than stored, so `id` is a fresh
     /// `UUID` on every pass and would make every row look new to a diffing list.
     public var slotID: String {
-        let grams = kind == .repsAtWeight ? Int((weightKg * 1000).rounded()) : 0
+        let grams = kind == .repsAtWeight ? RecordDetector.grams(weightKg) : 0
         return "\(exerciseID)|\(kind.rawValue)|\(grams)"
     }
 

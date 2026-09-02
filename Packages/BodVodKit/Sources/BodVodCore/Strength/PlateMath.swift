@@ -165,9 +165,23 @@ public enum PlateMath {
 
         // Most that the plates from index i onward could contribute. Lets a branch
         // be abandoned as soon as it cannot beat what has already been found.
+        //
+        // **Capped at `target`, with checked arithmetic.** `mg * count` and the
+        // running sum both overflow `Int` for a plate set carrying absurd weights or
+        // counts, and `PlateSpec` decodes without bounds — so a hand-edited profile
+        // could trap here on launch. Capping is not merely defensive: any remaining
+        // capacity at or above the target prunes identically, so clamping loses no
+        // pruning power at all, and it bounds `sum + remainingMax` below too.
         var remainingMax = [Int](repeating: 0, count: plates.count + 1)
         for index in stride(from: plates.count - 1, through: 0, by: -1) {
-            remainingMax[index] = remainingMax[index + 1] + plates[index].mg * plates[index].count
+            let product = plates[index].mg.multipliedReportingOverflow(
+                by: plates[index].count
+            )
+            let contribution = product.overflow ? target : Swift.min(product.partialValue, target)
+            let running = remainingMax[index + 1].addingReportingOverflow(contribution)
+            remainingMax[index] = running.overflow
+                ? target
+                : Swift.min(running.partialValue, target)
         }
 
         func search(_ index: Int, _ sum: Int) {

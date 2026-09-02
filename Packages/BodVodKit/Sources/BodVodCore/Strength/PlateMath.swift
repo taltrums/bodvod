@@ -1,0 +1,264 @@
+import Foundation
+
+/// A count of one plate denomination, loaded on one side of the bar.
+public struct PlateLoad: Codable, Sendable, Hashable {
+    public let weightKg: Double
+    /// How many of this plate go on **each** side.
+    public let count: Int
+
+    public init(weightKg: Double, count: Int) {
+        self.weightKg = weightKg
+        self.count = max(0, count)
+    }
+}
+
+/// How to load a bar to hit a target weight, and how close it gets.
+public struct PlateSolution: Codable, Sendable, Hashable {
+    public let barKg: Double
+    /// Plates per side, heaviest first — the order you actually load them.
+    public let perSide: [PlateLoad]
+    /// What the bar will weigh once loaded.
+    public let totalKg: Double
+    /// What was asked for.
+    public let targetKg: Double
+
+    /// Signed miss, in kilograms. Negative means lighter than asked, which is the
+    /// normal case since the solver never overshoots.
+    public var errorKg: Double { totalKg - targetKg }
+
+    /// Whether the target was hit exactly, within a gram.
+    public var isExact: Bool { abs(errorKg) < 0.001 }
+
+    /// Total weight of plates on one side.
+    public var perSideKg: Double {
+        perSide.reduce(0) { $0 + $1.weightKg * Double($1.count) }
+    }
+
+    /// Loading instruction for the UI: `"20 kg bar + 20 + 10 + 2.5 per side"`.
+    public var loadingDescription: String {
+        guard !perSide.isEmpty else {
+            return "\(Mass.formatted(barKg, in: .metric)) bar, no plates"
+        }
+        let plates = perSide
+            .flatMap { load in
+                Array(repeating: Mass.formatted(load.weightKg, in: .metric, includeUnit: false),
+                      count: load.count)
+            }
+            .joined(separator: " + ")
+        return "\(Mass.formatted(barKg, in: .metric)) bar + \(plates) per side"
+    }
+}
+
+/// Plate loading and weight snapping.
+///
+/// Exists so the app never prescribes a weight you cannot physically make. The
+/// progression engine can decide you have earned 2.5% more load; turning that
+/// into "put a 20 and a 1.25 on each side" is this file's job, and if the answer
+/// is "you can't make that weight", saying so is better than rounding silently.
+public enum PlateMath {
+    // MARK: Integer arithmetic
+
+    // All internal arithmetic is in whole milligrams.
+    //
+    // 1.25 kg has no exact binary representation, so a float plate sum compared
+    // for equality against a float target fails unpredictably — the classic
+    // symptom being a solver that reports 99.99999999 kg and calls it inexact.
+    // Integers make plate sums exact and comparisons trustworthy.
+    //
+    // Milligrams rather than grams because imperial plates are stored in
+    // kilograms: 45 lb is 20.41165665 kg, which is not a whole number of grams.
+    // At milligram resolution the rounding error is under a milligram per plate,
+    // some ten orders of magnitude below anything a barbell can express.
+    static let mgPerKg: Double = 1_000_000
+
+    static func milligrams(_ kg: Double) -> Int? {
+        let scaled = (kg * mgPerKg).rounded()
+        guard scaled.isFinite, scaled.magnitude < Double(Int.max) else { return nil }
+        return Int(scaled)
+    }
+
+    static func kilograms(_ mg: Int) -> Double {
+        Double(mg) / mgPerKg
+    }
+
+    // MARK: Barbell loading
+
+    /// Heaviest loadable weight not exceeding `targetKg`.
+    ///
+    /// Deliberately never overshoots, for the reason already stated at
+    /// ``Mass/roundDown(_:toNearest:)``: coming in one increment light costs you
+    /// almost nothing, while coming in heavy can cost you the set and, on a
+    /// near-limit lift, more than that.
+    ///
+    /// Returns `nil` only when the inputs are unusable. A target below the bar's
+    /// own weight yields the bare bar rather than `nil`, because that *is* the
+    /// answer — a 20 kg bar cannot express 15 kg.
+    public static func solve(
+        targetKg: Double,
+        barKg: Double,
+        plates: [PlateSpec]
+    ) -> PlateSolution? {
+        guard targetKg.isFinite, barKg.isFinite, barKg >= 0 else { return nil }
+        guard let targetMg = milligrams(targetKg), let barMg = milligrams(barKg) else { return nil }
+
+        let bare = PlateSolution(
+            barKg: barKg,
+            perSide: [],
+            totalKg: barKg,
+            targetKg: targetKg
+        )
+
+        // Nothing to add, or nothing to add it with.
+        guard targetMg > barMg else { return bare }
+
+        let available: [(mg: Int, count: Int, kg: Double)] = plates
+            .filter { $0.countPerSide > 0 && $0.weightKg > 0 && $0.weightKg.isFinite }
+            .sorted(by: >)
+            .compactMap { spec in
+                guard let mg = milligrams(spec.weightKg), mg > 0 else { return nil }
+                return (mg: mg, count: spec.countPerSide, kg: spec.weightKg)
+            }
+        guard !available.isEmpty else { return bare }
+
+        // Plates load in pairs, so solve for one side. Integer division floors,
+        // which keeps the never-overshoot guarantee when the remainder is odd.
+        let perSideTarget = (targetMg - barMg) / 2
+        guard perSideTarget > 0 else { return bare }
+
+        let counts = bestCombination(
+            target: perSideTarget,
+            plates: available.map { (mg: $0.mg, count: $0.count) }
+        )
+
+        var perSide: [PlateLoad] = []
+        var loadedMg = 0
+        for (index, plate) in available.enumerated() where counts[index] > 0 {
+            perSide.append(PlateLoad(weightKg: plate.kg, count: counts[index]))
+            loadedMg += plate.mg * counts[index]
+        }
+
+        return PlateSolution(
+            barKg: barKg,
+            perSide: perSide,
+            totalKg: kilograms(barMg + loadedMg * 2),
+            targetKg: targetKg
+        )
+    }
+
+    /// Bounded exhaustive search for the plate combination summing closest to
+    /// `target` without exceeding it.
+    ///
+    /// Exhaustive rather than greedy heaviest-first, because greedy strands
+    /// itself. Asked for 25 kg per side from a set holding one 25 and two 10s,
+    /// greedy takes the 25 and stops — correct here, but change the target to 20
+    /// and greedy still reaches for the 25, cannot use it, and then has to know to
+    /// back up. Any fix to greedy is backtracking wearing a hat, so this searches
+    /// properly from the start.
+    ///
+    /// Tractable because the space is small: the standard metric set is
+    /// 5×3×2×3×3×3×3 ≈ 2,400 combinations, and depth-first search with the two
+    /// prunings below visits a small fraction of those.
+    static func bestCombination(target: Int, plates: [(mg: Int, count: Int)]) -> [Int] {
+        var bestSum = 0
+        var bestCounts = [Int](repeating: 0, count: plates.count)
+        var counts = [Int](repeating: 0, count: plates.count)
+
+        // Most that the plates from index i onward could contribute. Lets a branch
+        // be abandoned as soon as it cannot beat what has already been found.
+        var remainingMax = [Int](repeating: 0, count: plates.count + 1)
+        for index in stride(from: plates.count - 1, through: 0, by: -1) {
+            remainingMax[index] = remainingMax[index + 1] + plates[index].mg * plates[index].count
+        }
+
+        func search(_ index: Int, _ sum: Int) {
+            if sum > bestSum {
+                bestSum = sum
+                bestCounts = counts
+            }
+            // Exact hit; no combination can do better than the target itself.
+            if bestSum == target { return }
+            guard index < plates.count else { return }
+            if sum + remainingMax[index] <= bestSum { return }
+
+            let plate = plates[index]
+            let maxUsable = min(plate.count, (target - sum) / plate.mg)
+
+            // Descend heaviest-loaded-first so a strong solution is found early,
+            // which makes the pruning above bite sooner.
+            var used = maxUsable
+            while used >= 0 {
+                counts[index] = used
+                search(index + 1, sum + used * plate.mg)
+                if bestSum == target { break }
+                used -= 1
+            }
+            counts[index] = 0
+        }
+
+        search(0, 0)
+        return bestCounts
+    }
+
+    // MARK: Any load style
+
+    /// Nearest weight not exceeding `targetKg` that this user can actually load
+    /// for the given style.
+    ///
+    /// Returns `nil` when the style has no loadable weight at all — a plank, a
+    /// band, an unloadable pull-up. Callers must handle that rather than
+    /// substituting zero, which would read as "lift nothing".
+    public static func nearestLoadable(
+        targetKg: Double,
+        style: LoadStyle,
+        profile: EquipmentProfile
+    ) -> Double? {
+        guard targetKg.isFinite, targetKg > 0 else { return nil }
+        guard style.tracksWeight else { return nil }
+
+        switch style {
+        case .barbell:
+            return solve(targetKg: targetKg, barKg: profile.barbellKg, plates: profile.plates)?
+                .totalKg
+        case .plateLoaded:
+            // No bar weight to account for: plates go straight onto the carriage.
+            return solve(targetKg: targetKg, barKg: 0, plates: profile.plates)?.totalKg
+        case .dumbbellPair, .dumbbellSingle:
+            return nearestDumbbell(targetKg: targetKg, profile: profile)
+        case .cable:
+            return snap(targetKg, to: profile.cableIncrementKg)
+        case .machineStack:
+            return snap(targetKg, to: profile.machineIncrementKg)
+        case .bodyweightLoadable:
+            return snap(targetKg, to: profile.smallestIncrementKg(for: style))
+        case .bodyweight, .band, .timeOrDistance:
+            return nil
+        }
+    }
+
+    /// Nearest available dumbbell at or below target, capped by what the rack goes
+    /// up to.
+    private static func nearestDumbbell(targetKg: Double, profile: EquipmentProfile) -> Double? {
+        let usable = profile.fixedDumbbellsKg.filter { $0 > 0 && $0.isFinite }
+        if usable.isEmpty {
+            guard profile.dumbbellIncrementKg > 0 else { return nil }
+            let capped = profile.dumbbellMaxKg > 0
+                ? min(targetKg, profile.dumbbellMaxKg)
+                : targetKg
+            return snap(capped, to: profile.dumbbellIncrementKg)
+        }
+        // A discrete rack: take the heaviest dumbbell that does not exceed target,
+        // or the lightest one there is when even that is too heavy.
+        if let atOrBelow = usable.filter({ $0 <= targetKg }).max() {
+            return atOrBelow
+        }
+        return usable.min()
+    }
+
+    /// Round down to a multiple of `increment`, refusing rather than dividing by
+    /// zero when the increment is unusable.
+    private static func snap(_ value: Double, to increment: Double) -> Double? {
+        guard increment > 0, increment.isFinite else { return nil }
+        let snapped = Mass.roundDown(value, toNearest: increment)
+        return snapped > 0 ? snapped : nil
+    }
+}

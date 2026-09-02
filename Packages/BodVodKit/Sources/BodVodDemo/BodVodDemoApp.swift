@@ -26,9 +26,20 @@ struct BodVodDemoApp: App {
         do {
             store = try SQLiteWorkoutStore.standard()
         } catch {
-            FileHandle.standardError.write(
-                Data("could not open the SQLite store, falling back to memory: \(error)\n".utf8)
-            )
+            // The underlying error embeds the full store path, which contains the
+            // user's account name. Kept out of release logs — on Apple platforms
+            // stderr and the unified log are readable by other tooling, and a
+            // filesystem path is exactly the sort of incidental identifier that ends
+            // up somewhere it was never meant to be.
+            #if DEBUG
+                FileHandle.standardError.write(
+                    Data("could not open the store, using memory: \(error)\n".utf8)
+                )
+            #else
+                FileHandle.standardError.write(
+                    Data("could not open the store; running in memory\n".utf8)
+                )
+            #endif
             store = InMemoryWorkoutStore()
         }
         model = AppModel(store: store)

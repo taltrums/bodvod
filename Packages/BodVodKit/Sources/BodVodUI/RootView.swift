@@ -8,6 +8,7 @@ import SwiftUI
 /// and the macOS host used to look at them today.
 public struct RootView: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: AppModel
     @State private var tab: Tab = .today
 
@@ -64,6 +65,14 @@ public struct RootView: View {
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
         .task { await model.load() }
+        // Fold the write-ahead log back into the database on the way out. `scenePhase`
+        // rather than an AppKit termination notification, so this stays cross-platform
+        // and works the same on iOS.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                Task { await model.flush() }
+            }
+        }
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {

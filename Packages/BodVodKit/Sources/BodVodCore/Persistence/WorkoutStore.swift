@@ -60,6 +60,17 @@ public protocol WorkoutStore: Sendable {
     func loadRecoveryProfile() async throws -> RecoveryProfile?
     func save(recovery: RecoveryProfile) async throws
 
+    /// Push anything pending to durable storage and compact whatever the
+    /// implementation defers.
+    ///
+    /// Exists because a write-ahead log is a *deferred* write by design. A store can be
+    /// perfectly durable and still keep most of its bytes in a sidecar file
+    /// indefinitely, which matters for anything that later protects, backs up, or
+    /// inspects the main database. Call it when the app is leaving the foreground.
+    ///
+    /// Optional to implement — for an in-memory store there is nothing to flush.
+    func flush() async throws
+
     /// Remove everything.
     ///
     /// Implementations must make this mean it. A plain SQL `DELETE` unlinks rows
@@ -72,6 +83,9 @@ public protocol WorkoutStore: Sendable {
 }
 
 extension WorkoutStore {
+    /// Nothing to flush by default.
+    public func flush() async throws {}
+
     /// Default batch save, for stores with no transaction support of their own.
     public func save(sessions: [WorkoutSession]) async throws {
         for session in sessions {

@@ -89,8 +89,31 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         handle?.close()
     }
 
+    /// Checkpoint the write-ahead log into the main database file.
+    ///
+    /// Without this the WAL is never folded back in during normal use, and the steady
+    /// state is lopsided: a ~4 KB `bodvod.sqlite` beside a ~150 KB `bodvod.sqlite-wal`
+    /// holding almost all the actual training data. That is not a durability problem —
+    /// WAL is durable — but it matters for everything downstream. Any future file
+    /// protection has to be applied to `-wal` and `-shm` separately, since SQLite
+    /// creates them after the main file and they inherit nothing from it, so leaving
+    /// the data over there is an easy way to protect 4 KB and miss 150.
+    ///
+    /// Failures are non-fatal: a checkpoint that does not happen costs tidiness, not
+    /// data, so it is not worth failing an app-backgrounding over.
+    public func flush() async throws {
+        guard let handle, !handle.isClosed else { return }
+        try? Self.exec(handle.pointer, "PRAGMA wal_checkpoint(TRUNCATE);")
+    }
+
     /// Close early. Idempotent, and safe to call before deinit.
+    ///
+    /// Checkpoints first, so a closed store leaves the database file complete rather
+    /// than a stub plus a sidecar.
     public func close() {
+        if let handle, !handle.isClosed {
+            try? Self.exec(handle.pointer, "PRAGMA wal_checkpoint(TRUNCATE);")
+        }
         handle?.close()
         handle = nil
     }

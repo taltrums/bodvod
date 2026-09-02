@@ -303,6 +303,17 @@ public final class AppModel {
         activeSession = nil
     }
 
+    /// Fold deferred writes into the main database. Called when the app backgrounds.
+    public func flush() async {
+        do {
+            try await store.flush()
+        } catch {
+            // Deliberately not surfaced: a missed checkpoint costs tidiness, not data,
+            // and an error banner on the way out of the app helps nobody.
+            storeError = nil
+        }
+    }
+
     /// Merge an imported archive into local history and persist it.
     ///
     /// Merge, never replace: restoring an old backup must not delete last week. The

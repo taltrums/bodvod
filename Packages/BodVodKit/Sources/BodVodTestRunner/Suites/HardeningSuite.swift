@@ -135,6 +135,61 @@ let hardeningSuite = TestSuite(
             t.expect(normal.isExact, "and still reports itself exact")
         },
 
+        TestCase("a pathological plate set cannot hang the app") { t in
+            // 14 non-commensurate denominations at 6 a side is billions of nodes and
+            // ~30 seconds unbounded — on the main actor, uncancellable. A hang is worse
+            // to experience than a crash, so the search has a node ceiling.
+            let pathological = (0..<14).map { index in
+                // Deliberately coprime-ish weights so no coarse lattice saves the
+                // search the way a real metric plate set does.
+                PlateSpec(weightKg: 1.01 + Double(index) * 0.37, countPerSide: 6)
+            }
+
+            let started = Date()
+            let solution = PlateMath.solve(
+                targetKg: 187.31, barKg: 20, plates: pathological
+            )
+            let elapsed = Date().timeIntervalSince(started)
+
+            t.expect(solution != nil, "still returns an answer")
+            t.expect(elapsed < 5, "took \(String(format: "%.2f", elapsed))s — budget not biting")
+
+            guard let solution else { return }
+            // Bailing out early must not break the core guarantee.
+            t.expect(
+                solution.totalKg <= 187.31 + 0.0001,
+                "still never overshoots: \(solution.totalKg)"
+            )
+            t.expect(solution.totalKg.isFinite, "and is a real number")
+            t.note("\(String(format: "%.2f", elapsed))s, truncated=\(solution.searchWasTruncated)")
+        },
+
+        TestCase("real plate sets never hit the search budget") { t in
+            // The budget must be a backstop, not something ordinary use runs into —
+            // otherwise it would be silently returning suboptimal loadings every day.
+            let profiles: [(String, [PlateSpec])] = [
+                ("metric", EquipmentProfile.standardMetricPlates),
+                ("imperial", EquipmentProfile.standardImperialPlates),
+                ("mixed", EquipmentProfile.standardMetricPlates
+                    + EquipmentProfile.standardImperialPlates),
+            ]
+            for (name, plates) in profiles {
+                for tenths in stride(from: 300, through: 2000, by: 37) {
+                    let target = Double(tenths) / 10
+                    guard let solution = PlateMath.solve(
+                        targetKg: target, barKg: 20, plates: plates
+                    ) else {
+                        t.fail("\(name): no solution at \(target)")
+                        continue
+                    }
+                    t.expect(
+                        !solution.searchWasTruncated,
+                        "\(name) at \(target) kg hit the node budget — it should not"
+                    )
+                }
+            }
+        },
+
         // MARK: - Clamps must apply on the decode path, not just in Swift
 
         TestCase("MuscleContribution clamps its fraction when decoded") { t in

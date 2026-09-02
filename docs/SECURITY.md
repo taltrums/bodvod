@@ -196,19 +196,31 @@ Honest list of what is *not* handled:
 - **Training history is stored in plaintext, with no protection class.** Persistence
   exists; none of the at-rest controls above do. Verified: no `FileProtection`,
   `kSecAttr`, or `CryptoKit` usage anywhere in the package.
-- **Most of the data lives in the WAL, not the database file.** `bodvod.sqlite` is
-  ~4 KB against a ~150 KB `bodvod.sqlite-wal`, and `close()` is never called by the
-  app, so the WAL is never checkpointed on quit — that is the steady state.
-  `strings bodvod.sqlite-wal` yields plaintext weights and exercise ids. This is the
-  specific way the protection-class fix gets done wrong: SQLite creates `-wal` and
-  `-shm` *after* the main file and they do **not** inherit its class, so each must be
-  set explicitly.
+- **The `-wal` and `-shm` sidecars will need their own protection class.** SQLite
+  creates them *after* the main file and they inherit nothing from it, so setting a
+  class on `bodvod.sqlite` alone protects the container and not the contents. Fixed
+  since the audit: `WorkoutStore.flush()` checkpoints the WAL into the main file, and
+  the app calls it whenever it leaves the foreground, so the data is no longer parked
+  in a sidecar as a matter of course. The sidecars still exist during use, and still
+  need handling when protection lands.
 - **No iOS target yet, so the Data Protection gap is latent rather than live.** When
   one lands, the database will inherit the iOS default
   `completeUntilFirstUserAuthentication` — precisely the class rejected above — unless
   it is set deliberately. Nothing in the code or the tests will flag that.
-- **No backup exclusion** (`isExcludedFromBackupKey`), so plaintext history reaches
-  Time Machine and unencrypted device backups. That is threat row 3, marked realistic.
+- **Plaintext history reaches Time Machine and device backups, deliberately.** The
+  audit flagged the missing `isExcludedFromBackupKey` as a gap. It was reviewed and
+  *rejected as a fix*, because excluding the database would trade a small
+  confidentiality gain for a real availability loss — a Mac restore or a new phone
+  would come back with every setting intact and no training history. This document
+  already names the more likely harm: "losing years of training history to a lost
+  device is a far more likely harm than anyone stealing it. Encryption that can
+  permanently destroy your own data is a bug." Excluding from backup is the same
+  mistake wearing different clothes.
+
+  The right answer is **encryption at rest**, which makes the backed-up bytes useless
+  to anyone else while keeping them recoverable by you. Until that exists, the file
+  stays in backups and this is a stated decision rather than an oversight. Export
+  (Settings → Your data) is the interim manual path.
 - The recovery key flow is designed but unbuilt, so encrypted export cannot be
   relied on as a backup.
 - No integrity check on the database — corruption would surface as a decode

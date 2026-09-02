@@ -21,6 +21,26 @@ public struct PlateSolution: Codable, Sendable, Hashable {
     public let totalKg: Double
     /// What was asked for.
     public let targetKg: Double
+    /// Whether the search hit ``PlateMath/maximumSearchNodes`` and returned its
+    /// best-so-far rather than a proven optimum.
+    ///
+    /// Surfaced instead of swallowed: a silent cap reads as "this is the best loading"
+    /// when it is only the best found so far. Always `false` for any real plate set.
+    public let searchWasTruncated: Bool
+
+    init(
+        barKg: Double,
+        perSide: [PlateLoad],
+        totalKg: Double,
+        targetKg: Double,
+        searchWasTruncated: Bool = false
+    ) {
+        self.barKg = barKg
+        self.perSide = perSide
+        self.totalKg = totalKg
+        self.targetKg = targetKg
+        self.searchWasTruncated = searchWasTruncated
+    }
 
     /// Signed miss, in kilograms. Negative means lighter than asked, which is the
     /// normal case since the solver never overshoots.
@@ -70,6 +90,27 @@ public enum PlateMath {
     // At milligram resolution the rounding error is under a milligram per plate,
     // some ten orders of magnitude below anything a barbell can express.
     static let mgPerKg: Double = 1_000_000
+
+    /// Ceiling on nodes the plate search will visit before giving up and returning the
+    /// best it has found.
+    ///
+    /// The search is exponential in the number of *non-commensurate* plate
+    /// denominations. Measured: 8 denominations at 6-per-side is 1.6M nodes, 10 is 73M,
+    /// 12 is 3.3 **billion** and takes 30 seconds — on the main actor, with nothing able
+    /// to cancel it. That is a hang, which is worse to experience than a crash.
+    ///
+    /// It cannot happen with a real plate set. Every realistic profile measured stays
+    /// under 300k nodes, because metric plates are all multiples of 1.25 kg and so the
+    /// reachable sums lie on a coarse lattice the search finds immediately — even 17
+    /// mixed metric, imperial, and microplate denominations came in at 299,767. Only a
+    /// hand-edited profile gets near this, so the budget is a backstop, not a tuning
+    /// knob.
+    ///
+    /// Bailing out is safe rather than merely tolerable: the best-so-far combination is
+    /// always a legal one that never overshoots the target. It may simply be a few
+    /// grams lighter than the true optimum, and ``PlateSolution/searchWasTruncated``
+    /// says so rather than letting the caller assume otherwise.
+    public static let maximumSearchNodes = 2_000_000
 
     static func milligrams(_ kg: Double) -> Int? {
         let scaled = (kg * mgPerKg).rounded()
@@ -125,10 +166,11 @@ public enum PlateMath {
         let perSideTarget = (targetMg - barMg) / 2
         guard perSideTarget > 0 else { return bare }
 
-        let counts = bestCombination(
+        let search = bestCombination(
             target: perSideTarget,
             plates: available.map { (mg: $0.mg, count: $0.count) }
         )
+        let counts = search.counts
 
         var perSide: [PlateLoad] = []
         var loadedMg = 0
@@ -141,7 +183,8 @@ public enum PlateMath {
             barKg: barKg,
             perSide: perSide,
             totalKg: kilograms(barMg + loadedMg * 2),
-            targetKg: targetKg
+            targetKg: targetKg,
+            searchWasTruncated: search.truncated
         )
     }
 
@@ -158,7 +201,12 @@ public enum PlateMath {
     /// Tractable because the space is small: the standard metric set is
     /// 5×3×2×3×3×3×3 ≈ 2,400 combinations, and depth-first search with the two
     /// prunings below visits a small fraction of those.
-    static func bestCombination(target: Int, plates: [(mg: Int, count: Int)]) -> [Int] {
+    static func bestCombination(
+        target: Int,
+        plates: [(mg: Int, count: Int)]
+    ) -> (counts: [Int], truncated: Bool) {
+        var visited = 0
+        var truncated = false
         var bestSum = 0
         var bestCounts = [Int](repeating: 0, count: plates.count)
         var counts = [Int](repeating: 0, count: plates.count)
@@ -185,6 +233,11 @@ public enum PlateMath {
         }
 
         func search(_ index: Int, _ sum: Int) {
+            visited += 1
+            if visited > maximumSearchNodes {
+                truncated = true
+                return
+            }
             if sum > bestSum {
                 bestSum = sum
                 bestCounts = counts
@@ -193,6 +246,7 @@ public enum PlateMath {
             if bestSum == target { return }
             guard index < plates.count else { return }
             if sum + remainingMax[index] <= bestSum { return }
+            if truncated { return }
 
             let plate = plates[index]
             let maxUsable = min(plate.count, (target - sum) / plate.mg)
@@ -203,14 +257,14 @@ public enum PlateMath {
             while used >= 0 {
                 counts[index] = used
                 search(index + 1, sum + used * plate.mg)
-                if bestSum == target { break }
+                if bestSum == target || truncated { break }
                 used -= 1
             }
             counts[index] = 0
         }
 
         search(0, 0)
-        return bestCounts
+        return (counts: bestCounts, truncated: truncated)
     }
 
     // MARK: Any load style

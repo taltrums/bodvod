@@ -1,0 +1,468 @@
+import Foundation
+
+/// One exercise the generator chose, with the prescription and the reasoning.
+public struct WorkoutPick: Sendable, Identifiable {
+    public var id: String { exercise.id }
+    public let exercise: Exercise
+    public let prescription: Prescription
+    public let score: CandidateScore
+    public let estimatedMinutes: Double
+}
+
+/// A generated session.
+public struct GeneratedWorkout: Sendable {
+    public let generatedAt: Date
+    public let picks: [WorkoutPick]
+    public let estimatedMinutes: Double
+    public let budgetMinutes: Int
+
+    /// Muscles still short of their weekly minimum that would not fit in the budget.
+    ///
+    /// Reported rather than dropped in silence. A generator that quietly omits work
+    /// reads as "you are covered" when you are not, and the honest version — "your
+    /// calves are still 5 sets short, there was no room" — is what lets you decide
+    /// whether to train longer.
+    public let unmetDeficits: [(muscle: Muscle, setsShort: Double)]
+
+    /// Anything the user should know about how this was built.
+    public let notes: [String]
+
+    public var isEmpty: Bool { picks.isEmpty }
+
+    /// Turn the plan into a loggable session: prescribed sets, none completed.
+    ///
+    /// The same `WorkoutSession` type as history, per `SetRecord`'s contract — a
+    /// generated workout is sets with `isCompleted == false` holding the prescribed
+    /// values, and logging fills in what happened.
+    public func session(bodyweightKg: Double? = nil, title: String = "") -> WorkoutSession {
+        WorkoutSession(
+            startedAt: generatedAt,
+            title: title.isEmpty ? Self.title(for: picks) : title,
+            entries: picks.enumerated().map { index, pick in
+                ExerciseEntry(
+                    exerciseID: pick.exercise.id,
+                    order: index,
+                    sets: (0..<pick.prescription.sets).map { _ in
+                        SetRecord(
+                            kind: .working,
+                            reps: pick.prescription.reps,
+                            weightKg: pick.prescription.weightKg ?? 0,
+                            isCompleted: false
+                        )
+                    },
+                    targetRestSeconds: pick.prescription.restSeconds
+                )
+            },
+            bodyweightKg: bodyweightKg,
+            origin: .generated
+        )
+    }
+
+    /// A name from what the session actually trains, rather than "Workout".
+    static func title(for picks: [WorkoutPick]) -> String {
+        let regions = picks
+            .flatMap(\.exercise.regions)
+            .reduce(into: [BodyRegion: Int]()) { counts, region in
+                counts[region, default: 0] += 1
+            }
+            .sorted { ($0.value, $0.key.rawValue) > ($1.value, $1.key.rawValue) }
+            .prefix(2)
+            .map(\.key.displayName)
+
+        return regions.isEmpty ? "Workout" : regions.joined(separator: " & ")
+    }
+}
+
+/// Builds a session from what you have recovered from and what you owe.
+///
+/// **Greedy selection with the state updated after every pick.** Score every legal
+/// candidate, take the best, then decrement the volume owed to the muscles it trains
+/// and record its movement pattern — so the next pick is scored against a world where
+/// the first one already happened. Scoring once and taking the top five would hand you
+/// five exercises for the same lagging muscle, which is the failure mode that makes
+/// naive generators useless.
+///
+/// This is the same reasoning as `PlateMath`: a single greedy pass over a static score
+/// strands itself, and the fix is to let earlier decisions change later ones.
+public enum WorkoutGenerator {
+    /// Most exercises in one session, regardless of budget. Past this a session stops
+    /// being a workout and becomes a list.
+    public static let maximumExercises = 8
+    /// Fewest exercises worth calling a session, when the budget allows.
+    public static let minimumExercises = 3
+
+    /// Fraction of the time budget that may be exceeded by the final pick.
+    ///
+    /// A pick is accepted if it fits, and the loop stops when nothing does. Without
+    /// a little slack a 61-minute plan against a 60-minute budget would drop a whole
+    /// exercise for one minute.
+    public static let budgetTolerance = 0.08
+
+    // MARK: Generate
+
+    public static func generate(
+        profile: UserProfile,
+        history: [WorkoutSession],
+        catalog: ExerciseCatalog,
+        recovery: RecoveryProfile = .default,
+        asOf date: Date
+    ) -> GeneratedWorkout {
+        let fatigue = FatigueModel.state(
+            at: date, sessions: history, catalog: catalog, recovery: recovery
+        )
+        let weeklyVolume = VolumeAccounting.trailingWeek(
+            sessions: history, catalog: catalog, endingAt: date
+        )
+
+        // Volume still owed per muscle, mutated as picks are made.
+        var owed: [Muscle: Double] = [:]
+        for muscle in Muscle.allCases where !profile.excludedMuscles.contains(muscle) {
+            let landmarks = VolumeLandmarks.landmarks(
+                for: muscle, experience: profile.experience
+            )
+            owed[muscle] = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
+        }
+
+        // Pattern usage over the trailing week, mutated as picks are made.
+        var axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
+
+        let candidates = catalog.exercises.filter { profile.permits($0) }
+        var notes: [String] = []
+
+        if candidates.isEmpty {
+            notes.append(
+                "No exercises match your equipment, exclusions, and experience level."
+            )
+            return GeneratedWorkout(
+                generatedAt: date, picks: [], estimatedMinutes: 0,
+                budgetMinutes: profile.sessionMinutes,
+                unmetDeficits: sortedDeficits(owed), notes: notes
+            )
+        }
+
+        let budgetSeconds = Double(profile.sessionMinutes) * 60
+        let allowance = budgetSeconds * (1 + budgetTolerance)
+
+        var picks: [WorkoutPick] = []
+        var usedSeconds: Double = 0
+        var chosen = Set<String>()
+        var chosenPatterns: [MovementPattern: Int] = [:]
+
+        while picks.count < maximumExercises {
+            var best: (pick: WorkoutPick, seconds: Double)?
+
+            for exercise in candidates where !chosen.contains(exercise.id) {
+                let score = score(
+                    exercise,
+                    owed: owed,
+                    fatigue: fatigue,
+                    axisCounts: axisCounts,
+                    chosenPatterns: chosenPatterns,
+                    history: history,
+                    profile: profile,
+                    asOf: date
+                )
+
+                let prescription = ProgressionEngine.prescribe(
+                    exercise: exercise, history: history, profile: profile,
+                    catalog: catalog, recovery: recovery, asOf: date
+                )
+                let seconds = TimeBudget.seconds(for: prescription, exercise: exercise)
+
+                // Must fit, unless nothing has been picked yet — one exercise that
+                // overruns beats handing back an empty session.
+                let fits = usedSeconds + seconds <= allowance
+                guard fits || picks.isEmpty else { continue }
+
+                let candidate = WorkoutPick(
+                    exercise: exercise,
+                    prescription: prescription,
+                    score: score,
+                    estimatedMinutes: seconds / 60
+                )
+
+                if best == nil || score.total > best!.pick.score.total {
+                    best = (pick: candidate, seconds: seconds)
+                }
+            }
+
+            guard let winner = best else { break }
+
+            picks.append(winner.pick)
+            chosen.insert(winner.pick.exercise.id)
+            usedSeconds += winner.seconds
+
+            // Update the world so the next pick sees this one as done.
+            let credited = Double(winner.pick.prescription.sets)
+            for contribution in winner.pick.exercise.contributions
+                where contribution.role != .stabiliser
+            {
+                let credit = winner.pick.exercise.setCredit(for: contribution.muscle) * credited
+                owed[contribution.muscle] = max(0, (owed[contribution.muscle] ?? 0) - credit)
+            }
+            axisCounts[winner.pick.exercise.pattern.axis, default: 0] += credited
+            chosenPatterns[winner.pick.exercise.pattern, default: 0] += 1
+
+            // Stop once the budget is genuinely full.
+            if usedSeconds >= budgetSeconds { break }
+        }
+
+        if picks.count < minimumExercises, !picks.isEmpty {
+            notes.append(
+                "Only \(picks.count) exercise\(picks.count == 1 ? "" : "s") fit in "
+                    + "\(profile.sessionMinutes) minutes. A longer session would cover more."
+            )
+        }
+        if picks.count == maximumExercises {
+            notes.append(
+                "Capped at \(maximumExercises) exercises — past that a session stops "
+                    + "being a workout and becomes a list."
+            )
+        }
+
+        let remaining = sortedDeficits(owed)
+        if !remaining.isEmpty {
+            let worst = remaining.prefix(3)
+                .map { "\($0.muscle.displayName) (\($0.setsShort.rounded(.up).formatted(.number.precision(.fractionLength(0)))) short)" }
+                .joined(separator: ", ")
+            notes.append("Still under the weekly minimum after this session: \(worst).")
+        }
+
+        return GeneratedWorkout(
+            generatedAt: date,
+            picks: picks,
+            estimatedMinutes: usedSeconds / 60,
+            budgetMinutes: profile.sessionMinutes,
+            unmetDeficits: remaining,
+            notes: notes
+        )
+    }
+
+    // MARK: Scoring
+
+    static func score(
+        _ exercise: Exercise,
+        owed: [Muscle: Double],
+        fatigue: FatigueState,
+        axisCounts: [PushPullAxis: Double],
+        chosenPatterns: [MovementPattern: Int],
+        history: [WorkoutSession],
+        profile: UserProfile,
+        asOf date: Date
+    ) -> CandidateScore {
+        // MARK: Volume deficit
+        //
+        // Weighted by set credit, so an exercise that trains a starved muscle
+        // *directly* outscores one that brushes it as a secondary.
+        var deficitScore: Double = 0
+        var hungriest: (muscle: Muscle, short: Double)?
+
+        for contribution in exercise.contributions where contribution.role != .stabiliser {
+            let credit = exercise.setCredit(for: contribution.muscle)
+            guard credit > 0 else { continue }
+            let short = owed[contribution.muscle] ?? 0
+            // Normalised against a 10-set shortfall, which is a badly neglected
+            // muscle; beyond that the axis saturates rather than running away.
+            //
+            // A muscle the user asked to prioritise saturates sooner, so the same
+            // shortfall reads as more urgent. Deliberately *not* a multiplier on
+            // `weight`: that would land in both the numerator and the denominator of
+            // the weighted average below and cancel out — entirely, for a
+            // single-muscle isolation exercise, which is precisely the kind that
+            // trains a lagging small muscle.
+            let saturation = profile.priorityMuscles.contains(contribution.muscle) ? 6.0 : 10.0
+            let normalised = min(short / saturation, 1)
+            deficitScore += normalised * credit
+            if short > (hungriest?.short ?? 0) {
+                hungriest = (muscle: contribution.muscle, short: short)
+            }
+        }
+
+        // Summed across muscles, not averaged.
+        //
+        // An average scores how *urgent* an exercise's muscles are; a sum scores how
+        // much owed volume it actually retires. That difference decides whether a
+        // compound or an isolation exercise wins, and averaging gets it wrong: with
+        // deficits broad — a cold start, or a first session of the week — every
+        // exercise has a similarly urgent average, so the tiebreak falls to
+        // efficiency and duration, both of which favour short machine work. The
+        // observed result was an eight-exercise session of cable flyes and leg
+        // extensions with no compound lift in it, which is precisely the failure mode
+        // `Exercise.stimulusToFatigue` warns about.
+        //
+        // Summing rewards coverage: a bench press retiring chest, front delt, and
+        // triceps deficits at once beats a cable fly retiring one. Normalised against
+        // 2.0 — roughly a compound at full deficit across its primaries and
+        // secondaries — and capped, so a five-muscle lift does not run away with it.
+        let volumeDeficit = min(deficitScore / 2.0, 1)
+
+        // MARK: Freshness
+        //
+        // Muscle recovery, then knocked down by the worst-affected joint. A shoulder
+        // that has been pressed for six weeks should suppress more pressing even when
+        // the muscles read as recovered — that is the whole reason joints are tracked.
+        var freshnessSum: Double = 0
+        var freshnessWeight: Double = 0
+        for contribution in exercise.contributions where contribution.role != .stabiliser {
+            let credit = exercise.setCredit(for: contribution.muscle)
+            guard credit > 0 else { continue }
+            freshnessSum += fatigue.readiness(for: contribution.muscle) * credit
+            freshnessWeight += credit
+        }
+        let muscleFreshness = freshnessWeight > 0 ? freshnessSum / freshnessWeight : 1
+
+        let jointStress = exercise.jointStress
+            .map { fatigue.fatigue(for: $0.key) * $0.value }
+            .max() ?? 0
+        let freshness = muscleFreshness * (1 - min(jointStress, 0.9))
+
+        // MARK: Pattern balance
+        //
+        // Push and pull should stay roughly matched. Neutral patterns (squats, core)
+        // are never penalised — there is nothing to balance them against.
+        let axis = exercise.pattern.axis
+        var patternBalance: Double
+        switch axis {
+        case .neutral:
+            patternBalance = 0.6
+        case .push, .pull:
+            let mine = axisCounts[axis] ?? 0
+            let other = axisCounts[axis == .push ? .pull : .push] ?? 0
+            let total = mine + other
+            // Under-represented side scores high; the over-represented side low.
+            patternBalance = total > 0 ? min(max(1 - (mine / total) * 2 + 0.5, 0), 1) : 0.7
+        }
+
+        // Repeating a pattern already in this session is heavily discounted.
+        //
+        // The push/pull axis alone is too coarse to catch it: a conventional deadlift,
+        // a sumo deadlift, and a trap-bar deadlift are all `.hinge`, all `.neutral`,
+        // and all score identically — so rewarding muscle coverage (above) happily
+        // stacked three variants of the same movement into one session. Halving per
+        // repeat keeps a deliberate second exercise in a pattern possible while making
+        // a third almost impossible.
+        if let already = chosenPatterns[exercise.pattern], already > 0 {
+            patternBalance *= pow(0.5, Double(already))
+        }
+
+        // MARK: Novelty
+        let novelty: Double
+        if let last = ProgressionEngine.lastPerformance(
+            of: exercise.id, in: history, before: date
+        ) {
+            let days = date.timeIntervalSince(last.date) / (24 * 3600)
+            // Saturating at a fortnight: past that it is simply "not recently".
+            novelty = min(max(days / 14, 0), 1)
+        } else {
+            // Never done reads as *neutral*, not as a reward.
+            //
+            // Two reasons it must not score highly. Progressive overload needs lifts
+            // repeated, so systematically favouring the unfamiliar means never
+            // progressing on anything. And the progression engine refuses to guess a
+            // starting load, so a never-done exercise yields a prescription with a
+            // blank weight — less actionable than one carrying a real number.
+            novelty = 0.5
+        }
+
+        // MARK: Efficiency
+        let efficiency = exercise.stimulusToFatigue
+
+        return CandidateScore(
+            volumeDeficit: volumeDeficit,
+            freshness: freshness,
+            patternBalance: patternBalance,
+            novelty: novelty,
+            efficiency: efficiency,
+            rationale: rationale(
+                exercise: exercise,
+                hungriest: hungriest,
+                freshness: freshness,
+                axis: axis,
+                patternBalance: patternBalance,
+                novelty: novelty,
+                history: history,
+                date: date
+            )
+        )
+    }
+
+    /// One sentence a person would accept as a reason.
+    ///
+    /// Built from whichever axes actually drove the pick rather than reciting all
+    /// five, because a rationale that lists everything explains nothing.
+    private static func rationale(
+        exercise: Exercise,
+        hungriest: (muscle: Muscle, short: Double)?,
+        freshness: Double,
+        axis: PushPullAxis,
+        patternBalance: Double,
+        novelty: Double,
+        history: [WorkoutSession],
+        date: Date
+    ) -> String {
+        var clauses: [String] = []
+
+        if let hungriest, hungriest.short >= 1 {
+            let short = hungriest.short.rounded(.up)
+                .formatted(.number.precision(.fractionLength(0)))
+            clauses.append(
+                "\(hungriest.muscle.displayName) \(short) sets under the weekly minimum"
+            )
+        }
+
+        let freshnessPercent = Int((freshness * 100).rounded())
+        if freshness >= 0.7 {
+            clauses.append("\(freshnessPercent)% recovered")
+        } else if freshness < 0.45 {
+            clauses.append("only \(freshnessPercent)% recovered")
+        }
+
+        if patternBalance >= 0.75, axis != .neutral {
+            clauses.append("you are short on \(axis == .push ? "pushing" : "pulling")")
+        }
+
+        if novelty >= 0.95 {
+            clauses.append("not done in a fortnight")
+        } else if ProgressionEngine.lastPerformance(
+            of: exercise.id, in: history, before: date
+        ) == nil {
+            clauses.append("never logged, so no load history yet")
+        }
+
+        guard !clauses.isEmpty else {
+            return "Rounds out the session."
+        }
+        return clauses.joined(separator: "; ") + "."
+    }
+
+    // MARK: Helpers
+
+    /// Effective sets by push/pull/neutral axis over the trailing week.
+    static func axisUsage(
+        in history: [WorkoutSession],
+        catalog: ExerciseCatalog,
+        endingAt date: Date
+    ) -> [PushPullAxis: Double] {
+        var counts: [PushPullAxis: Double] = [:]
+        let start = date.addingTimeInterval(-7 * 24 * 3600)
+
+        for session in history {
+            for (entry, set) in session.completedSets {
+                let performed = set.completedAt ?? session.endedAt ?? session.startedAt
+                guard performed >= start, performed <= date else { continue }
+                guard let exercise = catalog.exercise(id: entry.exerciseID) else { continue }
+                counts[exercise.pattern.axis, default: 0] += 1
+            }
+        }
+        return counts
+    }
+
+    private static func sortedDeficits(
+        _ owed: [Muscle: Double]
+    ) -> [(muscle: Muscle, setsShort: Double)] {
+        owed
+            .filter { $0.value >= 1 }
+            .map { (muscle: $0.key, setsShort: $0.value) }
+            .sorted { ($0.setsShort, $0.muscle.rawValue) > ($1.setsShort, $1.muscle.rawValue) }
+    }
+}

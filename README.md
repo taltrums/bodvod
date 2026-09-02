@@ -10,8 +10,8 @@ commercial app can't.
 ## Status
 
 Early. This repository contains **the domain model, exercise catalog, strength
-maths, recovery model, progression engine, personal records, persistence, and a
-SwiftUI interface** — the workout generator and the iOS app itself are not written yet.
+maths, recovery model, progression engine, workout generator, personal records,
+persistence, and a SwiftUI interface** — the workout generator and the iOS app itself are not written yet.
 
 What's here:
 
@@ -26,17 +26,20 @@ What's here:
   your reported session RPE
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
+- A workout generator that scores candidates on volume deficit, freshness,
+  pattern balance, novelty, and efficiency, fits them to your session length, and
+  explains every pick
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
-- A test harness and 124 test cases covering the model, catalog integrity, the
-  engine maths, records, and persistence round-trips
+- A test harness and 146 test cases covering the model, catalog integrity, the
+  engine maths, generation, records, and persistence round-trips
 
-`make test` passes **124 cases / 5482 assertions**.
+`make test` passes **146 cases / 5876 assertions**.
 
-Not written yet: the workout generator, export/import, and the iOS and watchOS
-app targets.
+Not written yet: export/import, encryption at rest, and the iOS and watchOS app
+targets.
 
 ## Building
 
@@ -110,6 +113,7 @@ Packages/BodVodKit/
 │   ├── Strength/               e1RM estimation, plate maths
 │   ├── Recovery/               fatigue axes, volume landmarks, per-user tuning
 │   ├── Progression/            what to lift next, and why
+│   ├── Generator/              what to train today, and why
 │   ├── Records/                personal-record detection
 │   └── Persistence/            WorkoutStore protocol + in-memory impl
 ├── Sources/BodVodStore/        hand-rolled SQLite; the only target linking it

@@ -158,7 +158,7 @@ public enum ProgressionEngine {
                 sets: last.setCount,
                 reps: range.max,
                 repRange: range,
-                weightKg: current,
+                weightKg: holdable(current, style: exercise.loadStyle, profile: profile),
                 targetRIR: targetRIR,
                 restSeconds: rest,
                 reason: .consolidate,
@@ -173,11 +173,30 @@ public enum ProgressionEngine {
             sets: last.setCount,
             reps: earnedRep ? min(last.minReps + 1, range.max) : last.minReps,
             repRange: range,
-            weightKg: current,
+            weightKg: holdable(current, style: exercise.loadStyle, profile: profile),
             targetRIR: targetRIR,
             restSeconds: rest,
             reason: earnedRep ? .repProgression : .consolidate,
             changeFromLastKg: 0
+        )
+    }
+
+
+    /// The last logged weight, re-checked against the equipment available *now*.
+    ///
+    /// Carrying a logged load forward looks safe and is not: equipment changes. Log
+    /// 60 kg dumbbells at one gym, move to one whose rack stops at 50, and every
+    /// hold-the-load path would keep prescribing a weight that does not exist. Snapped
+    /// down rather than refused, since the nearest achievable load is still useful
+    /// advice.
+    private static func holdable(
+        _ current: Double,
+        style: LoadStyle,
+        profile: UserProfile
+    ) -> Double? {
+        guard style.tracksWeight else { return nil }
+        return PlateMath.nearestLoadable(
+            targetKg: current, style: style, profile: profile.equipment
         )
     }
 
@@ -206,7 +225,7 @@ public enum ProgressionEngine {
                 sets: last.setCount,
                 reps: min(last.minReps + 1, range.max + 2),
                 repRange: range,
-                weightKg: current,
+                weightKg: holdable(current, style: exercise.loadStyle, profile: profile),
                 targetRIR: targetRIR,
                 restSeconds: rest,
                 reason: .atEquipmentCeiling,
@@ -227,7 +246,7 @@ public enum ProgressionEngine {
                 sets: last.setCount,
                 reps: last.minReps + 1,
                 repRange: range,
-                weightKg: current,
+                weightKg: holdable(current, style: exercise.loadStyle, profile: profile),
                 targetRIR: targetRIR,
                 restSeconds: rest,
                 reason: .incrementTooCoarse,

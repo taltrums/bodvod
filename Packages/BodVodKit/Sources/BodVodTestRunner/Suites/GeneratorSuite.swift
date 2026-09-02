@@ -1,0 +1,550 @@
+import BodVodCore
+import Foundation
+
+// The generator is tested against the *real* catalog, not fixtures. Its whole job is
+// choosing well from 177 exercises, and a three-exercise fixture cannot show whether
+// it does.
+
+private let genCatalog = ExerciseCatalog.bundled
+private let genEpoch = Date(timeIntervalSince1970: 1_750_000_000)
+
+private func genDaysAgo(_ days: Double) -> Date {
+    genEpoch.addingTimeInterval(-days * 24 * 3600)
+}
+
+/// A session of hard working sets, for burying a muscle or a pattern.
+private func genSession(
+    _ exerciseIDs: [String],
+    sets: Int = 4,
+    reps: Int = 8,
+    weightKg: Double = 80,
+    at date: Date
+) -> WorkoutSession {
+    WorkoutSession(
+        startedAt: date,
+        endedAt: date.addingTimeInterval(3600),
+        entries: exerciseIDs.enumerated().map { index, id in
+            ExerciseEntry(
+                exerciseID: id,
+                order: index,
+                sets: (0..<sets).map { _ in
+                    SetRecord(
+                        kind: .working, reps: reps, weightKg: weightKg, rir: 1,
+                        isCompleted: true, completedAt: date
+                    )
+                }
+            )
+        },
+        bodyweightKg: 78
+    )
+}
+
+private func generate(
+    profile: UserProfile = UserProfile(),
+    history: [WorkoutSession] = [],
+    asOf date: Date = genEpoch
+) -> GeneratedWorkout {
+    WorkoutGenerator.generate(
+        profile: profile, history: history, catalog: genCatalog, asOf: date
+    )
+}
+
+let generatorSuite = TestSuite(
+    "Generator",
+    [
+        // MARK: - Basic shape
+
+        TestCase("a cold start still produces a real session") { t in
+            let workout = generate()
+
+            t.expect(!workout.isEmpty, "no history is not a reason to hand back nothing")
+            t.expectGreater(workout.picks.count, 2, "got \(workout.picks.count) exercises")
+            t.expect(
+                workout.picks.count <= WorkoutGenerator.maximumExercises,
+                "and no more than the cap"
+            )
+
+            // No duplicates: picking the same exercise twice is the obvious bug.
+            let ids = workout.picks.map(\.exercise.id)
+            t.expectEqual(Set(ids).count, ids.count, "no exercise appears twice")
+
+            for pick in workout.picks {
+                t.expect(pick.prescription.sets >= 1, "\(pick.exercise.id) has sets")
+                t.expect(pick.prescription.reps >= 1, "\(pick.exercise.id) has reps")
+                t.expect(
+                    pick.score.total > 0 && pick.score.total <= 1,
+                    "\(pick.exercise.id) score out of range: \(pick.score.total)"
+                )
+                t.expect(
+                    !pick.score.rationale.isEmpty, "\(pick.exercise.id) has no rationale"
+                )
+                t.expect(pick.estimatedMinutes > 0, "\(pick.exercise.id) takes time")
+            }
+            t.note("picked: " + ids.joined(separator: ", "))
+            t.note("title: \(workout.session().title)")
+        },
+
+        TestCase("the same inputs give the same workout") { t in
+            // Determinism matters: a generator that shuffles on every render is
+            // impossible to reason about or to test.
+            let history = [genSession(["barbell-bench-press"], at: genDaysAgo(3))]
+            let first = generate(history: history)
+            let second = generate(history: history)
+
+            t.expectEqual(
+                first.picks.map(\.exercise.id), second.picks.map(\.exercise.id),
+                "identical inputs, identical picks"
+            )
+        },
+
+        // MARK: - The time budget
+
+        TestCase("the session length is a budget, not a suggestion") { t in
+            // Handing someone a 90-minute workout when they said 30 is the fastest
+            // way to make a generated program useless.
+            for minutes in [20, 30, 45, 60, 90] {
+                let profile = UserProfile(sessionMinutes: minutes)
+                let workout = generate(profile: profile)
+                let ceiling = Double(minutes) * (1 + WorkoutGenerator.budgetTolerance)
+
+                t.expect(
+                    workout.estimatedMinutes <= ceiling,
+                    "\(minutes) min budget produced \(workout.estimatedMinutes) min"
+                )
+                t.expect(!workout.isEmpty, "\(minutes) min still yields a session")
+                t.expectEqual(workout.budgetMinutes, minutes, "budget reported back")
+                t.note("\(minutes) min → \(workout.picks.count) exercises, "
+                    + "\(String(format: "%.1f", workout.estimatedMinutes)) min")
+            }
+        },
+
+        TestCase("a longer session fits more work") { t in
+            let short = generate(profile: UserProfile(sessionMinutes: 25))
+            let long = generate(profile: UserProfile(sessionMinutes: 90))
+
+            t.expectGreater(
+                long.picks.count, short.picks.count,
+                "90 minutes should fit more than 25"
+            )
+            t.expectGreater(
+                long.estimatedMinutes, short.estimatedMinutes, "and take longer"
+            )
+        },
+
+        TestCase("a tiny budget yields one exercise rather than nothing") { t in
+            // Ten minutes cannot fit a compound lift, but an empty session is worse
+            // than one that overruns.
+            let workout = generate(profile: UserProfile(sessionMinutes: 10))
+            t.expect(!workout.isEmpty, "something is better than nothing")
+            t.expect(
+                workout.notes.contains { $0.contains("fit in") },
+                "and it says the budget was tight: \(workout.notes)"
+            )
+        },
+
+        // MARK: - Volume deficit drives selection
+
+        TestCase("it trains what is under-trained") { t in
+            // Bury chest and triceps for a week. The generator should then favour
+            // everything else — legs, back, shoulders — over more pressing.
+            let history = (0..<3).map { day in
+                genSession(
+                    ["barbell-bench-press", "dumbbell-bench-press", "cable-triceps-pushdown"],
+                    sets: 5, at: genDaysAgo(Double(day) * 2 + 1)
+                )
+            }
+            let workout = generate(history: history)
+            let regions = Set(workout.picks.flatMap(\.exercise.regions))
+
+            t.expect(!workout.isEmpty, "a session was produced")
+            t.expect(
+                regions.count > 1,
+                "it should not pile on one region, got \(regions.map(\.rawValue))"
+            )
+
+            // Chest is well-served; it should not dominate the picks.
+            let chestPicks = workout.picks.filter {
+                $0.exercise.primaryMuscles.contains(.chest)
+                    || $0.exercise.primaryMuscles.contains(.upperChest)
+            }
+            t.expect(
+                chestPicks.count <= 1,
+                "chest is already buried, got \(chestPicks.count) chest picks"
+            )
+            t.note("picked: " + workout.picks.map(\.exercise.name).joined(separator: ", "))
+        },
+
+        TestCase("the state updates after every pick") { t in
+            // The failure mode of a naive generator: score once, take the top five,
+            // and get five exercises for the same lagging muscle. Picks must not all
+            // share one primary muscle.
+            let workout = generate(profile: UserProfile(sessionMinutes: 75))
+            guard workout.picks.count >= 3 else {
+                t.fail("expected at least three picks")
+                return
+            }
+
+            // Breadth is the property that matters, and it is what decrementing the
+            // owed volume after each pick buys. Measuring the *spread* is more honest
+            // than capping concentration: a cold-start full-body session legitimately
+            // hits glutes twice, because a large muscle's weekly minimum is not met by
+            // one exercise.
+            var primaryCounts: [Muscle: Int] = [:]
+            for pick in workout.picks {
+                for muscle in pick.exercise.primaryMuscles {
+                    primaryCounts[muscle, default: 0] += 1
+                }
+            }
+            t.expectGreater(
+                primaryCounts.count, 4,
+                "only \(primaryCounts.count) distinct primaries across "
+                    + "\(workout.picks.count) picks — the state is not updating"
+            )
+            // And no single muscle should own most of the session.
+            let worst = primaryCounts.values.max() ?? 0
+            t.expect(
+                worst <= max(3, workout.picks.count / 2),
+                "one muscle is the primary of \(worst) of \(workout.picks.count) picks"
+            )
+            t.note("primary spread: \(primaryCounts.count) distinct muscles, worst \(worst)")
+        },
+
+        TestCase("priority muscles get favoured") { t in
+            let plain = generate(profile: UserProfile(sessionMinutes: 45))
+            let prioritised = generate(
+                profile: UserProfile(sessionMinutes: 45, priorityMuscles: [.calves])
+            )
+
+            func calfCredit(_ workout: GeneratedWorkout) -> Double {
+                workout.picks.reduce(0) { total, pick in
+                    total + pick.exercise.setCredit(for: .calves)
+                        * Double(pick.prescription.sets)
+                }
+            }
+
+            let plainCredit = calfCredit(plain)
+            let prioritisedCredit = calfCredit(prioritised)
+            t.expectGreater(
+                prioritisedCredit, plainCredit,
+                "prioritising calves must actually buy more calf work: "
+                    + "\(prioritisedCredit) vs \(plainCredit)"
+            )
+            t.note("calf set credit — plain: \(plainCredit), prioritised: \(prioritisedCredit)")
+        },
+
+        // MARK: - Constraints are respected
+
+        TestCase("it only offers what you can actually do") { t in
+            let bodyweightOnly = UserProfile(equipment: .bodyweightOnly)
+            let workout = generate(profile: bodyweightOnly)
+
+            t.expect(!workout.isEmpty, "bodyweight-only still gets a session")
+            for pick in workout.picks {
+                t.expect(
+                    pick.exercise.isAvailable(with: bodyweightOnly.equipment.available),
+                    "\(pick.exercise.id) needs gear the user does not have"
+                )
+            }
+            t.note("bodyweight session: "
+                + workout.picks.map(\.exercise.name).joined(separator: ", "))
+        },
+
+        TestCase("exclusions and injuries are honoured") { t in
+            let profile = UserProfile(
+                sessionMinutes: 75,
+                excludedExerciseIDs: ["barbell-back-squat", "barbell-bench-press"],
+                excludedMuscles: [.lowerBack]
+            )
+            let workout = generate(profile: profile)
+
+            for pick in workout.picks {
+                t.expect(
+                    !profile.excludedExerciseIDs.contains(pick.exercise.id),
+                    "\(pick.exercise.id) was explicitly excluded"
+                )
+                t.expect(
+                    !pick.exercise.trainedMuscles.contains(.lowerBack),
+                    "\(pick.exercise.id) trains an injured muscle"
+                )
+            }
+        },
+
+        TestCase("a beginner is not handed advanced lifts") { t in
+            let beginner = UserProfile(experience: .beginner, sessionMinutes: 75)
+            let workout = generate(profile: beginner)
+
+            for pick in workout.picks {
+                // One level of reach is allowed — that is how you learn a lift — but
+                // not two.
+                t.expect(
+                    pick.exercise.skill.rank <= beginner.experience.rank + 1,
+                    "\(pick.exercise.id) is \(pick.exercise.skill.rawValue) for a beginner"
+                )
+            }
+        },
+
+        TestCase("no candidates yields an empty session that explains itself") { t in
+            // Exclude every muscle: nothing is permitted, and the generator must say
+            // so rather than returning a silently empty list.
+            let impossible = UserProfile(excludedMuscles: Set(Muscle.allCases))
+            let workout = generate(profile: impossible)
+
+            t.expect(workout.isEmpty, "nothing is possible")
+            t.expect(!workout.notes.isEmpty, "and it says why: \(workout.notes)")
+        },
+
+        // MARK: - Freshness and balance
+
+        TestCase("fatigued muscles are deprioritised") { t in
+            // A brutal leg session hours ago. Legs should not lead the next workout.
+            let history = [
+                genSession(
+                    ["barbell-back-squat", "romanian-deadlift", "leg-press"],
+                    sets: 6, reps: 8, weightKg: 140, at: genEpoch.addingTimeInterval(-4 * 3600)
+                )
+            ]
+            let workout = generate(history: history)
+
+            guard let first = workout.picks.first else {
+                t.fail("expected picks")
+                return
+            }
+            t.expect(
+                !first.exercise.regions.contains(.legs),
+                "leading with legs four hours after a leg session: \(first.exercise.name)"
+            )
+            t.note("led with: \(first.exercise.name) — \(first.score.rationale)")
+        },
+
+        TestCase("push and pull stay balanced") { t in
+            // A week of nothing but pressing. The generator should reach for pulling.
+            let history = (0..<4).map { day in
+                genSession(
+                    ["barbell-bench-press", "dumbbell-shoulder-press"],
+                    sets: 5, at: genDaysAgo(Double(day) + 1)
+                )
+            }
+            let workout = generate(profile: UserProfile(sessionMinutes: 60), history: history)
+
+            let pulls = workout.picks.filter { $0.exercise.pattern.axis == .pull }
+            let pushes = workout.picks.filter { $0.exercise.pattern.axis == .push }
+            t.expect(
+                pulls.count >= pushes.count,
+                "after a week of pressing, expected pulling: "
+                    + "\(pulls.count) pulls vs \(pushes.count) pushes"
+            )
+            t.note("picked: " + workout.picks.map(\.exercise.name).joined(separator: ", "))
+        },
+
+        // MARK: - Honesty
+
+        TestCase("unmet volume is reported, never silently dropped") { t in
+            // A short session cannot cover 21 muscles. The generator must say what it
+            // left out — silence reads as "you are covered" when you are not.
+            let workout = generate(profile: UserProfile(sessionMinutes: 30))
+
+            t.expect(
+                !workout.unmetDeficits.isEmpty,
+                "30 minutes cannot cover every muscle, so something is owed"
+            )
+            t.expect(
+                workout.notes.contains { $0.contains("under the weekly minimum") },
+                "and it is stated in the notes: \(workout.notes)"
+            )
+            // Worst deficit first, so the UI can lead with what matters.
+            let shorts = workout.unmetDeficits.map(\.setsShort)
+            t.expectEqual(shorts, shorts.sorted(by: >), "deficits are worst-first")
+        },
+
+        TestCase("the score breakdown adds up to the total") { t in
+            let workout = generate()
+            guard let pick = workout.picks.first else {
+                t.fail("expected a pick")
+                return
+            }
+
+            let summed = pick.score.contributions.reduce(0) { $0 + $1.weighted }
+            t.expectClose(
+                summed, pick.score.total, tolerance: 1e-9,
+                "the axes must explain the total, or the rationale is a lie"
+            )
+
+            // Largest contribution first, so a UI can show the top reason.
+            let weights = pick.score.contributions.map(\.weighted)
+            t.expectEqual(weights, weights.sorted(by: >), "contributions are ranked")
+
+            for axis in pick.score.contributions {
+                t.expect(
+                    axis.value >= 0 && axis.value <= 1,
+                    "\(axis.axis) out of range: \(axis.value)"
+                )
+            }
+            t.note("top reason: \(pick.score.contributions[0].axis)")
+        },
+
+        TestCase("weights sum to one, so the total stays a fraction") { t in
+            let sum = CandidateScore.volumeDeficitWeight
+                + CandidateScore.freshnessWeight
+                + CandidateScore.patternBalanceWeight
+                + CandidateScore.noveltyWeight
+                + CandidateScore.efficiencyWeight
+            t.expectClose(sum, 1.0, tolerance: 1e-12, "weights must sum to 1")
+
+            // Volume deficit must dominate — it is the point of the generator.
+            t.expectGreater(
+                CandidateScore.volumeDeficitWeight, CandidateScore.freshnessWeight,
+                "deficit outweighs freshness"
+            )
+            // Efficiency stays modest, or the program becomes all cable work.
+            t.expect(
+                CandidateScore.efficiencyWeight <= 0.15,
+                "efficiency must stay modest, got \(CandidateScore.efficiencyWeight)"
+            )
+        },
+
+        // MARK: - Handing off to logging
+
+        TestCase("a generated workout converts to a loggable session") { t in
+            let workout = generate()
+            let session = workout.session(bodyweightKg: 78)
+
+            t.expectEqual(session.entries.count, workout.picks.count, "one entry per pick")
+            t.expectEqual(session.origin, .generated, "origin is recorded")
+            t.expectClose(session.bodyweightKg ?? -1, 78, "bodyweight carried through")
+            t.expect(!session.title.isEmpty, "the session is named")
+
+            // Nothing is completed: these are prescriptions, not achievements.
+            t.expectEqual(session.completedSetCount, 0, "no set starts logged")
+            t.expectClose(session.totalVolumeLoadKg, 0, "and so no volume is claimed")
+
+            for (index, entry) in session.orderedEntries.enumerated() {
+                t.expectEqual(entry.order, index, "order is preserved")
+                t.expect(!entry.sets.isEmpty, "\(entry.exerciseID) has sets")
+                t.expect(entry.targetRestSeconds != nil, "\(entry.exerciseID) has a rest target")
+            }
+
+            // And it must not pollute the engine: an unlogged plan is not history.
+            let fatigueBefore = FatigueModel.state(
+                at: genEpoch, sessions: [], catalog: genCatalog
+            )
+            let fatigueAfter = FatigueModel.state(
+                at: genEpoch, sessions: [session], catalog: genCatalog
+            )
+            t.expectClose(
+                fatigueAfter.systemic, fatigueBefore.systemic, tolerance: 1e-12,
+                "a plan adds no fatigue until it is logged"
+            )
+        },
+
+        TestCase("prescribed loads are always loadable") { t in
+            // Needs history, and that is the point: with none, every prescription has
+            // a nil weight by design, so a cold-start version of this test asserts
+            // nothing at all and passes hollowly.
+            let profile = UserProfile(sessionMinutes: 75)
+            let trained = [
+                "barbell-bench-press", "barbell-back-squat", "barbell-row",
+                "lat-pulldown", "dumbbell-shoulder-press", "romanian-deadlift",
+                "leg-press", "dumbbell-curl", "cable-triceps-pushdown",
+                "seated-cable-row", "dumbbell-lateral-raise", "standing-calf-raise",
+            ]
+            // Ten days back and further: outside the trailing week, so the weekly
+            // deficits are still wide open, while the load history is on record.
+            let history = (0..<3).map { block in
+                genSession(
+                    trained, sets: 3, reps: 8, weightKg: 60,
+                    at: genDaysAgo(Double(block) * 7 + 10)
+                )
+            }
+            // A catalog of exactly the trained exercises, so every candidate has a
+            // load history. Restricting the candidates is the point: the invariant is
+            // about what the generator emits, and leaving the full catalog in play
+            // means it legitimately picks never-done exercises for untouched muscles,
+            // whose prescriptions carry no weight by design.
+            let known = genCatalog.exercises.filter { trained.contains($0.id) }
+            let workout = WorkoutGenerator.generate(
+                profile: profile, history: history,
+                catalog: ExerciseCatalog(exercises: known), asOf: genEpoch
+            )
+
+            var checked = 0
+            for pick in workout.picks {
+                guard let weight = pick.prescription.weightKg else { continue }
+                checked += 1
+                let snapped = PlateMath.nearestLoadable(
+                    targetKg: weight,
+                    style: pick.exercise.loadStyle,
+                    profile: profile.equipment
+                )
+                t.expectClose(
+                    snapped ?? -1, weight, tolerance: 0.0001,
+                    "\(pick.exercise.id) prescribed an unloadable \(weight)"
+                )
+            }
+            // Guard against the hollow pass: if nothing had a weight, this test was
+            // not testing anything.
+            for pick in workout.picks {
+                let last = ProgressionEngine.lastPerformance(
+                    of: pick.exercise.id, in: history, before: genEpoch
+                )
+                let known: String = last == nil ? "no" : "yes"
+                let weight: Double = pick.prescription.weightKg ?? -1
+                let reason: String = pick.prescription.reason.rawValue
+                t.note("\(pick.exercise.id) known=\(known) weight=\(weight) reason=\(reason)")
+            }
+            t.expectGreater(checked, 0, "no pick carried a weight, so nothing was checked")
+            t.note("\(checked) of \(workout.picks.count) picks carried a load")
+        },
+
+        TestCase("a cold start prescribes no loads, and that is deliberate") { t in
+            // Worth pinning explicitly, because it is surprising: with no history the
+            // progression engine refuses to guess a starting weight, so a first
+            // generated session is exercises and rep targets with the loads blank.
+            // Inventing them from population averages is how you hand a beginner a
+            // weight that hurts them.
+            let workout = generate()
+            let withLoads = workout.picks.filter { $0.prescription.weightKg != nil }
+            t.expect(
+                withLoads.isEmpty,
+                "expected no loads on a cold start, got \(withLoads.count)"
+            )
+            for pick in workout.picks {
+                t.expectEqual(
+                    pick.prescription.reason, .noHistory,
+                    "\(pick.exercise.id) should report no history"
+                )
+            }
+        },
+
+        TestCase("generation is sane across many profiles") { t in
+            // A sweep: nothing here should produce a duplicate, an over-budget plan,
+            // a non-finite score, or an empty session.
+            for goal in TrainingGoal.allCases {
+                for experience in ExperienceLevel.allCases {
+                    for minutes in [30, 60] {
+                        let profile = UserProfile(
+                            goal: goal, experience: experience,
+                            sessionMinutes: minutes, daysPerWeek: 4
+                        )
+                        let workout = generate(profile: profile)
+                        let label = "\(goal.rawValue)/\(experience.rawValue)/\(minutes)m"
+
+                        t.expect(!workout.isEmpty, "\(label) produced nothing")
+                        let ids = workout.picks.map(\.exercise.id)
+                        t.expectEqual(Set(ids).count, ids.count, "\(label) has duplicates")
+                        t.expect(
+                            workout.estimatedMinutes
+                                <= Double(minutes) * (1 + WorkoutGenerator.budgetTolerance),
+                            "\(label) ran over: \(workout.estimatedMinutes)"
+                        )
+                        for pick in workout.picks {
+                            t.expect(
+                                pick.score.total.isFinite && pick.score.total > 0,
+                                "\(label): \(pick.exercise.id) score \(pick.score.total)"
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ]
+)

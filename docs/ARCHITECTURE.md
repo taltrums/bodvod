@@ -437,6 +437,44 @@ Three rules the detector will not break:
 Detection runs **live** during a workout, not at the end: a PR only feels like one in
 the moment the set goes down.
 
+## Generator
+
+`Generator/WorkoutGenerator.swift`. Five weighted axes — volume deficit (0.40),
+freshness (0.25), pattern balance (0.15), novelty (0.10), efficiency (0.10) — summing
+to 1.0 so the total stays a fraction. Equipment, exclusions, injuries, and skill are
+hard filters via `UserProfile.permits`, not scores.
+
+**Greedy, with the state updated after every pick.** Score all candidates, take the
+best, then decrement the volume owed to the muscles it trains and record its pattern,
+so the next pick is scored against a world where the first already happened. Scoring
+once and taking the top five hands you five exercises for the same lagging muscle.
+
+Three things the tests forced, each a real design error caught by running it:
+
+- **The deficit axis sums across muscles rather than averaging.** An average scores
+  how *urgent* an exercise's muscles are; a sum scores how much owed volume it
+  actually retires. Averaging looked right and produced an eight-exercise session of
+  cable flyes and leg extensions with no compound lift in it — because with deficits
+  broad every exercise has a similar average, so the tiebreak fell to efficiency and
+  duration, which both favour short machine work. Exactly the failure
+  `Exercise.stimulusToFatigue` warns about.
+- **Repeating a movement pattern within a session is halved per repeat.** The
+  push/pull axis is too coarse: conventional, sumo, and trap-bar deadlifts are all
+  `.hinge` and all `.neutral`, so rewarding coverage cheerfully stacked three variants
+  of one movement.
+- **Priority muscles raise the urgency of a shortfall, not the weight in the
+  average.** As a weight it landed in both numerator and denominator and cancelled —
+  entirely for a single-muscle isolation exercise, which is precisely what trains a
+  lagging small muscle.
+
+Never-done exercises score 0.5 on novelty — neutral, not a reward. Favouring the
+unfamiliar fights progressive overload, which needs lifts repeated, and a never-done
+exercise yields a prescription with a blank weight.
+
+`TimeBudget` treats `sessionMinutes` as a real budget: sets, rest between them, and a
+per-style setup cost. Unmet deficits are **reported**, never silently dropped — a
+generator that quietly omits work reads as "you are covered" when you are not.
+
 ## Testing
 
 `swift test` cannot run — the Command Line Tools toolchain ships neither `XCTest`
@@ -460,9 +498,9 @@ bar, rack, or machine, leaving a no-equipment user with no back work at all.
 
 Not written yet. Recorded here so the intent is not lost.
 
-- **Generator** — scores candidates on volume deficit, freshness, equipment,
-  pattern balance, staleness, and stimulus-to-fatigue, then selects under a time
-  budget, emitting a human-readable rationale per pick.
+- **Export / import** — the container is specified in
+  [DATA-FORMAT.md](DATA-FORMAT.md); nothing implements it yet.
+- **`BodVodSecurity`** — still a namespace. See [SECURITY.md](SECURITY.md).
 
 ### On the training numbers
 

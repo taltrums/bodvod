@@ -500,6 +500,29 @@ let progressionSuite = TestSuite(
             t.expectEqual(decoded.sets, p.sets, "sets survive")
         },
 
+        TestCase("a load that is no longer achievable is snapped down") { t in
+            // You logged 60 kg dumbbells at a gym whose rack went that high. This
+            // rack stops at 50. Holding the load verbatim would prescribe a weight
+            // that does not exist, which the engine promises never to do.
+            let smallRack = UserProfile(
+                equipment: EquipmentProfile(dumbbellIncrementKg: 2.5, dumbbellMaxKg: 50)
+            )
+            let history = [
+                logged("prog-db-press", sets: 3, reps: 8, weightKg: 60, rir: 1.5, at: daysAgo(3))
+            ]
+            let p = prescribe(progDumbbellPress, history: history, profile: smallRack)
+
+            guard let weight = p.weightKg else {
+                t.fail("expected a weight")
+                return
+            }
+            t.expect(weight <= 50.0001, "must not exceed the rack, got \(weight)")
+            let snapped = PlateMath.nearestLoadable(
+                targetKg: weight, style: .dumbbellPair, profile: smallRack.equipment
+            )
+            t.expectClose(snapped ?? -1, weight, tolerance: 0.0001, "and must be loadable")
+        },
+
         TestCase("a lift logged at zero load is not progressed from") { t in
             // Corrupt history, or someone recording "bar only" as 0. Carrying that
             // zero forward would prescribe 0 kg, which reads as "lift nothing" — so

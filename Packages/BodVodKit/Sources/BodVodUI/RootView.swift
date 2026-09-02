@@ -1,0 +1,239 @@
+import BodVodCore
+import SwiftUI
+
+/// The app shell.
+///
+/// Cross-platform on purpose: no `UIKit`, no iOS-only modifiers outside an
+/// `#if os(iOS)` guard, so these are literally the same views on iPhone, Watch,
+/// and the macOS host used to look at them today.
+public struct RootView: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var model: AppModel
+    @State private var tab: Tab = .today
+
+    enum Tab: String, Hashable, CaseIterable {
+        case today, recovery, volume, catalog, settings
+
+        var title: String {
+            switch self {
+            case .today: "Today"
+            case .recovery: "Recovery"
+            case .volume: "Volume"
+            case .catalog: "Exercises"
+            case .settings: "Settings"
+            }
+        }
+
+        var symbolName: String {
+            switch self {
+            case .today: "figure.strengthtraining.traditional"
+            case .recovery: "waveform.path.ecg"
+            case .volume: "chart.bar"
+            case .catalog: "list.bullet"
+            case .settings: "gearshape"
+            }
+        }
+    }
+
+    public init(model: AppModel = AppModel()) {
+        _model = State(initialValue: model)
+    }
+
+    public var body: some View {
+        TabView(selection: $tab) {
+            ForEach(Tab.allCases, id: \.self) { candidate in
+                NavigationStack {
+                    screen(for: candidate)
+                }
+                .tabItem {
+                    Label(candidate.title, systemImage: candidate.symbolName)
+                }
+                .tag(candidate)
+            }
+        }
+        .tint(Theme.inkPrimary.resolve(scheme))
+    }
+
+    @ViewBuilder private func screen(for tab: Tab) -> some View {
+        switch tab {
+        case .today: TodayView(model: model)
+        case .recovery: RecoveryView(model: model)
+        case .volume: VolumeView(model: model)
+        case .catalog: CatalogView(model: model)
+        case .settings: SettingsView(model: model)
+        }
+    }
+}
+
+/// The profile controls that actually change engine output, so their effect is
+/// visible immediately on the other screens.
+public struct SettingsView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+
+    public init(model: AppModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.gutter) {
+                SectionHeader(
+                    title: "Profile",
+                    subtitle: "These feed the engine directly — change one and the other "
+                        + "tabs recompute"
+                )
+
+                group("Training") {
+                    picker("Goal", selection: Binding(
+                        get: { model.profile.goal },
+                        set: { model.profile.goal = $0 }
+                    ), options: TrainingGoal.allCases) { $0.displayName }
+
+                    picker("Experience", selection: Binding(
+                        get: { model.profile.experience },
+                        set: { model.profile.experience = $0 }
+                    ), options: ExperienceLevel.allCases) { $0.displayName }
+
+                    picker("Units", selection: Binding(
+                        get: { model.profile.units },
+                        set: { model.profile.units = $0 }
+                    ), options: UnitSystem.allCases) { $0.displayName }
+                }
+
+                group("Equipment") {
+                    Toggle(
+                        "Full gym",
+                        isOn: Binding(
+                            get: { model.profile.equipment.available.count > 10 },
+                            set: { isFull in
+                                model.profile.equipment = isFull
+                                    ? EquipmentProfile()
+                                    : .bodyweightOnly
+                            }
+                        )
+                    )
+                    .font(.caption)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    Text(
+                        "Switching to bodyweight-only shows what the catalog can still "
+                            + "offer with nothing — the check that caught every back "
+                            + "exercise needing a bar."
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
+                group("Recovery") {
+                    HStack {
+                        Text("Recovery scale")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        Spacer()
+                        Text(model.recovery.scale.formatted(.number.precision(.fractionLength(2))))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { model.recovery.scale },
+                            set: { model.recovery.scale = min(max($0, 0.5), 2.0) }
+                        ),
+                        in: 0.5...2.0
+                    )
+                    Text(
+                        "Above 1.0 means you recover faster than the population default. "
+                            + "Your logged session RPE suggests "
+                            + model.recalibrated.scale
+                                .formatted(.number.precision(.fractionLength(2)))
+                            + "."
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    Button("Apply the RPE-recalibrated value") {
+                        model.recovery = model.recalibrated
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+
+                group("About this build") {
+                    detail("Schema", "v\(BodVod.schemaVersion)")
+                    detail("Build", BodVod.buildSummary)
+                    detail("Exercises", "\(model.catalog.count)")
+                    detail("Sessions loaded", "\(model.sessions.count)")
+                    Text(
+                        "History here is generated sample data — persistence is not "
+                            + "built yet, so nothing you change is saved."
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(Theme.gutter)
+        }
+        .background(Theme.plane.resolve(scheme))
+        .navigationTitle("Settings")
+    }
+
+    private func group<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            content()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface.resolve(scheme))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func picker<T: Hashable>(
+        _ label: String,
+        selection: Binding<T>,
+        options: [T],
+        title: @escaping (T) -> String
+    ) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            Spacer()
+            Picker(label, selection: selection) {
+                ForEach(options, id: \.self) { option in
+                    Text(title(option)).tag(option)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+        }
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            Spacer()
+            Text(value)
+                .font(.caption2)
+                .monospacedDigit()
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+        }
+    }
+}

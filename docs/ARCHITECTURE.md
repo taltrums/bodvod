@@ -284,6 +284,54 @@ effect, volume is what drives the fatigue.
 `ProgressionReason` is a structured enum with an `explanation`, not a prose
 string, so the UI can branch on it and the rationale lives in one place.
 
+## The UI layer
+
+`BodVodUI` is the "shell" this document's opening decision anticipated. It is the
+**only** target that imports SwiftUI; `BodVodCore` still imports nothing but
+`Foundation`, and the dependency points one way.
+
+`BodVodDemo` is a macOS host for it. Xcode is not installed, so there is no iOS
+SDK and no simulator — but SwiftUI compiles fine against the Command Line Tools
+macOS SDK, so `make app` puts the real views on screen today. `BodVodUI` uses no
+UIKit and no iOS-only modifiers, so the same views build for iOS unchanged once an
+app target exists. SwiftPM cannot produce an iOS `.app` bundle, which is the one
+thing that genuinely still needs Xcode.
+
+`AppModel` is the translation layer: the engine returns plain values and knows
+nothing about observation, so something has to hold the inputs and recompute the
+derived views. It recomputes **wholesale** on any input change rather than
+invalidating selectively — the engine is pure functions over a few dozen sessions,
+so it is cheap, and wholesale means there is no cache-invalidation bug to have.
+
+### Why the recovery screen is a grid, not a body
+
+An anatomical silhouette would look better and lie more. It implies a spatial
+precision the model does not have — the model knows "lats", not where your lats
+are — and there is nowhere on a body outline to honestly put *systemic* fatigue,
+which is one of the three axes. The grid states exactly what is known.
+
+### Charts
+
+Three encodings, each picked from the data's job rather than by taste:
+
+- **Per-muscle fatigue → sequential heatmap.** Magnitude, so one hue, five
+  discrete steps. Binned rather than interpolated because neighbouring cells in a
+  continuous gradient differ by an amount nobody can perceive. The ramp is
+  validated in both modes for lightness monotonicity, adjacent-step separation,
+  light-end contrast against the surface, and single-hue — light and dark are
+  *selected* palettes, not an automatic flip, and the ramp direction inverts with
+  the surface so more fatigue always means more ink.
+- **Weekly volume → meter, not a bar chart.** The reader's job is "am I inside the
+  limits", not "which muscle got the most sets". The MEV/MAV/MRV ticks are the
+  point; the same bar without them is a number with nothing attached.
+- **Week summary → stat tiles.** Four headline numbers are a KPI row, not a
+  grouped bar chart of four bars.
+
+Status colour never carries meaning alone: every status mark ships with a symbol
+*and* a word, because two of the four status steps sit below 3:1 on the light
+surface by design. The heatmap also has a table view, since a colour-encoded chart
+must be readable without colour.
+
 ## Testing
 
 `swift test` cannot run — the Command Line Tools toolchain ships neither `XCTest`

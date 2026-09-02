@@ -15,6 +15,7 @@ let package = Package(
     products: [
         .library(name: "BodVodCore", targets: ["BodVodCore"]),
         .library(name: "BodVodSecurity", targets: ["BodVodSecurity"]),
+        .library(name: "BodVodUI", targets: ["BodVodUI"]),
     ],
     targets: [
         // Pure Swift. Foundation only. No UI, no Apple-platform-exclusive APIs.
@@ -29,6 +30,27 @@ let package = Package(
         .target(
             name: "BodVodSecurity",
             dependencies: ["BodVodCore"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // SwiftUI. The "shell" layer from ARCHITECTURE.md: it translates engine
+        // values into observable state and draws them. Deliberately a separate
+        // target so BodVodCore stays Foundation-only and testable without a UI
+        // toolkit — the dependency points one way and never back.
+        .target(
+            name: "BodVodUI",
+            dependencies: ["BodVodCore"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // A runnable macOS host for BodVodUI.
+        //
+        // Exists because Xcode is not installed on this machine, so there is no
+        // iOS SDK and no simulator — but SwiftUI itself compiles fine against the
+        // Command Line Tools macOS SDK. `swift run BodVodDemo` therefore puts the
+        // real views on screen today, and the same views build for iOS unchanged
+        // once an app target exists.
+        .executableTarget(
+            name: "BodVodDemo",
+            dependencies: ["BodVodUI", "BodVodCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // Command Line Tools ship neither XCTest nor swift-testing, so tests

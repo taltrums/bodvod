@@ -1,0 +1,204 @@
+import BodVodCore
+import SwiftUI
+
+/// The day's plan: what to lift, how much, and why.
+///
+/// The "why" is the point. Every other tracker hands you a number; this shows the
+/// reasoning next to it, which is the only way you can tell when it is wrong.
+public struct TodayView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+
+    public init(model: AppModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.gutter) {
+                header
+                if let error = model.catalogError {
+                    NoticeBanner(
+                        text: "Catalog failed to load: \(error)",
+                        symbolName: "exclamationmark.triangle"
+                    )
+                }
+                NoticeBanner(
+                    text: "The workout generator is not built yet, so exercise "
+                        + "selection here repeats your last session. Every load, rep "
+                        + "count, and rationale below is real output from the "
+                        + "progression engine."
+                )
+                summary
+                plan
+            }
+            .padding(Theme.gutter)
+        }
+        .background(Theme.plane.resolve(scheme))
+        .navigationTitle("Today")
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            // Exactly one hero figure per view.
+            Text("\(model.plan.count) lifts")
+                .font(.system(size: 48, weight: .semibold))
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
+                StatusChip(
+                    text: "Systemic fatigue high — deload advised",
+                    tint: Theme.statusCritical,
+                    symbolName: "exclamationmark.triangle.fill"
+                )
+            }
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "This week")
+            // A KPI row of stat tiles, not a grouped bar chart of four numbers.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { tiles }
+                VStack(spacing: 8) { tiles }
+            }
+        }
+    }
+
+    @ViewBuilder private var tiles: some View {
+        StatTile(
+            label: "Sessions",
+            value: "\(model.sessionsThisWeek)",
+            caption: "of \(model.profile.daysPerWeek) planned"
+        )
+        StatTile(
+            label: "Effective sets",
+            value: String(format: "%.0f", model.weeklySetTotal),
+            caption: "across all muscles"
+        )
+        StatTile(
+            label: "Systemic",
+            value: "\(Int((model.fatigue.systemic * 100).rounded()))%",
+            caption: "whole-body fatigue"
+        )
+        StatTile(
+            label: "Under MEV",
+            value: "\(model.underTrained.count)",
+            caption: model.underTrained.isEmpty
+                ? "nothing lagging"
+                : "worst: \(model.underTrained[0].muscle.displayName)",
+            accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
+            symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle"
+        )
+    }
+
+    private var plan: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(
+                title: "The plan",
+                subtitle: "Prescriptions from your logged history"
+            )
+            if model.plan.isEmpty {
+                Text("No history yet — log a session and this fills in.")
+                    .font(.callout)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .padding(.vertical, 24)
+            } else {
+                ForEach(model.plan) { planned in
+                    PrescriptionCard(planned: planned, units: model.profile.units)
+                }
+            }
+        }
+    }
+}
+
+/// One exercise's card: the prescription, the reasoning, and the loading.
+struct PrescriptionCard: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let planned: PlannedExercise
+    let units: UnitSystem
+
+    private var prescription: Prescription { planned.prescription }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(planned.exercise.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Spacer(minLength: 8)
+                StatusChip(
+                    text: prescription.reason.displayName,
+                    tint: prescription.reason.tint,
+                    symbolName: prescription.reason.symbolName
+                )
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(prescription.summary(in: units))
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                if let change = prescription.changeFromLastKg, abs(change) > 0.001 {
+                    Text(
+                        "\(change > 0 ? "+" : "−")"
+                            + Mass.formatted(abs(change), in: units)
+                    )
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(change > 0 ? Theme.statusGood : Theme.statusCritical)
+                }
+            }
+
+            Text(prescription.reason.explanation)
+                .font(.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Details are text, deliberately: none of this is magnitude data, so
+            // none of it should be a chart.
+            VStack(alignment: .leading, spacing: 3) {
+                detail("Target", "\(prescription.reps) reps in \(prescription.repRange.description)"
+                    + " · \(prescription.targetRIR.formatted(.number.precision(.fractionLength(0...1)))) RIR")
+                detail("Rest", "\(prescription.restSeconds)s")
+                if let plates = planned.plates {
+                    detail("Load", plates.loadingDescription)
+                }
+                if let estimate = planned.estimate {
+                    detail(
+                        "Est. 1RM",
+                        Mass.formatted(estimate.valueKg, in: units)
+                            + " (\(Mass.formatted(estimate.lowKg, in: units, includeUnit: false))–"
+                            + "\(Mass.formatted(estimate.highKg, in: units)))"
+                    )
+                }
+                if let last = planned.lastPerformed {
+                    detail("Last done", last.formatted(.relative(presentation: .named)))
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface.resolve(scheme))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func detail(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .frame(width: 62, alignment: .leading)
+            Text(value)
+                .font(.caption2)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

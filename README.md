@@ -63,13 +63,32 @@ A naive `abs(a - b) > tolerance` check silently *passes* `NaN`, because NaN
 compares false against everything — and a NaN strength estimate is exactly the
 class of bug worth catching.
 
+## Looking at the interface
+
+```bash
+make app        # opens the SwiftUI interface in a macOS window
+```
+
+Five screens — Today, Recovery, Volume, Exercises, Settings — driven by real
+engine output over six weeks of generated sample history. Change the goal,
+experience level, or equipment in Settings and every other tab recomputes; scrub
+the clock forward on Recovery to watch fatigue decay on its half-life.
+
+**Xcode is not required for this.** SwiftUI compiles against the Command Line
+Tools macOS SDK, so `BodVodUI` is real, and `BodVodDemo` is a thin macOS host for
+it. `BodVodUI` imports no UIKit and uses no iOS-only modifiers, so the same views
+are what will run on the phone.
+
 ### The iOS and watchOS apps
 
-Not buildable yet: Xcode is not installed, so there is no iOS SDK, no watchOS
-SDK, and no simulator. The package was deliberately built to be
-platform-agnostic — `Foundation` only, no SwiftUI, no SwiftData — so all the
-interesting logic can be written and verified before that dependency is
-resolved.
+Still not buildable: Xcode is not installed, so there is no iOS SDK, no watchOS
+SDK, and no simulator. Getting onto a device needs Xcode plus an app target —
+SwiftPM cannot produce an iOS `.app` bundle.
+
+The engine underneath stays platform-agnostic — `BodVodCore` is `Foundation`
+only, no SwiftUI, no SwiftData — so all the interesting logic is written and
+verified regardless. `BodVodUI` is the only target that imports SwiftUI, and the
+dependency points one way.
 
 ## Layout
 
@@ -81,6 +100,8 @@ Packages/BodVodKit/
 │   ├── Strength/               e1RM estimation, plate maths
 │   ├── Recovery/               fatigue axes, volume landmarks, per-user tuning
 │   └── Progression/            what to lift next, and why
+├── Sources/BodVodUI/           SwiftUI: the only target that imports it
+├── Sources/BodVodDemo/         macOS host so the UI can be run without Xcode
 ├── Sources/BodVodSecurity/     namespace only; implementation comes later
 └── Sources/BodVodTestRunner/   test harness and suites
 ```

@@ -33,14 +33,15 @@ What's here:
   and detected live as you finish each set
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
+- Export and import as readable JSON, so you can move your history to another
+  device or restore it after reinstalling — a file you own, no cloud, no account
 - A test harness and 156 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
 `make test` passes **156 cases / 5963 assertions**.
 
-Not written yet: export/import, encryption at rest, and the iOS and watchOS app
-targets.
+Not written yet: encryption at rest, and the iOS and watchOS app targets.
 
 ## Building
 

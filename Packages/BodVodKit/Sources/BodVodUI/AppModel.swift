@@ -303,6 +303,41 @@ public final class AppModel {
         activeSession = nil
     }
 
+    /// Merge an imported archive into local history and persist it.
+    ///
+    /// Merge, never replace: restoring an old backup must not delete last week. The
+    /// profile and recovery settings from the file are adopted too, since importing on
+    /// a fresh device is meant to restore your setup and not just your logs.
+    ///
+    /// Returns the number of sessions that actually changed, so the UI can report what
+    /// happened rather than a vague "done".
+    @discardableResult
+    public func importArchive(_ archive: ExportArchive) async -> Int {
+        let plan = DataTransfer.plan(importing: archive, into: sessions)
+        let merged = DataTransfer.merged(importing: archive, into: sessions)
+
+        do {
+            // Sessions first, then settings, so a failure part-way leaves the log
+            // consistent rather than the settings pointing at history that is not there.
+            try await store.save(sessions: archive.sessions)
+            try await store.save(profile: archive.profile)
+            try await store.save(recovery: archive.recovery)
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+            // Nothing is applied in memory if the write failed — otherwise the UI would
+            // show imported data that is not on disk and will vanish on relaunch.
+            return 0
+        }
+
+        profile = archive.profile
+        recovery = archive.recovery
+        // Assigned last: its `didSet` recomputes everything, so the profile is already
+        // in place when the engine runs.
+        sessions = merged
+        return plan.changeCount
+    }
+
     /// Delete every stored session and start again from sample data.
     public func resetToSampleData() async {
         do {

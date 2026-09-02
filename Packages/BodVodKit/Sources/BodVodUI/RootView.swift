@@ -207,6 +207,8 @@ public struct SettingsView: View {
                     .controlSize(.small)
                 }
 
+                TransferSection(model: model)
+
                 // Last, and quiet. See `Support.swift` for why it is not louder.
                 SupportSection()
             }

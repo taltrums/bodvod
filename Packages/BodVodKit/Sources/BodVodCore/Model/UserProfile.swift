@@ -188,6 +188,44 @@ public struct EquipmentProfile: Codable, Sendable, Hashable {
         self.machineIncrementKg = machineIncrementKg
     }
 
+    enum CodingKeys: String, CodingKey {
+        case available, barbellKg, ezBarKg, plates
+        case fixedDumbbellsKg, dumbbellIncrementKg, dumbbellMaxKg
+        case cableIncrementKg, machineIncrementKg
+    }
+
+    /// Lenient, like the rest of the model.
+    ///
+    /// The synthesized decoder made **every** key mandatory, so a hand-edited export
+    /// missing one equipment field failed the entire import — which contradicted the
+    /// "every decoder is lenient" rule in `docs/DATA-FORMAT.md`. Absent fields now fall
+    /// back to the defaults, so one missing key costs one field rather than your whole
+    /// history.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = EquipmentProfile()
+        self.init(
+            available: try c.decodeIfPresent(Set<Equipment>.self, forKey: .available)
+                ?? defaults.available,
+            barbellKg: try c.decodeIfPresent(Double.self, forKey: .barbellKg)
+                ?? defaults.barbellKg,
+            ezBarKg: try c.decodeIfPresent(Double.self, forKey: .ezBarKg)
+                ?? defaults.ezBarKg,
+            plates: try c.decodeIfPresent([PlateSpec].self, forKey: .plates)
+                ?? defaults.plates,
+            fixedDumbbellsKg: try c.decodeIfPresent([Double].self, forKey: .fixedDumbbellsKg)
+                ?? defaults.fixedDumbbellsKg,
+            dumbbellIncrementKg: try c.decodeIfPresent(
+                Double.self, forKey: .dumbbellIncrementKg) ?? defaults.dumbbellIncrementKg,
+            dumbbellMaxKg: try c.decodeIfPresent(Double.self, forKey: .dumbbellMaxKg)
+                ?? defaults.dumbbellMaxKg,
+            cableIncrementKg: try c.decodeIfPresent(Double.self, forKey: .cableIncrementKg)
+                ?? defaults.cableIncrementKg,
+            machineIncrementKg: try c.decodeIfPresent(Double.self, forKey: .machineIncrementKg)
+                ?? defaults.machineIncrementKg
+        )
+    }
+
     /// A typical metric commercial-gym plate set.
     public static let standardMetricPlates: [PlateSpec] = [
         PlateSpec(weightKg: 25, countPerSide: 4),

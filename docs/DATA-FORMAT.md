@@ -135,9 +135,10 @@ references, primary muscles credited ≥ 0.5, load style agreeing with equipment
 Hand-authored training data fails *silently* — a muscle credited 0.1 instead of
 1.0 produces no crash, just months of subtly wrong workouts.
 
-## Export container — planned
+## Export container
 
-Not implemented. The intended shape:
+`Transfer/ExportArchive.swift`. Written by Settings → Your data → Export, read back by
+Import. The shape:
 
 ```json
 {
@@ -146,12 +147,16 @@ Not implemented. The intended shape:
   "profile": { },
   "recovery": { },
   "sessions": [ ],
-  "personalRecords": [ ],
   "customExercises": [ ]
 }
 ```
 
-Constraints already decided:
+**There is no `personalRecords` key**, despite an earlier draft of this file listing
+one. Records are derived from the sessions by `RecordDetector`, so shipping them would
+put a second copy of the same information in the file — one that can disagree with the
+log it came from. Recomputing on import is cheaper and impossible to get wrong.
+
+Constraints, and what enforces them:
 
 - **Plain JSON, uncompressed, unencrypted at rest inside the file.** Protection
   is the container's job (see [SECURITY.md](SECURITY.md)); a file you cannot
@@ -163,3 +168,27 @@ Constraints already decided:
   exports of unchanged data are byte-identical and diffable.
 - **No network.** Export writes a file you own. Nothing is uploaded, and
   `Exercise.mediaFileName` is a container-relative filename, never a URL.
+
+### Import is the one untrusted channel
+
+Checks run in this order, and the order is the point:
+
+1. **Size**, before decoding — a 64 MB cap, so a crafted file cannot exhaust memory
+   while being parsed.
+2. **Schema version**, read on its own via a minimal probe type before the full decode
+   — a newer file is refused outright rather than partially understood.
+3. **Structure**, then a 50,000-session cap.
+
+Nothing is written until all of it passes. `DataTransfer.plan(importing:into:)` then
+reports exactly what would change, and the UI shows that before the user commits.
+
+**Import merges, it never replaces.** Sessions match on `id`, a UUID minted once at
+creation and preserved through every save, so the same workout is recognised across
+devices while two different workouts never collide. Anything local that the file does
+not mention is left untouched — restoring a two-year-old backup must not delete last
+week. Importing the same file twice is a no-op.
+
+Not to be confused with the encrypted `.bodvod` archive in
+[SECURITY.md](SECURITY.md): that keys to the Keychain as `ThisDeviceOnly`, which makes
+it undecryptable on a *different* device and therefore useless for transfer. Encrypted
+archives are for backup-in-place; this format is for moving between devices.

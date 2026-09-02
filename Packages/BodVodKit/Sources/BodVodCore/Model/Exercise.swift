@@ -165,6 +165,21 @@ public struct ExerciseCues: Codable, Sendable, Hashable {
     public var isEmpty: Bool {
         setup.isEmpty && execution.isEmpty && mistake.isEmpty
     }
+
+    enum CodingKeys: String, CodingKey {
+        case setup, execution, mistake
+    }
+
+    /// Lenient: a catalog entry with only a `mistake` cue should decode, not fail.
+    /// The synthesized decoder required all three.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            setup: try c.decodeIfPresent(String.self, forKey: .setup) ?? "",
+            execution: try c.decodeIfPresent(String.self, forKey: .execution) ?? "",
+            mistake: try c.decodeIfPresent(String.self, forKey: .mistake) ?? ""
+        )
+    }
 }
 
 // MARK: - Exercise

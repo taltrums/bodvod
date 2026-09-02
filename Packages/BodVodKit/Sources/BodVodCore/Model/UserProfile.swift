@@ -41,6 +41,27 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// How much this goal favours heavy compound work over machine isolation, 0…1.
+    ///
+    /// The generator scores an exercise on how close its own character sits to this
+    /// number, so a strength goal reaches for barbell compounds and an endurance goal
+    /// tolerates cable work. Without it the goal had *no* influence on which exercises
+    /// were chosen at all — only on reps, RIR, and rest — so a powerlifter and someone
+    /// training for a marathon got the same exercise list.
+    ///
+    /// Not 1.0 even for strength: accessory and isolation work has a place in a
+    /// strength program, and an axis that hard would refuse to ever prescribe a curl.
+    public var compoundPreference: Double {
+        switch self {
+        case .strength: 0.85
+        case .hypertrophy: 0.55
+        // Higher-rep work on machines and cables is easier to take near failure
+        // without technique becoming the limiter.
+        case .endurance: 0.35
+        case .generalFitness: 0.6
+        }
+    }
+
     /// Multiplier on default rest. Heavy strength work needs longer.
     public var restMultiplier: Double {
         switch self {

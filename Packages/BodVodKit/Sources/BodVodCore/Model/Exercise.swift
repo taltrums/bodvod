@@ -526,6 +526,31 @@ extension Exercise {
         Set(trainedMuscles.map(\.region))
     }
 
+    /// Where this exercise sits on the isolation-to-compound scale, 0…1.
+    ///
+    /// Mechanics decides the bulk of it; load style adjusts, because a barbell squat
+    /// and a machine leg press are both compound but demand very different things of
+    /// you. Compared against ``TrainingGoal/compoundPreference`` by the generator.
+    public var compoundness: Double {
+        var value: Double = switch mechanics {
+        case .compound: 0.75
+        case .isolation: 0.25
+        }
+
+        switch loadStyle {
+        case .barbell: value += 0.20            // the most technically demanding
+        case .dumbbellPair, .dumbbellSingle: value += 0.05
+        case .machineStack, .cable: value -= 0.15 // the machine stabilises for you
+        case .band: value -= 0.10
+        default: break
+        }
+
+        // Squats and hinges are the two genuinely systemic patterns.
+        if pattern == .squat || pattern == .hinge { value += 0.05 }
+
+        return min(max(value, 0), 1)
+    }
+
     /// Whether this exercise can be performed with the given equipment.
     public func isAvailable(with available: Set<Equipment>) -> Bool {
         // `.none` means the exercise needs nothing, so it is always available.

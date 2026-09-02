@@ -26,8 +26,8 @@ What's here:
   your reported session RPE
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
-- A workout generator that scores candidates on volume deficit, freshness,
-  pattern balance, novelty, and efficiency, fits them to your session length, and
+- A workout generator that scores candidates on volume deficit, freshness, pattern
+  balance, goal fit, novelty, and efficiency, fits them to your session length, and
   explains every pick
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set

@@ -382,11 +382,96 @@ let generatorSuite = TestSuite(
             t.note("top reason: \(pick.score.contributions[0].axis)")
         },
 
+        TestCase("the training goal shifts which exercises are chosen") { t in
+            // Before `goalFit` existed the goal had no effect on selection at all — a
+            // powerlifter and a marathon runner got the same exercise list, differing
+            // only in reps and rest. This is the test that would have caught that.
+            let strength = generate(profile: UserProfile(goal: .strength, sessionMinutes: 60))
+            let endurance = generate(profile: UserProfile(goal: .endurance, sessionMinutes: 60))
+
+            func meanCompoundness(_ workout: GeneratedWorkout) -> Double {
+                guard !workout.picks.isEmpty else { return 0 }
+                return workout.picks.reduce(0) { $0 + $1.exercise.compoundness }
+                    / Double(workout.picks.count)
+            }
+
+            let strengthScore = meanCompoundness(strength)
+            let enduranceScore = meanCompoundness(endurance)
+            t.expectGreater(
+                strengthScore, enduranceScore,
+                "a strength goal should pick more compound work: "
+                    + "\(strengthScore) vs \(enduranceScore)"
+            )
+
+            // And the lists genuinely differ, not merely their average.
+            t.expect(
+                Set(strength.picks.map(\.exercise.id)) != Set(endurance.picks.map(\.exercise.id)),
+                "the two goals should not produce identical exercise lists"
+            )
+
+            let strengthBarbell = strength.picks.count { $0.exercise.loadStyle == .barbell }
+            let enduranceBarbell = endurance.picks.count { $0.exercise.loadStyle == .barbell }
+            t.expect(
+                strengthBarbell >= enduranceBarbell,
+                "strength should not use fewer barbell lifts: "
+                    + "\(strengthBarbell) vs \(enduranceBarbell)"
+            )
+            t.note("strength: " + strength.picks.map(\.exercise.name).joined(separator: ", "))
+            t.note("endurance: " + endurance.picks.map(\.exercise.name).joined(separator: ", "))
+        },
+
+        TestCase("compoundness ranks exercises the way a lifter would") { t in
+            let catalog = ExerciseCatalog.bundled
+            guard let squat = catalog.exercise(id: "barbell-back-squat"),
+                  let legPress = catalog.exercise(id: "leg-press"),
+                  let curl = catalog.exercise(id: "dumbbell-curl")
+            else {
+                t.fail("catalog is missing a fixture")
+                return
+            }
+
+            t.expectGreater(
+                squat.compoundness, legPress.compoundness,
+                "a barbell squat is more demanding than a leg press, both being compound"
+            )
+            t.expectGreater(
+                legPress.compoundness, curl.compoundness,
+                "and a leg press more than a curl"
+            )
+            for exercise in catalog.exercises {
+                t.expect(
+                    exercise.compoundness >= 0 && exercise.compoundness <= 1,
+                    "\(exercise.id) compoundness out of range: \(exercise.compoundness)"
+                )
+            }
+        },
+
+        TestCase("the session is named after what it actually trains") { t in
+            // It once titled a session of deadlifts, squats and presses "Arms &
+            // Shoulders", because counting every region an exercise touches let
+            // secondary triceps and front delts outvote the primaries.
+            let workout = generate(profile: UserProfile(sessionMinutes: 60))
+            let title = workout.session().title
+            t.expect(!title.isEmpty, "a session is named")
+
+            // The named regions must be ones the picks primarily train.
+            let primaryRegions = Set(
+                workout.picks.flatMap { $0.exercise.primaryMuscles.map(\.region) }
+            )
+            for name in title.components(separatedBy: " & ") {
+                let matches = primaryRegions.contains { $0.displayName == name }
+                t.expect(matches, "\"\(name)\" is not a primary region of this session")
+            }
+            t.note("title: \(title) — primaries: "
+                + primaryRegions.map(\.rawValue).sorted().joined(separator: ", "))
+        },
+
         TestCase("weights sum to one, so the total stays a fraction") { t in
             let sum = CandidateScore.volumeDeficitWeight
                 + CandidateScore.freshnessWeight
                 + CandidateScore.patternBalanceWeight
                 + CandidateScore.noveltyWeight
+                + CandidateScore.goalFitWeight
                 + CandidateScore.efficiencyWeight
             t.expectClose(sum, 1.0, tolerance: 1e-12, "weights must sum to 1")
 
@@ -399,6 +484,11 @@ let generatorSuite = TestSuite(
             t.expect(
                 CandidateScore.efficiencyWeight <= 0.15,
                 "efficiency must stay modest, got \(CandidateScore.efficiencyWeight)"
+            )
+            // Goal should colour the session, never outrank a starved muscle.
+            t.expectGreater(
+                CandidateScore.volumeDeficitWeight, CandidateScore.goalFitWeight,
+                "deficit must outweigh goal fit"
             )
         },
 

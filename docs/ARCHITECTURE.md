@@ -439,10 +439,14 @@ the moment the set goes down.
 
 ## Generator
 
-`Generator/WorkoutGenerator.swift`. Five weighted axes — volume deficit (0.40),
-freshness (0.25), pattern balance (0.15), novelty (0.10), efficiency (0.10) — summing
-to 1.0 so the total stays a fraction. Equipment, exclusions, injuries, and skill are
-hard filters via `UserProfile.permits`, not scores.
+`Generator/WorkoutGenerator.swift`. Six weighted axes — volume deficit (0.36),
+freshness (0.24), pattern balance (0.14), goal fit (0.12), novelty (0.08), efficiency
+(0.06) — summing to 1.0 so the total stays a fraction. Equipment, exclusions,
+injuries, and skill are hard filters via `UserProfile.permits`, not scores.
+
+**Selection is driven by what you have done, not by your goal.** Four of the six axes
+read your logged history, so roughly 80% of the decision is your training log. The
+goal only *colours* it, via `goalFit`.
 
 **Greedy, with the state updated after every pick.** Score all candidates, take the
 best, then decrement the volume owed to the muscles it trains and record its pattern,
@@ -467,9 +471,31 @@ Three things the tests forced, each a real design error caught by running it:
   entirely for a single-muscle isolation exercise, which is precisely what trains a
   lagging small muscle.
 
+`goalFit` compares `Exercise.compoundness` against
+`TrainingGoal.compoundPreference` — how far the exercise's character sits from what
+the goal wants. It was added because the goal previously had **no influence on
+selection whatsoever**: a powerlifter and a marathon runner with the same history got
+the same exercise list, differing only in reps, RIR, and rest. `efficiency` was cut
+from 0.10 to 0.06 at the same time, since it favours machine isolation
+unconditionally and `goalFit` now answers that question with the goal in hand.
+
+**Priority muscles double their contribution to the deficit sum**, on top of
+saturating sooner. Saturating alone stopped working once the deficit axis began
+summing for coverage — a calf raise trains one muscle against a squat's four, so no
+amount of urgency made isolation competitive, and "prioritise my calves" measurably
+bought zero extra calf work. Doubling inside the *sum* works where an earlier attempt
+failed for the opposite reason: a multiplier inside a weighted *average* cancelled out.
+
 Never-done exercises score 0.5 on novelty — neutral, not a reward. Favouring the
 unfamiliar fights progressive overload, which needs lifts repeated, and a never-done
 exercise yields a prescription with a blank weight.
+
+**With no history at all** the generator still produces a full-body session of
+compounds — deficits are uniformly maximal, so coverage decides — but every
+prescription comes back with `weightKg: nil` and reason `.noHistory`. The progression
+engine refuses to guess a starting load, because inventing one from population
+averages is how you hand a beginner a weight that hurts them. The first session is
+therefore exercises and rep targets with the loads left to you.
 
 `TimeBudget` treats `sessionMinutes` as a real budget: sets, rest between them, and a
 per-style setup cost. Unmet deficits are **reported**, never silently dropped — a

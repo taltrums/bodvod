@@ -59,9 +59,14 @@ public struct GeneratedWorkout: Sendable {
     }
 
     /// A name from what the session actually trains, rather than "Workout".
+    ///
+    /// Counts **primary** muscles only. Counting every region an exercise touches
+    /// named a session of deadlifts, squats and presses "Arms & Shoulders", because
+    /// triceps and front delts appear as secondaries in nearly every push and pull —
+    /// so the two regions the session barely trained outvoted the ones it was built on.
     public static func title(for picks: [WorkoutPick]) -> String {
         let regions = picks
-            .flatMap(\.exercise.regions)
+            .flatMap { $0.exercise.primaryMuscles.map(\.region) }
             .reduce(into: [BodyRegion: Int]()) { counts, region in
                 counts[region, default: 0] += 1
             }
@@ -270,9 +275,22 @@ public enum WorkoutGenerator {
             // the weighted average below and cancel out — entirely, for a
             // single-muscle isolation exercise, which is precisely the kind that
             // trains a lagging small muscle.
-            let saturation = profile.priorityMuscles.contains(contribution.muscle) ? 6.0 : 10.0
+            let isPriority = profile.priorityMuscles.contains(contribution.muscle)
+            let saturation = isPriority ? 6.0 : 10.0
             let normalised = min(short / saturation, 1)
-            deficitScore += normalised * credit
+
+            // A priority muscle's shortfall counts double, on top of saturating sooner.
+            //
+            // Saturating alone was not enough once the deficit axis started summing for
+            // coverage: a calf raise trains one muscle, a squat trains four, so no
+            // amount of urgency on a single muscle made an isolation exercise
+            // competitive. "Prioritise my calves" measurably bought zero extra calf
+            // work — which is worse than not offering the setting.
+            //
+            // Doubling inside the *sum* works where the earlier attempt failed for the
+            // opposite reason: a multiplier inside a weighted average cancelled out,
+            // whereas here it genuinely raises the total.
+            deficitScore += normalised * credit * (isPriority ? 2.0 : 1.0)
             if short > (hungriest?.short ?? 0) {
                 hungriest = (muscle: contribution.muscle, short: short)
             }
@@ -364,6 +382,13 @@ public enum WorkoutGenerator {
             novelty = 0.5
         }
 
+        // MARK: Goal fit
+        //
+        // Distance between what the exercise is and what the goal wants. A strength
+        // goal at 0.85 scores a barbell squat (~1.0) highly and a cable fly (~0.1)
+        // poorly; an endurance goal at 0.35 does close to the reverse.
+        let goalFit = 1 - abs(exercise.compoundness - profile.goal.compoundPreference)
+
         // MARK: Efficiency
         let efficiency = exercise.stimulusToFatigue
 
@@ -372,6 +397,7 @@ public enum WorkoutGenerator {
             freshness: freshness,
             patternBalance: patternBalance,
             novelty: novelty,
+            goalFit: goalFit,
             efficiency: efficiency,
             rationale: rationale(
                 exercise: exercise,

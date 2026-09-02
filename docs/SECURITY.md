@@ -57,11 +57,25 @@ all, so this is structurally enforced rather than merely observed.
 
 ### No networking
 
-✅ There is no networking code anywhere in the package, and no plan to add any.
-Not analytics, not crash reporting, not exercise images.
+✅ **The app makes no network requests.** No `URLSession`, no sockets, no analytics,
+no crash reporting, no remotely-fetched exercise images. Nothing is uploaded, and
+there is no code path that could upload anything.
 
-This is the single largest security property here, and it is free: it follows from
-the app being for one person, so there is nothing to synchronise.
+This is the single largest security property here, and it is nearly free: it follows
+from there being nothing to synchronise.
+
+⚠️ **One exception, and it is worth stating precisely rather than rounding to "no
+networking":** Settings contains a single donation link (`Sources/BodVodUI/Support.swift`)
+which hands off to the system browser on an explicit tap. The app does not connect to
+it, and sends nothing — no identifier, no training data. What the donation host learns
+is your IP, because your *browser* requested a page, exactly as if you had typed the
+address. The destination host is shown in the UI before you tap it.
+
+That is the whole outbound surface: one user-initiated external link, in one file, and
+`grep` for `URLSession` still returns nothing. It is called out here because an earlier
+version of this document claimed an absolute ("no networking code anywhere, and no
+plan to add any") and quietly stopped being true — the same failure this file has
+already had to correct twice.
 
 ### Media is never a URL
 

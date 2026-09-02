@@ -167,6 +167,20 @@ work at all.
 - **Exercise ids are permanent.** They are written into every logged set and
   every export, so they are never renamed; new cases are added and migrated.
 
+## Support
+
+BodVod is free. No subscription, no account, no ads, no data collection, and nothing
+gated behind payment.
+
+If it is useful to you, you are welcome to
+[buy me a coffee](https://buymeacoffee.com/taltrums) — entirely optional, and the app
+is identical either way.
+
+The donation link is the **only** outbound link in the project, it lives in one file
+(`Sources/BodVodUI/Support.swift`), and it opens in your browser rather than the app
+connecting to anything. See [docs/SECURITY.md](docs/SECURITY.md) for the precise
+wording of what that does and does not mean.
+
 ## Licence
 
-Personal project, all rights reserved. Not accepting contributions.
+All rights reserved. Free to use; not accepting code contributions.

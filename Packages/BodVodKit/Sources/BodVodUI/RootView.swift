@@ -206,6 +206,9 @@ public struct SettingsView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
+
+                // Last, and quiet. See `Support.swift` for why it is not louder.
+                SupportSection()
             }
             .padding(Theme.gutter)
         }

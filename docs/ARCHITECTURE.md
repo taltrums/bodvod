@@ -1,8 +1,8 @@
 # Architecture
 
 Reflects what exists today: the domain model, exercise catalog, strength maths,
-and recovery model. Sections describing later layers are marked as planned — they
-are design intent, not code.
+recovery model, and progression engine. Sections describing later layers are
+marked as planned — they are design intent, not code.
 
 ## The one decision everything else follows from
 
@@ -223,6 +223,66 @@ custom exercise must not silently become volume for the wrong muscle.
 RPE: if the model says you are fresh and you keep reporting 9s, the model is
 wrong about you. Deliberately gradual, requires at least three samples, and stays
 clamped to 0.5–2.0 — one session logged while ill must not be able to wreck it.
+
+## Progression
+
+`Progression/ProgressionEngine.swift` is **double progression, autoregulated by
+reps in reserve.** Reps climb through the range at a fixed load; reaching the top
+of the range *with reps to spare* earns load, and reps reset to the bottom.
+
+The RIR condition is what makes it autoregulation rather than a spreadsheet.
+Hitting 12 reps with 3 left and hitting 12 with nothing left are different
+outcomes, and a program that treats them alike either stalls you or buries you.
+This is what `SetRecord.rir` was collected for.
+
+The decision table, in priority order:
+
+| Last session | Next prescription |
+|---|---|
+| Deload triggered | lighter and shorter, overriding everything below |
+| Under the rep range | load down by 2× the progression rate |
+| Top of range, RIR ≥ target | load up, reps reset to range bottom |
+| Top of range, RIR < target | repeat it |
+| In range, RIR ≥ target + 0.5 | add a rep |
+| Otherwise | repeat it |
+
+The **weakest set is the binding constraint**, not the top set: finishing 12, 12,
+6 is not finishing the range, and rewarding the best set is how people stall.
+
+Users who never log RIR still progress. Unrecorded RIR is assumed on target,
+which is enough to earn load at the top of the range but not enough to earn an
+early rep — that needs a real margin of headroom.
+
+Two rules the engine will not break:
+
+- **Never prescribe a weight that cannot be loaded.** Every load goes through
+  `PlateMath.nearestLoadable`, and the test suite asserts that snapping any
+  prescription is a no-op.
+- **Never silently prescribe no change.** When the earned increase is smaller than
+  the smallest achievable jump — an advanced lifter has earned 1.25%, which on a
+  40 kg lift is 0.5 kg against a 2.5 kg minimum plate jump — taking the jump
+  anyway is a 6% increase, which stalls someone in three weeks. The engine reports
+  `incrementTooCoarse` and advances reps instead, letting the next cycle earn the
+  plate. Running out of plates or dumbbells is reported as `atEquipmentCeiling`
+  rather than silently holding.
+
+A weight-tracked lift logged at zero load is treated as *no usable history* rather
+than progressed from. Carrying the zero forward would prescribe 0 kg, which reads
+as "lift nothing".
+
+Bodyweight, band, and timed work progress on reps alone and are allowed past the
+nominal rep range: there is no plate to add once you can do 20 push-ups.
+
+`Progression/Deload.swift` is the only thing in the engine that can say no — every
+other rule points upward. Two independent triggers, because the failure modes are
+independent: systemic fatigue past 0.75, or a *primary* muscle past MRV. Primaries
+only, because a bench press burying the front delts is a reason to stop doing
+lateral raises, not a reason to stop benching. Load is cut modestly and volume
+heavily, which is the well-supported way round — intensity preserves the training
+effect, volume is what drives the fatigue.
+
+`ProgressionReason` is a structured enum with an `explanation`, not a prose
+string, so the UI can branch on it and the rationale lives in one place.
 
 ## Testing
 

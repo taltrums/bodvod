@@ -8,4 +8,5 @@ let allSuites: [TestSuite] = [
     catalogSuite,
     strengthSuite,
     recoverySuite,
+    progressionSuite,
 ]

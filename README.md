@@ -10,8 +10,8 @@ commercial app can't.
 ## Status
 
 Early. This repository contains **the domain model, exercise catalog, strength
-maths, and recovery model** — the workout generator and the app itself are not
-written yet.
+maths, recovery model, and progression engine** — the workout generator and the
+app itself are not written yet.
 
 What's here:
 
@@ -24,13 +24,15 @@ What's here:
 - A three-axis recovery model — per-muscle, systemic, and per-joint fatigue
   decaying independently — plus weekly volume landmarks that recalibrate against
   your reported session RPE
-- A test harness and 74 test cases covering the model, catalog integrity, and
+- Double progression autoregulated by reps in reserve, which explains every
+  decision it makes and refuses to prescribe a weight you cannot load
+- A test harness and 97 test cases covering the model, catalog integrity, and
   the engine maths
 
-`make test` passes **74 cases / 4574 assertions**.
+`make test` passes **97 cases / 5345 assertions**.
 
-Not written yet: the workout generator, progression logic, persistence,
-export/import, and both UI layers.
+Not written yet: the workout generator, persistence, export/import, and both UI
+layers.
 
 ## Building
 
@@ -77,7 +79,8 @@ Packages/BodVodKit/
 │   ├── Model/                  muscles, equipment, exercises, sets, sessions, profile
 │   ├── Catalog/                exercise library + JSON resources
 │   ├── Strength/               e1RM estimation, plate maths
-│   └── Recovery/               fatigue axes, volume landmarks, per-user tuning
+│   ├── Recovery/               fatigue axes, volume landmarks, per-user tuning
+│   └── Progression/            what to lift next, and why
 ├── Sources/BodVodSecurity/     namespace only; implementation comes later
 └── Sources/BodVodTestRunner/   test harness and suites
 ```

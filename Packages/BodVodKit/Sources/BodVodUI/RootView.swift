@@ -51,7 +51,14 @@ public struct RootView: View {
                 .tag(candidate)
             }
         }
-        .tint(Theme.inkPrimary.resolve(scheme))
+        // The accent lives on interaction, never on data.
+        .tint(Theme.accent.resolve(scheme))
+        .background(Theme.plane.resolve(scheme))
+        // Dark by default. The light palette is still validated and still works —
+        // drop this line to get it back — but the interface is designed for the
+        // near-black surface, and every status colour clears 3:1 there rather than
+        // two of them needing the icon-and-label fallback to stay readable.
+        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {
@@ -192,14 +199,7 @@ public struct SettingsView: View {
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             content()
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 12)
     }
 
     private func picker<T: Hashable>(

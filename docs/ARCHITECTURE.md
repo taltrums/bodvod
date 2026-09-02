@@ -327,10 +327,21 @@ Three encodings, each picked from the data's job rather than by taste:
 - **Week summary → stat tiles.** Four headline numbers are a KPI row, not a
   grouped bar chart of four bars.
 
+The interface is **dark by default** — near-black planes, one blue accent. That is
+not only taste: the dark values are validated against the actual near-black card
+surface (`#0E1116`) rather than a generic grey, and on it all four status colours
+clear 3:1, where two of them fall below that on the light surface. The light
+palette is still validated and still works; removing one `preferredColorScheme`
+line restores it.
+
+The accent is reserved for **interaction** — selection, filters, tint — and never
+encodes data. Keeping it off the data channel is what stops "the blue one" meaning
+two different things on one screen, which matters here because the magnitude ramp
+is also blue.
+
 Status colour never carries meaning alone: every status mark ships with a symbol
-*and* a word, because two of the four status steps sit below 3:1 on the light
-surface by design. The heatmap also has a table view, since a colour-encoded chart
-must be readable without colour.
+*and* a word. The heatmap also has a table view, since a colour-encoded chart must
+be readable without colour.
 
 ## Testing
 

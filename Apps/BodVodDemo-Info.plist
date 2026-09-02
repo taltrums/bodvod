@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Bundle metadata for the macOS demo host.
+
+  A bare SwiftPM executable runs and draws a window, but macOS gives it no Dock
+  icon and no reliable place in Command-Tab, because without a bundle there is no
+  application identity to attach those to — the window ends up unreachable behind
+  whatever else is open. Wrapping the same binary in a minimal .app fixes that,
+  and needs no Xcode: a directory, this file, and a copy.
+
+  `LSUIElement` is deliberately absent — this is a normal windowed app, not an
+  accessory.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>BodVod</string>
+    <key>CFBundleDisplayName</key>
+    <string>BodVod</string>
+    <key>CFBundleExecutable</key>
+    <string>BodVod</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.taltrums.bodvod.demo</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <!-- Without this the window renders at 1x and looks blurry on a Retina display. -->
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>

@@ -3,11 +3,17 @@ import SwiftUI
 
 // The visual system, in one place.
 //
-// Both modes are *selected*, never an automatic flip of the light values: the
-// dark steps were chosen for the dark surface and validated against it. Every
-// colour below comes from a palette that passed its checks in both modes —
-// notably the fatigue ramp, which clears lightness-monotonicity, adjacent-step
-// separation, light-end contrast, and single-hue in light and dark alike.
+// Dark-first: near-black planes, a single blue accent, and one blue ramp carrying
+// every magnitude. Both modes are still *selected* rather than one being an
+// automatic flip of the other, because a flipped palette lands its steps in the
+// wrong lightness band for the surface underneath.
+//
+// The dark values are validated against the near-black card surface they actually
+// render on (`#0E1116`), not against a generic dark grey — contrast and
+// lightness-band results are only meaningful against the real surface. The fatigue
+// ramp clears lightness-monotonicity, adjacent-step separation, light-end contrast,
+// and single-hue there; all four status colours clear 3:1, which they do not manage
+// on the light surface.
 
 extension Color {
     /// Hex convenience so the palette can be written as the validated hex values
@@ -41,20 +47,40 @@ struct ModeColor {
 enum Theme {
     // MARK: Surfaces and ink
 
-    static let surface = ModeColor(light: 0xFCFCFB, dark: 0x1A1A19)
-    static let plane = ModeColor(light: 0xF9F9F7, dark: 0x0D0D0D)
-    static let inkPrimary = ModeColor(light: 0x0B0B0B, dark: 0xFFFFFF)
-    static let inkSecondary = ModeColor(light: 0x52514E, dark: 0xC3C2B7)
+    /// The page behind everything. Near-black with a trace of blue so it reads as
+    /// deliberate rather than as a switched-off screen.
+    static let plane = ModeColor(light: 0xF9F9F7, dark: 0x06070A)
+    /// Cards and chart surfaces sit one step up from the plane, which is what
+    /// separates them — no drop shadows.
+    static let surface = ModeColor(light: 0xFCFCFB, dark: 0x0E1116)
+    /// One step further up again, for controls and nested rows.
+    static let surfaceRaised = ModeColor(light: 0xF3F3F0, dark: 0x151A21)
+
+    static let inkPrimary = ModeColor(light: 0x0B0B0B, dark: 0xF3F6FA)
+    static let inkSecondary = ModeColor(light: 0x52514E, dark: 0xA6B0BF)
     /// Axis labels and other deliberately recessive text.
-    static let inkMuted = ModeColor(light: 0x898781, dark: 0x898781)
-    static let gridline = ModeColor(light: 0xE1E0D9, dark: 0x2C2C2A)
-    static let baseline = ModeColor(light: 0xC3C2B7, dark: 0x383835)
+    static let inkMuted = ModeColor(light: 0x898781, dark: 0x6E798A)
+
+    /// Hairline chrome. Recessive by construction: one step off the surface.
+    static let gridline = ModeColor(light: 0xE1E0D9, dark: 0x1D2430)
+    static let baseline = ModeColor(light: 0xC3C2B7, dark: 0x2A3441)
+
+    // MARK: Accent
+    //
+    // One blue, used for interaction and selection only — never to encode data.
+    // Keeping the accent off the data channel is what stops "the blue one" meaning
+    // two different things on the same screen.
+
+    static let accent = ModeColor(light: 0x2A78D6, dark: 0x3987E5)
+    /// Brighter step, for the one element on a screen that should catch the eye.
+    static let accentBright = ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC)
 
     // MARK: Status
     //
-    // Reserved roles, never reused as "series 4". On the light surface `warning`
-    // and `serious` sit below 3:1 by design, so every status mark ships with a
-    // text label beside it — hue never carries the meaning alone.
+    // Reserved roles, never reused as "series 4". Mode-invariant: the same four
+    // steps clear 3:1 on the near-black surface. Every status mark still ships with
+    // a symbol and a word, so hue never carries the meaning alone — on the light
+    // surface two of these are sub-3:1 by design.
 
     static let statusGood = Color(hex: 0x0CA30C)
     static let statusWarning = Color(hex: 0xFAB219)
@@ -63,13 +89,11 @@ enum Theme {
 
     // MARK: Fatigue ramp (sequential, one hue)
     //
-    // Magnitude, so: one hue, light→dark, five steps. Validated as an ordinal
-    // ramp in both modes — the stricter gate — so it is safe read either as
-    // binned cells or as a continuous scale.
-    //
-    // Direction is inverted per mode because the surface is: on light, more
-    // fatigue is *darker*; on dark, more fatigue is *brighter*. Both read as
-    // "more ink where it hurts".
+    // Magnitude, so: one hue, five steps, binned rather than interpolated —
+    // neighbouring cells in a continuous gradient differ by an amount nobody can
+    // perceive. Direction inverts per mode because the surface does: on light more
+    // fatigue is darker, on dark more fatigue is brighter. Both read as "more ink
+    // where it hurts".
 
     private static let rampLight: [Color] = [
         Color(hex: 0x86B6EF), Color(hex: 0x5598E7), Color(hex: 0x2A78D6),
@@ -82,15 +106,11 @@ enum Theme {
     ]
 
     /// Colour for a 0…1 fatigue value.
-    ///
-    /// Binned rather than interpolated: five discrete steps are easier to compare
-    /// across a grid than a continuous gradient, where neighbouring cells differ
-    /// by an amount nobody can perceive.
     static func fatigueColor(_ fatigue: Double, _ scheme: ColorScheme) -> Color {
         let ramp = scheme == .dark ? rampDark : rampLight
         guard fatigue.isFinite, fatigue > 0.02 else {
-            // Genuinely fresh reads as empty, not as the lightest blue — otherwise
-            // an untrained muscle looks like a lightly trained one.
+            // Genuinely fresh reads as empty track, not as the faintest blue —
+            // otherwise an untrained muscle looks like a lightly trained one.
             return gridline.resolve(scheme)
         }
         let index = Int((fatigue * Double(ramp.count)).rounded(.down))
@@ -99,14 +119,14 @@ enum Theme {
 
     /// Ink that stays legible on top of a given fatigue cell.
     ///
-    /// A label set inside a coloured fill is the one place text may leave the ink
-    /// tokens: it picks white or dark by the fill's luminance so it always clears
-    /// contrast. The ramp runs light→dark on the light surface and dark→light on
-    /// the dark one, so the threshold flips with the mode.
+    /// A label inside a coloured fill is the one place text may leave the ink
+    /// tokens: it picks white or near-black by the fill's luminance so it always
+    /// clears contrast. The ramp runs light→dark on light and dark→light on dark, so
+    /// the threshold flips with the mode.
     static func fatigueLabelColor(_ fatigue: Double, _ scheme: ColorScheme) -> Color {
         guard fatigue.isFinite, fatigue > 0.02 else { return inkMuted.resolve(scheme) }
         let fillIsDark = scheme == .dark ? fatigue < 0.6 : fatigue > 0.4
-        return fillIsDark ? .white : Color(hex: 0x0B0B0B)
+        return fillIsDark ? Color(hex: 0xF3F6FA) : Color(hex: 0x0B0B0B)
     }
 
     // MARK: Metrics
@@ -117,8 +137,47 @@ enum Theme {
     /// stroke drawn around a mark.
     static let surfaceGap: CGFloat = 2
     static let cornerRadius: CGFloat = 4
+    static let cardRadius: CGFloat = 10
     static let gutter: CGFloat = 16
 }
+
+// MARK: - Card chrome
+
+/// The standard card: surface fill, hairline ring, rounded.
+///
+/// Extracted because it was repeated verbatim in seven places, and a card style
+/// duplicated seven times is a card style that drifts.
+struct CardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    var padding: CGFloat = 12
+    /// Selected cards ring in the accent instead of the hairline.
+    var isEmphasised = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface.resolve(scheme))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.cardRadius)
+                    .strokeBorder(
+                        isEmphasised
+                            ? Theme.accent.resolve(scheme)
+                            : Theme.gridline.resolve(scheme),
+                        lineWidth: 1
+                    )
+            )
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
+    }
+}
+
+extension View {
+    func card(padding: CGFloat = 12, isEmphasised: Bool = false) -> some View {
+        modifier(CardModifier(padding: padding, isEmphasised: isEmphasised))
+    }
+}
+
+// MARK: - Engine value styling
 
 extension VolumeStatus {
     /// Status colour. Always shown alongside ``displayName``, never alone.

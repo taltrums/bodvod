@@ -3,6 +3,9 @@
 .swiftpm/
 Package.resolved
 
+# Generated .app bundle for the macOS demo host — rebuild with `make app`
+build/
+
 # Xcode
 *.xcodeproj/
 *.xcworkspace/

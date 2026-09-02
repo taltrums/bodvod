@@ -69,14 +69,14 @@ public struct CatalogView: View {
                     Button("All") { region = nil }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .tint(region == nil ? Theme.inkPrimary.resolve(scheme)
-                                            : Theme.inkMuted.resolve(scheme))
+                        .tint(region == nil ? Theme.accent.resolve(scheme)
+                                          : Theme.inkMuted.resolve(scheme))
                     ForEach(BodyRegion.allCases, id: \.self) { candidate in
                         Button(candidate.displayName) { region = candidate }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                            .tint(region == candidate ? Theme.inkPrimary.resolve(scheme)
-                                                      : Theme.inkMuted.resolve(scheme))
+                            .tint(region == candidate ? Theme.accent.resolve(scheme)
+                                                    : Theme.inkMuted.resolve(scheme))
                     }
                 }
             }
@@ -146,14 +146,7 @@ struct ExerciseRow: View {
                 }
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 10)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {

@@ -72,7 +72,7 @@ public struct VolumeView: View {
         Button(label) { region = value }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(region == value ? Theme.inkPrimary.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+            .tint(region == value ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
     }
 
     /// Status is encoded with colour, so it gets a legend — and every row also
@@ -159,13 +159,6 @@ struct VolumeRow: View {
             .monospacedDigit()
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 10)
     }
 }

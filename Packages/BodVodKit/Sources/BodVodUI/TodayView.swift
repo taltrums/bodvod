@@ -43,10 +43,17 @@ public struct TodayView: View {
             Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
                 .font(.caption)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
-            // Exactly one hero figure per view.
-            Text("\(model.plan.count) lifts")
-                .font(.system(size: 48, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            // Exactly one hero figure per view. The number stays in primary ink and
+            // the accent rides the unit beside it — a big figure wearing the accent
+            // reads as a link, and the accent is reserved for things you can touch.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(model.plan.count)")
+                    .font(.system(size: 52, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text("lifts")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.accent.resolve(scheme))
+            }
             if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
                 StatusChip(
                     text: "Systemic fatigue high — deload advised",
@@ -179,14 +186,7 @@ struct PrescriptionCard: View {
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 12)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {

@@ -42,14 +42,7 @@ struct StatTile: View {
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 12)
     }
 }
 
@@ -136,7 +129,7 @@ struct FatigueCell: View {
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cornerRadius)
                 .strokeBorder(
-                    isSelected ? Theme.inkPrimary.resolve(scheme) : .clear,
+                    isSelected ? Theme.accent.resolve(scheme) : .clear,
                     lineWidth: 2
                 )
         )

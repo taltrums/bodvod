@@ -111,14 +111,7 @@ public struct RecoveryView: View {
                         }
                     }
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface.resolve(scheme))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(Theme.gridline.resolve(scheme), lineWidth: 1)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 12)
             }
         }
     }
@@ -215,14 +208,7 @@ public struct RecoveryView: View {
             .font(.caption2)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface.resolve(scheme))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(Theme.inkPrimary.resolve(scheme).opacity(0.25), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .card(padding: 12, isEmphasised: true)
     }
 
     // MARK: Table view

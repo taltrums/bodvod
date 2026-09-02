@@ -57,9 +57,21 @@ that is an implementation detail and never reaches the file.
 Other units, all explicit in their field names: `durationSeconds`,
 `distanceMeters`, `restSecondsTaken`, `*HalfLifeHours`, `sessionMinutes`.
 
-Dates encode with `JSONEncoder`'s default strategy (seconds since the 2001
-reference date). *Planned:* switch exports to ISO-8601 before the first shipped
-export, since a bare number is not legible in a file you are meant to read.
+**Dates are ISO-8601** everywhere they are persisted. The model types do not pin a
+strategy themselves, so the encoder sets it: `SQLiteWorkoutStore` configures
+`.iso8601` on both its encoder and decoder, and exports will do the same. A bare
+number of seconds is not legible in a file you are meant to be able to open, which
+is the whole argument for plain JSON in the first place.
+
+The cost is sub-second precision, which ISO-8601 without fractional seconds drops.
+That is deliberate: nothing in the engine resolves finer than a set, and the
+persistence tests assert date equality to within a second rather than pretending
+otherwise.
+
+Session `startedAt` and `endedAt` are *additionally* stored as SQLite `REAL`
+columns (Unix epoch seconds) so date-range queries are indexed rather than a scan.
+The JSON payload remains the source of truth; the columns are derived from it on
+write.
 
 ## Encoding conventions
 

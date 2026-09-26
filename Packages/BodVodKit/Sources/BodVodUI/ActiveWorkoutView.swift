@@ -47,6 +47,10 @@ public struct ActiveWorkoutView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Workout")
+        .onAppear(perform: syncExercisePickerWithSession)
+        .onChange(of: model.activeSession?.id) { _, _ in
+            syncExercisePickerWithSession()
+        }
     }
 
     // MARK: Header
@@ -103,6 +107,14 @@ public struct ActiveWorkoutView: View {
 
     private func totalSets(_ session: WorkoutSession) -> Int {
         session.entries.reduce(0) { $0 + $1.sets.count }
+    }
+
+    /// Starting an empty freestyle session from Today should land in the builder,
+    /// with the exercise list already open. Also clear the picker when the active
+    /// session changes to a generated workout or ends.
+    private func syncExercisePickerWithSession() {
+        isPickingExercise = model.isFreestyle && model.activeSession?.entries.isEmpty == true
+        if isPickingExercise { pickerQuery = "" }
     }
 
     // MARK: Exercise

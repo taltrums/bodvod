@@ -8,9 +8,11 @@ import SwiftUI
 public struct TodayView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
+    private let onOpenWorkout: () -> Void
 
-    public init(model: AppModel) {
+    public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
         self.model = model
+        self.onOpenWorkout = onOpenWorkout
     }
 
     public var body: some View {
@@ -98,24 +100,28 @@ public struct TodayView: View {
     /// the summary rather than under the plan.
     @ViewBuilder private var startControls: some View {
         if let active = model.activeSession {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Workout in progress")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    Text("\(active.completedSetCount) sets logged so far")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            Button(action: onOpenWorkout) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Workout in progress")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                        Text("\(active.completedSetCount) sets logged so far")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    }
+                    Spacer()
+                    Image(systemName: "arrow.right.circle.fill")
+                        .foregroundStyle(Theme.accent.resolve(scheme))
                 }
-                Spacer()
-                Image(systemName: "arrow.right.circle.fill")
-                    .foregroundStyle(Theme.accent.resolve(scheme))
             }
+            .buttonStyle(.plain)
             .card(padding: 12)
         } else {
             VStack(spacing: 6) {
                 Button {
                     model.startWorkout()
+                    onOpenWorkout()
                 } label: {
                     Label("Start this workout", systemImage: "play.fill")
                         .font(.system(size: 13, weight: .semibold))
@@ -129,6 +135,7 @@ public struct TodayView: View {
                 // your own is a peer option, not buried in a menu.
                 Button {
                     model.startFreestyleWorkout()
+                    onOpenWorkout()
                 } label: {
                     Label("Build my own instead", systemImage: "square.and.pencil")
                         .font(.caption)

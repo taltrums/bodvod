@@ -77,7 +77,7 @@ public struct RootView: View {
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {
         switch tab {
-        case .today: TodayView(model: model)
+        case .today: TodayView(model: model) { self.tab = .workout }
         case .workout: ActiveWorkoutView(model: model)
         case .recovery: RecoveryView(model: model)
         case .volume: VolumeView(model: model)

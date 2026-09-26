@@ -112,15 +112,17 @@ public enum WorkoutGenerator {
         recovery: RecoveryProfile = .default,
         asOf date: Date
     ) -> GeneratedWorkout {
+        let readiness = profile.readiness(on: date)
+
         // A declared rest day is honoured outright, not scored around.
         //
         // The whole point of the setting is that you have decided, and a generator that
         // answered "here are eight exercises anyway" would be ignoring the one explicit
         // instruction it was given. Returned as an empty workout with the reason stated,
         // rather than as a failure.
-        if profile.isRestDay(date) {
+        if readiness?.isRestDay == true {
             var restNotes = ["You marked today as a rest day."]
-            if let report = profile.readiness(on: date), let note = report.note,
+            if let report = readiness, let note = report.note,
                !note.isEmpty {
                 restNotes.append(note)
             }
@@ -191,9 +193,12 @@ public enum WorkoutGenerator {
                     asOf: date
                 )
 
-                let prescription = ProgressionEngine.prescribe(
+                let basePrescription = ProgressionEngine.prescribe(
                     exercise: exercise, history: history, profile: profile,
                     catalog: catalog, recovery: recovery, asOf: date
+                )
+                let prescription = readinessAdjusted(
+                    basePrescription, report: readiness
                 )
                 let seconds = TimeBudget.seconds(for: prescription, exercise: exercise)
 
@@ -248,7 +253,16 @@ public enum WorkoutGenerator {
             )
         }
 
-        if let report = profile.readiness(on: date), !report.isNeutral {
+        if let report = readiness, report.workingSetReduction > 0 {
+            let count = report.workingSetReduction
+            notes.append(
+                "You reported feeling \(report.displayName.lowercased()), so today's plan "
+                    + "removes up to \(count) working set\(count == 1 ? "" : "s") per "
+                    + "exercise, keeping at least one."
+            )
+        }
+
+        if let report = readiness, !report.isNeutral {
             notes.append(
                 "You reported feeling \(report.displayName.lowercased()), so this session "
                     + (report.fatigueMultiplier > 1
@@ -272,6 +286,30 @@ public enum WorkoutGenerator {
             budgetMinutes: profile.sessionMinutes,
             unmetDeficits: remaining,
             notes: notes
+        )
+    }
+
+    /// Apply the explicit low-readiness volume adjustment after progression has
+    /// chosen its normal prescription. At least one set remains so a report changes
+    /// the plan without silently dropping an exercise.
+    private static func readinessAdjusted(
+        _ prescription: Prescription,
+        report: ReadinessReport?
+    ) -> Prescription {
+        guard let report, report.workingSetReduction > 0 else { return prescription }
+        let sets = max(1, prescription.sets - report.workingSetReduction)
+        guard sets != prescription.sets else { return prescription }
+
+        return Prescription(
+            exerciseID: prescription.exerciseID,
+            sets: sets,
+            reps: prescription.reps,
+            repRange: prescription.repRange,
+            weightKg: prescription.weightKg,
+            targetRIR: prescription.targetRIR,
+            restSeconds: prescription.restSeconds,
+            reason: prescription.reason,
+            changeFromLastKg: prescription.changeFromLastKg
         )
     }
 

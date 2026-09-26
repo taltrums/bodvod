@@ -97,6 +97,54 @@ let generatorSuite = TestSuite(
             )
         },
 
+        TestCase("low readiness reduces cold-start workout sets") { t in
+            func profile(feeling: Int) -> UserProfile {
+                var profile = UserProfile()
+                profile.readinessReports = [
+                    ReadinessReport(day: genEpoch, feeling: feeling)
+                ]
+                return profile
+            }
+
+            let normal = generate(profile: profile(feeling: 3))
+            let rough = generate(profile: profile(feeling: 2))
+            let wrecked = generate(profile: profile(feeling: 1))
+            func workingSets(in workout: GeneratedWorkout) -> Int {
+                workout.picks.reduce(0) { $0 + $1.prescription.sets }
+            }
+
+            t.expect(!normal.isEmpty && !rough.isEmpty && !wrecked.isEmpty,
+                    "all readiness levels still produce a session")
+            t.expect(
+                normal.picks.allSatisfy { $0.prescription.sets == 3 },
+                "normal readiness preserves the cold-start prescription"
+            )
+            t.expect(
+                rough.picks.allSatisfy { $0.prescription.sets == 2 },
+                "rough readiness removes one set per exercise"
+            )
+            t.expect(
+                wrecked.picks.allSatisfy { $0.prescription.sets == 1 },
+                "wrecked readiness removes two sets per exercise"
+            )
+            t.expect(
+                workingSets(in: rough) < workingSets(in: normal),
+                "rough readiness lowers total planned work"
+            )
+            t.expect(
+                workingSets(in: wrecked) < workingSets(in: rough),
+                "wrecked readiness lowers planned work further"
+            )
+            t.expect(
+                wrecked.session().entries.allSatisfy { $0.sets.count == 1 },
+                "the adjusted plan carries through to the session that starts"
+            )
+            t.expect(
+                wrecked.notes.contains { $0.contains("removes up to 2 working sets") },
+                "the generated plan explains its readiness adjustment"
+            )
+        },
+
         // MARK: - The time budget
 
         TestCase("the session length is a budget, not a suggestion") { t in

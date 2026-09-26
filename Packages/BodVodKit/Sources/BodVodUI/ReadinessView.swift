@@ -144,6 +144,17 @@ struct ReadinessRow: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+            } else if report.workingSetReduction > 0 {
+                let count = report.workingSetReduction
+                Text(
+                    "Today's plan removes up to \(count) working set\(count == 1 ? "" : "s") "
+                        + "per lift, keeping at least one. Fatigue is also treated as "
+                        + "\(Int((report.fatigueMultiplier - 1) * 100))% higher than your "
+                        + "log alone suggests."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
             } else if report.fatigueMultiplier > 1 {
                 Text(
                     "Fatigue is being treated as "

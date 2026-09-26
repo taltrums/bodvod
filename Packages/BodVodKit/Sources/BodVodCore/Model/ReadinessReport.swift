@@ -90,6 +90,20 @@ extension ReadinessReport {
         }
     }
 
+    /// Working sets to remove from each generated exercise on a low-readiness day.
+    ///
+    /// Scaling fatigue inferred from training history cannot change a cold-start
+    /// plan: with no logged sets, there is no fatigue for the multiplier to scale.
+    /// This direct adjustment makes a poor self-report change the prescribed work
+    /// too, while the generator keeps at least one working set per exercise.
+    public var workingSetReduction: Int {
+        switch feeling {
+        case 1: 2
+        case 2: 1
+        default: 0
+        }
+    }
+
     /// Whether this report says anything the model would not have assumed anyway.
     public var isNeutral: Bool {
         feeling == 3 && !isRestDay

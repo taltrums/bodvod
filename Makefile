@@ -37,9 +37,11 @@ app: bundle
 
 bundle: build
 	@rm -rf $(APP)
-	@mkdir -p $(APP)/Contents/MacOS
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	@cp "$$(swift build --package-path $(KIT) --show-bin-path)/BodVodDemo" \
 		$(APP)/Contents/MacOS/BodVod
+	@cp -R "$$(swift build --package-path $(KIT) --show-bin-path)/BodVodKit_BodVodCore.bundle" \
+		$(APP)/Contents/Resources/
 	@cp Apps/BodVodDemo-Info.plist $(APP)/Contents/Info.plist
 	@echo "built $(APP)"
 

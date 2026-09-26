@@ -11,7 +11,8 @@ commercial app can't.
 
 Early. This repository contains **the domain model, exercise catalog, strength
 maths, recovery model, progression engine, workout generator, personal records,
-persistence, and a SwiftUI interface** — the workout generator and the iOS app itself are not written yet.
+persistence, a SwiftUI interface, and an iOS app target**. The watchOS app and
+encryption at rest are not implemented yet.
 
 What's here:
 
@@ -45,7 +46,7 @@ What's here:
 
 `make test` passes **156 cases / 5963 assertions**.
 
-Not written yet: encryption at rest, and the iOS and watchOS app targets.
+Not implemented yet: encryption at rest and the watchOS app target.
 
 ## Building
 
@@ -58,6 +59,19 @@ make test           # run the test suite
 make test-verbose   # include per-case diagnostic notes
 FILTER=plate make test   # run only matching cases
 ```
+
+Build the iOS app for a connected device or archive it in Xcode:
+
+```bash
+xcodebuild -project BodVod.xcodeproj -scheme BodVod \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+For App Store distribution, set your Apple Developer team and a bundle identifier
+registered to your account in **BodVod > Signing & Capabilities**, then choose
+**Product > Archive** in Xcode.
 
 ### Why there is a custom test runner
 
@@ -92,18 +106,17 @@ decay on its half-life.
 
 History is seeded from sample data on first launch but **written to SQLite**, so
 anything you log is really saved. The file lives at
-`~/Library/Application Support/BodVod/bodvod.sqlite`.
+`~/Library/Application Support/BodVod/bodvod.sqlite` on macOS and in the app's
+sandboxed Application Support directory on iOS.
 
-**Xcode is not required for this.** SwiftUI compiles against the Command Line
-Tools macOS SDK, so `BodVodUI` is real, and `BodVodDemo` is a thin macOS host for
-it. `BodVodUI` imports no UIKit and uses no iOS-only modifiers, so the same views
-are what will run on the phone.
+`BodVodUI` is shared by the macOS demo and the iOS app. The iOS app entry point
+opens the same views with SQLite persistence in the app's sandbox. The iOS target
+is configured for iOS 17 and later, and supports iPhone and iPad.
 
-### The iOS and watchOS apps
+### The watchOS app
 
-Still not buildable: Xcode is not installed, so there is no iOS SDK, no watchOS
-SDK, and no simulator. Getting onto a device needs Xcode plus an app target —
-SwiftPM cannot produce an iOS `.app` bundle.
+The iOS app target is in `BodVod.xcodeproj`. A standalone watchOS app and watch
+companion target are not included yet.
 
 The engine underneath stays platform-agnostic — `BodVodCore` is `Foundation`
 only, no SwiftUI, no SwiftData — so all the interesting logic is written and

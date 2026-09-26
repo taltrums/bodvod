@@ -53,13 +53,8 @@ let package = Package(
             dependencies: ["BodVodCore"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        // A runnable macOS host for BodVodUI.
-        //
-        // Exists because Xcode is not installed on this machine, so there is no
-        // iOS SDK and no simulator — but SwiftUI itself compiles fine against the
-        // Command Line Tools macOS SDK. `swift run BodVodDemo` therefore puts the
-        // real views on screen today, and the same views build for iOS unchanged
-        // once an app target exists.
+        // A runnable macOS host for BodVodUI. The iOS host lives in the root
+        // Xcode project and both apps use these same views.
         .executableTarget(
             name: "BodVodDemo",
             dependencies: ["BodVodUI", "BodVodCore", "BodVodStore"],

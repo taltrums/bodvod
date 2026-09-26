@@ -545,14 +545,15 @@ public final class AppModel {
 
     /// Delete every stored session and start again from sample data.
     public func resetToSampleData() async {
+        let resetAt = Date()
         do {
             try await store.deleteEverything()
-            let seed = SampleData.history(catalog: catalog, endingAt: SampleData.reference)
+            let seed = SampleData.history(catalog: catalog, endingAt: resetAt)
             try await store.save(sessions: seed)
             try await store.save(profile: profile)
             try await store.save(recovery: recovery)
             activeSession = nil
-            asOf = SampleData.reference
+            asOf = resetAt
             sessions = seed
             storeError = nil
         } catch {

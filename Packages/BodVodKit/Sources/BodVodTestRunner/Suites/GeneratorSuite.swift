@@ -97,6 +97,131 @@ let generatorSuite = TestSuite(
             )
         },
 
+        TestCase("on-device shortlist contains only permitted unseen exercises") { t in
+            let profile = UserProfile(
+                experience: .beginner,
+                equipment: .bodyweightOnly,
+                sessionMinutes: 45,
+                excludedExerciseIDs: ["push-up"],
+                excludedMuscles: [.lowerBack]
+            )
+            let currentIDs = Set(generate(profile: profile).picks.map(\.exercise.id))
+            let candidates = WorkoutGenerator.personalizationCandidates(
+                profile: profile,
+                history: [],
+                catalog: genCatalog,
+                asOf: genEpoch,
+                excluding: currentIDs,
+                limit: 100
+            )
+
+            t.expect(!candidates.isEmpty, "a beginner still has permitted alternatives")
+            t.expect(candidates.count <= 32, "shortlist is capped at 32")
+            t.expect(
+                candidates.allSatisfy(profile.permits),
+                "every suggested exercise respects equipment, exclusions, and skill"
+            )
+            t.expect(
+                Set(candidates.map(\.id)).isDisjoint(with: currentIDs),
+                "shortlist does not repeat the current workout"
+            )
+            t.expect(
+                !candidates.contains { profile.excludedExerciseIDs.contains($0.id) },
+                "explicitly excluded exercises stay out of the shortlist"
+            )
+            t.expect(
+                WorkoutGenerator.personalizationCandidates(
+                    profile: profile, history: [], catalog: genCatalog,
+                    asOf: genEpoch, limit: 0
+                ).isEmpty,
+                "a zero limit produces no suggestions"
+            )
+
+            let restDayProfile = UserProfile(
+                readinessReports: [
+                    ReadinessReport(day: genEpoch, feeling: 1, isRestDay: true)
+                ]
+            )
+            t.expect(
+                WorkoutGenerator.personalizationCandidates(
+                    profile: restDayProfile, history: [], catalog: genCatalog,
+                    asOf: genEpoch
+                ).isEmpty,
+                "the assistant receives no exercise choices on a declared rest day"
+            )
+
+            let disallowed = genCatalog.exercises.first { !profile.permits($0) }!
+            let baseline = generate(profile: profile)
+            let withDisallowedPreference = WorkoutGenerator.generate(
+                profile: profile, history: [], catalog: genCatalog, asOf: genEpoch,
+                aiPreferredExerciseIDs: [disallowed.id]
+            )
+            t.expectEqual(
+                withDisallowedPreference.picks.map(\.exercise.id),
+                baseline.picks.map(\.exercise.id),
+                "an invalid preference cannot bypass profile eligibility"
+            )
+            t.expect(
+                !withDisallowedPreference.notes.contains { $0.contains("On-device AI") },
+                "an ignored preference is not reported as used"
+            )
+        },
+
+        TestCase("a permitted on-device preference can influence selection safely") { t in
+            let profile = UserProfile(sessionMinutes: 45)
+            let baseline = generate(profile: profile)
+            let baselineIDs = Set(baseline.picks.map(\.exercise.id))
+            let candidates = WorkoutGenerator.personalizationCandidates(
+                profile: profile,
+                history: [],
+                catalog: genCatalog,
+                asOf: genEpoch,
+                excluding: baselineIDs
+            )
+
+            var influenced: GeneratedWorkout?
+            for exercise in candidates {
+                let proposed = WorkoutGenerator.generate(
+                    profile: profile, history: [], catalog: genCatalog, asOf: genEpoch,
+                    aiPreferredExerciseIDs: [exercise.id]
+                )
+                if proposed.picks.contains(where: { $0.exercise.id == exercise.id }) {
+                    influenced = proposed
+                    break
+                }
+            }
+
+            guard let influenced else {
+                t.expect(false, "at least one strong permitted preference should affect selection")
+                return
+            }
+
+            let selectedIDs = Set(influenced.picks.map(\.exercise.id))
+            t.expect(
+                selectedIDs != baselineIDs,
+                "a preferred alternative changes exercise selection"
+            )
+            t.expect(
+                influenced.notes.contains { $0.contains("On-device AI lightly influenced") },
+                "the plan explains when a preference affected selection"
+            )
+            t.expect(
+                influenced.picks.allSatisfy { profile.permits($0.exercise) },
+                "all final picks still pass profile eligibility"
+            )
+            t.expect(
+                influenced.estimatedMinutes
+                    <= Double(profile.sessionMinutes) * (1 + WorkoutGenerator.budgetTolerance),
+                "AI preferences do not bypass the time budget"
+            )
+            t.expect(
+                influenced.picks.allSatisfy {
+                    $0.prescription.sets > 0 && $0.prescription.reps > 0
+                },
+                "all final picks retain valid engine-generated prescriptions"
+            )
+        },
+
         TestCase("low readiness reduces cold-start workout sets") { t in
             func profile(feeling: Int) -> UserProfile {
                 var profile = UserProfile()

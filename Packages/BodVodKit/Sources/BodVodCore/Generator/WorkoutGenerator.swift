@@ -103,6 +103,11 @@ public enum WorkoutGenerator {
     /// exercise for one minute.
     public static let budgetTolerance = 0.08
 
+    /// A small tie-break preference from the optional on-device assistant. It can
+    /// help choose among otherwise suitable exercises, but cannot rewrite a
+    /// prescription or bypass any of the generator's constraints.
+    private static let localAIPreferenceBonus = 0.08
+
     // MARK: Generate
 
     public static func generate(
@@ -110,7 +115,8 @@ public enum WorkoutGenerator {
         history: [WorkoutSession],
         catalog: ExerciseCatalog,
         recovery: RecoveryProfile = .default,
-        asOf date: Date
+        asOf date: Date,
+        aiPreferredExerciseIDs: Set<String> = []
     ) -> GeneratedWorkout {
         let readiness = profile.readiness(on: date)
 
@@ -179,7 +185,7 @@ public enum WorkoutGenerator {
         var chosenPatterns: [MovementPattern: Int] = [:]
 
         while picks.count < maximumExercises {
-            var best: (pick: WorkoutPick, seconds: Double)?
+            var best: (pick: WorkoutPick, seconds: Double, selectionScore: Double)?
 
             for exercise in candidates where !chosen.contains(exercise.id) {
                 let score = score(
@@ -214,8 +220,12 @@ public enum WorkoutGenerator {
                     estimatedMinutes: seconds / 60
                 )
 
-                if best == nil || score.total > best!.pick.score.total {
-                    best = (pick: candidate, seconds: seconds)
+                let selectionScore = score.total
+                    + (aiPreferredExerciseIDs.contains(exercise.id)
+                        ? localAIPreferenceBonus : 0)
+
+                if best == nil || selectionScore > best!.selectionScore {
+                    best = (pick: candidate, seconds: seconds, selectionScore: selectionScore)
                 }
             }
 
@@ -271,6 +281,13 @@ public enum WorkoutGenerator {
             )
         }
 
+        if picks.contains(where: { aiPreferredExerciseIDs.contains($0.exercise.id) }) {
+            notes.append(
+                "On-device AI lightly influenced exercise selection; the workout engine "
+                    + "still controls eligibility, recovery, time, and prescriptions."
+            )
+        }
+
         let remaining = sortedDeficits(owed)
         if !remaining.isEmpty {
             let worst = remaining.prefix(3)
@@ -287,6 +304,71 @@ public enum WorkoutGenerator {
             unmetDeficits: remaining,
             notes: notes
         )
+    }
+
+    /// A compact shortlist of strong, profile-permitted alternatives for the
+    /// optional on-device assistant. Candidates use the same recovery, weekly-volume,
+    /// and push/pull scoring inputs as the normal generator.
+    public static func personalizationCandidates(
+        profile: UserProfile,
+        history: [WorkoutSession],
+        catalog: ExerciseCatalog,
+        recovery: RecoveryProfile = .default,
+        asOf date: Date,
+        excluding exerciseIDs: Set<String> = [],
+        limit: Int = 32
+    ) -> [Exercise] {
+        guard profile.readiness(on: date)?.isRestDay != true else { return [] }
+
+        let fatigue = FatigueModel.state(
+            at: date,
+            sessions: history,
+            catalog: catalog,
+            recovery: recovery,
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
+        )
+        let weeklyVolume = VolumeAccounting.trailingWeek(
+            sessions: history, catalog: catalog, endingAt: date
+        )
+
+        var owed: [Muscle: Double] = [:]
+        for muscle in Muscle.allCases where !profile.excludedMuscles.contains(muscle) {
+            let landmarks = VolumeLandmarks.landmarks(
+                for: muscle, experience: profile.experience
+            )
+            owed[muscle] = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
+        }
+
+        let axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
+        let candidates = catalog.exercises.filter {
+            profile.permits($0) && !exerciseIDs.contains($0.id)
+        }
+
+        let scored = candidates.map { exercise in
+            (
+                exercise: exercise,
+                score: score(
+                    exercise,
+                    owed: owed,
+                    fatigue: fatigue,
+                    axisCounts: axisCounts,
+                    chosenPatterns: [:],
+                    history: history,
+                    profile: profile,
+                    asOf: date
+                )
+            )
+        }
+
+        return scored
+            .sorted {
+                if $0.score.total == $1.score.total {
+                    return $0.exercise.id < $1.exercise.id
+                }
+                return $0.score.total > $1.score.total
+            }
+            .prefix(min(max(limit, 0), 32))
+            .map(\.exercise)
     }
 
     /// Apply the explicit low-readiness volume adjustment after progression has

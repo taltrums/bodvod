@@ -93,6 +93,16 @@ public final class AppModel {
     /// set correctly un-sets any record it wrongly earned.
     public private(set) var records: [PersonalRecord] = []
 
+    /// Whether an optional on-device pass is currently personalizing exercise
+    /// selection. The deterministic plan is already available while it runs.
+    public private(set) var isPersonalizingPlan = false
+    /// True only when a valid local-AI preference changed today's selected exercises.
+    public private(set) var didPersonalizePlan = false
+    /// Plain status text; model output itself is never shown as advice.
+    public private(set) var localAIMessage: String?
+
+    private var planRevision = 0
+
     /// The generated plan behind ``plan`` — notes, unmet deficits, and the time
     /// estimate. Kept so the UI can show what was left out rather than implying the
     /// session covers everything.
@@ -100,6 +110,12 @@ public final class AppModel {
 
     /// Saved templates, most recently used first.
     public private(set) var templates: [WorkoutTemplate] = []
+
+    /// A reason the optional local model is unavailable, or `nil` when it is ready.
+    /// The existing workout engine remains active in either case.
+    public var localAIUnavailableReason: String? {
+        LocalWorkoutAI.unavailableReason
+    }
 
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
@@ -561,12 +577,120 @@ public final class AppModel {
         }
     }
 
+    // MARK: On-device personalization
+
+    /// Let Apple's on-device model add a small preference signal to exercise
+    /// selection. The deterministic workout is built first and remains the fallback
+    /// if the model is unavailable, returns unusable data, or fails.
+    public func personalizePlanWithLocalAI() async {
+        guard !isPersonalizingPlan else { return }
+        guard localAIUnavailableReason == nil else {
+            localAIMessage = localAIUnavailableReason
+            return
+        }
+        guard !plan.isEmpty else { return }
+
+        isPersonalizingPlan = true
+        didPersonalizePlan = false
+        localAIMessage = "Considering your training on this device…"
+        let revision = planRevision
+        defer { isPersonalizingPlan = false }
+
+        let currentIDs = Set(plan.map(\.exercise.id))
+        let alternatives = WorkoutGenerator.personalizationCandidates(
+            profile: profile,
+            history: sessions,
+            catalog: catalog,
+            recovery: recovery,
+            asOf: asOf,
+            excluding: currentIDs
+        )
+
+        guard !alternatives.isEmpty else {
+            localAIMessage = "Your standard workout already uses the available exercises."
+            return
+        }
+
+        let currentPlanContext = plan.map { planned in
+            "\(planned.exercise.id) | \(planned.exercise.name) | "
+                + planned.exercise.primaryMuscles.map(\.displayName).joined(separator: ", ")
+        }.joined(separator: "\n")
+        let alternativesContext = alternatives.map { exercise in
+            "\(exercise.id) | \(exercise.name) | \(exercise.pattern.displayName) | "
+                + exercise.primaryMuscles.map(\.displayName).joined(separator: ", ")
+        }.joined(separator: "\n")
+        let shortfalls = (generated?.unmetDeficits ?? [])
+            .prefix(5)
+            .map { "\($0.muscle.displayName): \($0.setsShort.rounded(.up).formatted(.number.precision(.fractionLength(0)))) short" }
+            .joined(separator: ", ")
+        let recentNames = sessions
+            .sorted { $0.startedAt > $1.startedAt }
+            .prefix(5)
+            .flatMap { session in
+                session.orderedEntries.compactMap { entry in
+                    catalog.exercise(id: entry.exerciseID)?.name
+                }
+            }
+            .prefix(12)
+            .joined(separator: ", ")
+
+        do {
+            let ids = try await LocalWorkoutAI.preferredExerciseIDs(
+                goal: profile.goal.rawValue,
+                experience: profile.experience.displayName,
+                readiness: profile.readiness(on: asOf)?.displayName ?? "Normal",
+                readinessNote: profile.readiness(on: asOf)?.note,
+                weeklyShortfalls: shortfalls.isEmpty ? "None reported" : shortfalls,
+                recentExercises: recentNames.isEmpty ? "No recent exercise history" : recentNames,
+                currentPlan: currentPlanContext,
+                alternatives: alternativesContext
+            )
+
+            guard revision == planRevision else {
+                localAIMessage = "Your workout details changed. Run the on-device suggestions again."
+                return
+            }
+
+            let allowedIDs = Set(alternatives.map(\.id))
+            var seen = Set<String>()
+            let preferredIDs = ids.filter {
+                allowedIDs.contains($0) && seen.insert($0).inserted
+            }
+
+            guard !preferredIDs.isEmpty else {
+                localAIMessage = "The on-device model kept your standard workout unchanged."
+                return
+            }
+
+            let baselineIDs = Set((generated?.picks ?? []).map(\.exercise.id))
+            let refinedPlan = buildPlan(aiPreferredExerciseIDs: Set(preferredIDs))
+            let personalizedIDs = Set((generated?.picks ?? []).map(\.exercise.id))
+            guard !personalizedIDs.isDisjoint(with: preferredIDs),
+                  personalizedIDs != baselineIDs
+            else {
+                plan = buildPlan()
+                localAIMessage = "The standard workout rules kept your original plan."
+                return
+            }
+
+            plan = refinedPlan
+            didPersonalizePlan = true
+            localAIMessage = "Exercise choices were gently personalized on this device. "
+                + "The workout engine still applies equipment, recovery, time, and progression rules."
+        } catch {
+            localAIMessage = "On-device suggestions did not complete. Your standard workout is still active."
+        }
+    }
+
     // MARK: Recomputation
 
     /// Recompute everything derived. Cheap enough to do wholesale — the whole
     /// engine is pure functions over a few dozen sessions — and wholesale means
     /// there is no cache-invalidation bug to have.
     private func recompute() {
+        planRevision += 1
+        didPersonalizePlan = false
+        localAIMessage = nil
         fatigue = FatigueModel.state(
             at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
             selfReportedMultiplier: profile.fatigueMultiplier(on: asOf)
@@ -599,22 +723,14 @@ public final class AppModel {
         )
     }
 
-    /// The day's plan.
-    ///
-    /// The generator does not exist yet, so this stands in for it honestly: take
-    /// the exercises the most recent session used, and prescribe each one properly
-    /// through ``ProgressionEngine``. The prescriptions are real; only the exercise
-    /// *selection* is a placeholder, and it is labelled as such in the UI.
-    /// Today's plan, from the generator.
-    ///
-    /// Exercise *selection* is `WorkoutGenerator`'s; the load, reps, and rationale on
-    /// each pick are `ProgressionEngine`'s, which the generator already called. The
-    /// extra work here is only what the UI needs on top: the 1RM estimate and the
-    /// plate breakdown.
-    private func buildPlan() -> [PlannedExercise] {
+    /// Build the day's deterministic workout, with optional local-AI preferences.
+    /// The generator owns selection constraints and the progression engine owns all
+    /// loads and rep targets; this layer only derives presentation details.
+    private func buildPlan(aiPreferredExerciseIDs: Set<String> = []) -> [PlannedExercise] {
         let workout = WorkoutGenerator.generate(
             profile: profile, history: sessions, catalog: catalog,
-            recovery: recovery, asOf: asOf
+            recovery: recovery, asOf: asOf,
+            aiPreferredExerciseIDs: aiPreferredExerciseIDs
         )
         generated = workout
 

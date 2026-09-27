@@ -1,0 +1,631 @@
+{
+  "barbell-back-squat": {
+    "start": "squat-start",
+    "peak": "squat-peak"
+  },
+  "barbell-front-squat": {
+    "start": "front-squat-start",
+    "peak": "front-squat-peak"
+  },
+  "barbell-box-squat": {
+    "start": "box-squat-start",
+    "peak": "box-squat-peak"
+  },
+  "goblet-squat": {
+    "start": "goblet-squat-start",
+    "peak": "goblet-squat-peak"
+  },
+  "dumbbell-squat": {
+    "start": "db-squat-start",
+    "peak": "db-squat-peak"
+  },
+  "hack-squat": {
+    "start": "hack-squat-start",
+    "peak": "hack-squat-peak"
+  },
+  "leg-press": {
+    "start": "leg-press-start",
+    "peak": "leg-press-peak"
+  },
+  "smith-machine-squat": {
+    "start": "smith-machine-squat-start",
+    "peak": "smith-machine-squat-peak"
+  },
+  "bodyweight-squat": {
+    "start": "bodyweight-squat-start",
+    "peak": "bodyweight-squat-peak"
+  },
+  "conventional-deadlift": {
+    "start": "deadlift-start",
+    "peak": "deadlift-peak"
+  },
+  "sumo-deadlift": {
+    "start": "sumo-deadlift-start",
+    "peak": "sumo-deadlift-peak"
+  },
+  "romanian-deadlift": {
+    "start": "romanian-deadlift-start",
+    "peak": "romanian-deadlift-peak"
+  },
+  "dumbbell-romanian-deadlift": {
+    "start": "dumbbell-romanian-deadlift-start",
+    "peak": "dumbbell-romanian-deadlift-peak"
+  },
+  "trap-bar-deadlift": {
+    "start": "hex-bar-deadlift-start",
+    "peak": "hex-bar-deadlift-peak"
+  },
+  "deficit-deadlift": {
+    "start": "deficit-deadlift-start",
+    "peak": "deficit-deadlift-peak"
+  },
+  "good-morning": {
+    "start": "good-morning-start",
+    "peak": "good-morning-peak"
+  },
+  "kettlebell-swing": {
+    "start": "kettlebell-swing-start",
+    "peak": "kettlebell-swing-peak"
+  },
+  "barbell-hip-thrust": {
+    "start": "hip-thrust-start",
+    "peak": "hip-thrust-peak"
+  },
+  "machine-hip-thrust": {
+    "start": "smith-machine-hip-thrust-start",
+    "peak": "smith-machine-hip-thrust-peak"
+  },
+  "glute-bridge": {
+    "start": "glute-bridge-start",
+    "peak": "glute-bridge-peak"
+  },
+  "nordic-hamstring-curl": {
+    "start": "nordic-hamstring-curl-start",
+    "peak": "nordic-hamstring-curl-peak"
+  },
+  "single-leg-romanian-deadlift": {
+    "start": "single-leg-romanian-deadlift-start",
+    "peak": "single-leg-romanian-deadlift-peak"
+  },
+  "bulgarian-split-squat": {
+    "start": "bulgarian-split-squat-start",
+    "peak": "bulgarian-split-squat-peak"
+  },
+  "dumbbell-walking-lunge": {
+    "start": "walking-lunge-start",
+    "peak": "walking-lunge-peak"
+  },
+  "reverse-lunge": {
+    "start": "reverse-lunge-start",
+    "peak": "reverse-lunge-peak"
+  },
+  "barbell-lunge": {
+    "start": "barbell-reverse-lunge-start",
+    "peak": "barbell-reverse-lunge-peak"
+  },
+  "split-squat": {
+    "start": "split-squat-start",
+    "peak": "split-squat-peak"
+  },
+  "step-up": {
+    "start": "step-ups-start",
+    "peak": "step-ups-peak"
+  },
+  "pistol-squat": {
+    "start": "pistol-squat-start",
+    "peak": "pistol-squat-peak"
+  },
+  "leg-extension": {
+    "start": "leg-extension-start",
+    "peak": "leg-extension-peak"
+  },
+  "seated-leg-curl": {
+    "start": "seated-leg-curl-start",
+    "peak": "seated-leg-curl-peak"
+  },
+  "lying-leg-curl": {
+    "start": "leg-curl-start",
+    "peak": "leg-curl-peak"
+  },
+  "standing-calf-raise": {
+    "start": "machine-calf-raise-start",
+    "peak": "machine-calf-raise-peak"
+  },
+  "seated-calf-raise": {
+    "start": "seated-calf-raise-start",
+    "peak": "seated-calf-raise-peak"
+  },
+  "dumbbell-calf-raise": {
+    "start": "dumbbell-calf-raise-start",
+    "peak": "dumbbell-calf-raise-peak"
+  },
+  "hip-abduction-machine": {
+    "start": "hip-abduction-start",
+    "peak": "hip-abduction-peak"
+  },
+  "hip-adduction-machine": {
+    "start": "hip-adduction-start",
+    "peak": "hip-adduction-peak"
+  },
+  "cable-hip-abduction": {
+    "start": "hip-abduction-start",
+    "peak": "hip-abduction-peak"
+  },
+  "cable-glute-kickback": {
+    "start": "cable-kickback-start",
+    "peak": "cable-kickback-peak"
+  },
+  "banded-lateral-walk": {
+    "start": "banded-lateral-walk-start",
+    "peak": "banded-lateral-walk-peak"
+  },
+  "barbell-overhead-press": {
+    "start": "ohp-start",
+    "peak": "ohp-peak"
+  },
+  "seated-barbell-overhead-press": {
+    "start": "seated-barbell-overhead-press-start",
+    "peak": "seated-barbell-overhead-press-peak"
+  },
+  "dumbbell-shoulder-press": {
+    "start": "dumbbell-shoulder-press-start",
+    "peak": "dumbbell-shoulder-press-peak"
+  },
+  "seated-dumbbell-shoulder-press": {
+    "start": "seated-db-press-start",
+    "peak": "seated-db-press-peak"
+  },
+  "arnold-press": {
+    "start": "arnold-press-start",
+    "peak": "arnold-press-peak"
+  },
+  "machine-shoulder-press": {
+    "start": "machine-shoulder-press-start",
+    "peak": "machine-shoulder-press-peak"
+  },
+  "smith-machine-overhead-press": {
+    "start": "smith-machine-shoulder-press-start",
+    "peak": "smith-machine-shoulder-press-peak"
+  },
+  "landmine-press": {
+    "start": "landmine-press-start",
+    "peak": "landmine-press-peak"
+  },
+  "pike-push-up": {
+    "start": "pike-push-ups-start",
+    "peak": "pike-push-ups-peak"
+  },
+  "handstand-push-up": {
+    "start": "handstand-push-ups-start",
+    "peak": "handstand-push-ups-peak"
+  },
+  "dumbbell-lateral-raise": {
+    "start": "lateral-raise-start",
+    "peak": "lateral-raise-peak"
+  },
+  "cable-lateral-raise": {
+    "start": "cable-lateral-raise-start",
+    "peak": "cable-lateral-raise-peak"
+  },
+  "leaning-cable-lateral-raise": {
+    "start": "cable-lateral-raise-start",
+    "peak": "cable-lateral-raise-peak"
+  },
+  "machine-lateral-raise": {
+    "start": "plate-loaded-lateral-raise-start",
+    "peak": "plate-loaded-lateral-raise-peak"
+  },
+  "dumbbell-front-raise": {
+    "start": "dumbbell-front-raise-start",
+    "peak": "dumbbell-front-raise-peak"
+  },
+  "plate-front-raise": {
+    "start": "barbell-front-raise-start",
+    "peak": "barbell-front-raise-peak"
+  },
+  "cable-front-raise": {
+    "start": "cable-front-raise-start",
+    "peak": "cable-front-raise-peak"
+  },
+  "dumbbell-rear-delt-fly": {
+    "start": "dumbbell-reverse-fly-start",
+    "peak": "dumbbell-reverse-fly-peak"
+  },
+  "cable-rear-delt-fly": {
+    "start": "rear-delt-fly-start",
+    "peak": "rear-delt-fly-peak"
+  },
+  "reverse-pec-deck": {
+    "start": "rear-delt-fly-start",
+    "peak": "rear-delt-fly-peak"
+  },
+  "upright-row": {
+    "start": "upright-row-start",
+    "peak": "upright-row-peak"
+  },
+  "band-lateral-raise": {
+    "start": "cable-lateral-raise-start",
+    "peak": "cable-lateral-raise-peak"
+  },
+  "barbell-bench-press": {
+    "start": "bench-press-start",
+    "peak": "bench-press-peak"
+  },
+  "barbell-incline-bench-press": {
+    "start": "incline-bench-press-start",
+    "peak": "incline-bench-press-peak"
+  },
+  "barbell-decline-bench-press": {
+    "start": "decline-bench-press-barbell-start",
+    "peak": "decline-bench-press-barbell-peak"
+  },
+  "dumbbell-bench-press": {
+    "start": "db-bench-press-start",
+    "peak": "db-bench-press-peak"
+  },
+  "dumbbell-incline-bench-press": {
+    "start": "incline-db-press-start",
+    "peak": "incline-db-press-peak"
+  },
+  "dumbbell-decline-bench-press": {
+    "start": "decline-bench-press-start",
+    "peak": "decline-bench-press-peak"
+  },
+  "dumbbell-floor-press": {
+    "start": "dumbbell-floor-press-start",
+    "peak": "dumbbell-floor-press-peak"
+  },
+  "dumbbell-fly": {
+    "start": "db-fly-start",
+    "peak": "db-fly-peak"
+  },
+  "dumbbell-incline-fly": {
+    "start": "incline-dumbbell-fly-start",
+    "peak": "incline-dumbbell-fly-peak"
+  },
+  "cable-chest-fly": {
+    "start": "cable-fly-start",
+    "peak": "cable-fly-peak"
+  },
+  "cable-high-to-low-fly": {
+    "start": "cable-fly-start",
+    "peak": "cable-fly-peak"
+  },
+  "cable-low-to-high-fly": {
+    "start": "cable-fly-start",
+    "peak": "cable-fly-peak"
+  },
+  "pec-deck": {
+    "start": "pec-deck-start",
+    "peak": "pec-deck-peak"
+  },
+  "machine-chest-press": {
+    "start": "chest-press-machine-start",
+    "peak": "chest-press-machine-peak"
+  },
+  "smith-machine-bench-press": {
+    "start": "smith-machine-bench-press-start",
+    "peak": "smith-machine-bench-press-peak"
+  },
+  "push-up": {
+    "start": "push-up-start",
+    "peak": "push-up-peak"
+  },
+  "incline-push-up": {
+    "start": "incline-push-ups-start",
+    "peak": "incline-push-ups-peak"
+  },
+  "decline-push-up": {
+    "start": "decline-push-up-start",
+    "peak": "decline-push-up-peak"
+  },
+  "weighted-push-up": {
+    "start": "push-up-start",
+    "peak": "push-up-peak"
+  },
+  "ring-push-up": {
+    "start": "ring-push-up-start",
+    "peak": "ring-push-up-peak"
+  },
+  "chest-dip": {
+    "start": "dips-start",
+    "peak": "dips-peak"
+  },
+  "weighted-chest-dip": {
+    "start": "weighted-dips-start",
+    "peak": "weighted-dips-peak"
+  },
+  "band-chest-press": {
+    "start": "cable-chest-press-start",
+    "peak": "cable-chest-press-peak"
+  },
+  "dumbbell-pullover": {
+    "start": "db-pullover-start",
+    "peak": "db-pullover-peak"
+  },
+  "barbell-curl": {
+    "start": "barbell-curl-start",
+    "peak": "barbell-curl-peak"
+  },
+  "ez-bar-curl": {
+    "start": "ez-bar-curl-start",
+    "peak": "ez-bar-curl-peak"
+  },
+  "dumbbell-curl": {
+    "start": "bicep-curl-start",
+    "peak": "bicep-curl-peak"
+  },
+  "alternating-dumbbell-curl": {
+    "start": "bicep-curl-start",
+    "peak": "bicep-curl-peak"
+  },
+  "hammer-curl": {
+    "start": "hammer-curl-start",
+    "peak": "hammer-curl-peak"
+  },
+  "incline-dumbbell-curl": {
+    "start": "incline-db-curl-start",
+    "peak": "incline-db-curl-peak"
+  },
+  "preacher-curl": {
+    "start": "preacher-curl-start",
+    "peak": "preacher-curl-peak"
+  },
+  "concentration-curl": {
+    "start": "concentration-curl-start",
+    "peak": "concentration-curl-peak"
+  },
+  "cable-curl": {
+    "start": "cable-curl-start",
+    "peak": "cable-curl-peak"
+  },
+  "cable-rope-hammer-curl": {
+    "start": "cable-hammer-curl-start",
+    "peak": "cable-hammer-curl-peak"
+  },
+  "spider-curl": {
+    "start": "spider-curl-start",
+    "peak": "spider-curl-peak"
+  },
+  "zottman-curl": {
+    "start": "zottman-curl-start",
+    "peak": "zottman-curl-peak"
+  },
+  "reverse-curl": {
+    "start": "reverse-curl-start",
+    "peak": "reverse-curl-peak"
+  },
+  "close-grip-bench-press": {
+    "start": "close-grip-bench-press-start",
+    "peak": "close-grip-bench-press-peak"
+  },
+  "bench-dip": {
+    "start": "bench-dips-start",
+    "peak": "bench-dips-peak"
+  },
+  "skull-crusher": {
+    "start": "skull-crusher-start",
+    "peak": "skull-crusher-peak"
+  },
+  "dumbbell-skull-crusher": {
+    "start": "db-skull-crusher-start",
+    "peak": "db-skull-crusher-peak"
+  },
+  "overhead-cable-triceps-extension": {
+    "start": "overhead-tricep-extension-start",
+    "peak": "overhead-tricep-extension-peak"
+  },
+  "dumbbell-overhead-triceps-extension": {
+    "start": "single-arm-dumbbell-overhead-tricep-extension-start",
+    "peak": "single-arm-dumbbell-overhead-tricep-extension-peak"
+  },
+  "cable-triceps-pushdown": {
+    "start": "tricep-pushdown-start",
+    "peak": "tricep-pushdown-peak"
+  },
+  "rope-triceps-pushdown": {
+    "start": "tricep-pushdown-start",
+    "peak": "tricep-pushdown-peak"
+  },
+  "single-arm-cable-pushdown": {
+    "start": "single-arm-tricep-pushdown-start",
+    "peak": "single-arm-tricep-pushdown-peak"
+  },
+  "diamond-push-up": {
+    "start": "diamond-push-ups-start",
+    "peak": "diamond-push-ups-peak"
+  },
+  "dumbbell-triceps-kickback": {
+    "start": "tricep-kickback-start",
+    "peak": "tricep-kickback-peak"
+  },
+  "barbell-wrist-curl": {
+    "start": "barbell-wrist-curl-start",
+    "peak": "barbell-wrist-curl-peak"
+  },
+  "reverse-wrist-curl": {
+    "start": "db-reverse-wrist-curl-start",
+    "peak": "db-reverse-wrist-curl-peak"
+  },
+  "farmers-carry": {
+    "main": "dumbbell-farmers-walk-main"
+  },
+  "pull-up": {
+    "start": "pull-up-start",
+    "peak": "pull-up-peak"
+  },
+  "chin-up": {
+    "start": "chin-ups-start",
+    "peak": "chin-ups-peak"
+  },
+  "neutral-grip-pull-up": {
+    "start": "neutral-grip-pull-ups-start",
+    "peak": "neutral-grip-pull-ups-peak"
+  },
+  "weighted-pull-up": {
+    "start": "weighted-pull-up-start",
+    "peak": "weighted-pull-up-peak"
+  },
+  "assisted-pull-up": {
+    "start": "assisted-pull-ups-start",
+    "peak": "assisted-pull-ups-peak"
+  },
+  "lat-pulldown": {
+    "start": "lat-pulldown-start",
+    "peak": "lat-pulldown-peak"
+  },
+  "close-grip-lat-pulldown": {
+    "start": "close-grip-lat-pulldown-start",
+    "peak": "close-grip-lat-pulldown-peak"
+  },
+  "straight-arm-pulldown": {
+    "start": "straight-arm-pulldown-start",
+    "peak": "straight-arm-pulldown-peak"
+  },
+  "barbell-row": {
+    "start": "barbell-row-start",
+    "peak": "barbell-row-peak"
+  },
+  "pendlay-row": {
+    "start": "pendlay-row-start",
+    "peak": "pendlay-row-peak"
+  },
+  "underhand-barbell-row": {
+    "start": "reverse-grip-bent-over-row-start",
+    "peak": "reverse-grip-bent-over-row-peak"
+  },
+  "dumbbell-row": {
+    "start": "single-arm-db-row-start",
+    "peak": "single-arm-db-row-peak"
+  },
+  "chest-supported-dumbbell-row": {
+    "start": "chest-supported-db-row-start",
+    "peak": "chest-supported-db-row-peak"
+  },
+  "seated-cable-row": {
+    "start": "seated-cable-row-start",
+    "peak": "seated-cable-row-peak"
+  },
+  "wide-grip-seated-row": {
+    "start": "wide-grip-seated-cable-row-start",
+    "peak": "wide-grip-seated-cable-row-peak"
+  },
+  "machine-row": {
+    "start": "chest-supported-smith-machine-row-start",
+    "peak": "chest-supported-smith-machine-row-peak"
+  },
+  "t-bar-row": {
+    "start": "t-bar-row-start",
+    "peak": "t-bar-row-peak"
+  },
+  "inverted-row": {
+    "start": "inverted-row-start",
+    "peak": "inverted-row-peak"
+  },
+  "ring-row": {
+    "start": "ring-row-start",
+    "peak": "ring-row-peak"
+  },
+  "face-pull": {
+    "start": "face-pull-start",
+    "peak": "face-pull-peak"
+  },
+  "barbell-shrug": {
+    "start": "shrug-start",
+    "peak": "shrug-peak"
+  },
+  "dumbbell-shrug": {
+    "start": "db-shrug-start",
+    "peak": "db-shrug-peak"
+  },
+  "rack-pull": {
+    "start": "rack-pull-start",
+    "peak": "rack-pull-peak"
+  },
+  "back-extension": {
+    "start": "back-extension-start",
+    "peak": "back-extension-peak"
+  },
+  "band-pull-apart": {
+    "start": "band-pull-apart-start",
+    "peak": "band-pull-apart-peak"
+  },
+  "dead-hang": {
+    "main": "dead-hang-main"
+  },
+  "superman": {
+    "start": "superman-start",
+    "peak": "superman-peak"
+  },
+  "plank": {
+    "main": "plank-main"
+  },
+  "side-plank": {
+    "main": "side-plank-main"
+  },
+  "ab-wheel-rollout": {
+    "start": "ab-wheel-rollout-start",
+    "peak": "ab-wheel-rollout-peak"
+  },
+  "hanging-leg-raise": {
+    "start": "hanging-leg-raise-start",
+    "peak": "hanging-leg-raise-peak"
+  },
+  "hanging-knee-raise": {
+    "start": "hanging-knee-raise-start",
+    "peak": "hanging-knee-raise-peak"
+  },
+  "captains-chair-leg-raise": {
+    "start": "captains-chair-leg-raise-start",
+    "peak": "captains-chair-leg-raise-peak"
+  },
+  "lying-leg-raise": {
+    "start": "lying-leg-raise-start",
+    "peak": "lying-leg-raise-peak"
+  },
+  "crunch": {
+    "start": "crunches-start",
+    "peak": "crunches-peak"
+  },
+  "cable-crunch": {
+    "start": "cable-crunch-start",
+    "peak": "cable-crunch-peak"
+  },
+  "bicycle-crunch": {
+    "start": "bicycle-crunch-start",
+    "peak": "bicycle-crunch-peak"
+  },
+  "russian-twist": {
+    "start": "russian-twist-start",
+    "peak": "russian-twist-peak"
+  },
+  "pallof-press": {
+    "start": "cable-pallof-press-start",
+    "peak": "cable-pallof-press-peak"
+  },
+  "dead-bug": {
+    "start": "dead-bug-start",
+    "peak": "dead-bug-peak"
+  },
+  "hollow-body-hold": {
+    "main": "hollow-body-hold-main"
+  },
+  "v-up": {
+    "start": "v-ups-start",
+    "peak": "v-ups-peak"
+  },
+  "dragon-flag": {
+    "start": "dragon-flag-start",
+    "peak": "dragon-flag-peak"
+  },
+  "suitcase-carry": {
+    "main": "suitcase-carry-main"
+  },
+  "mountain-climber": {
+    "start": "mountain-climbers-start",
+    "peak": "mountain-climbers-peak"
+  },
+  "burpee": {
+    "main": "burpees-main"
+  }
+}

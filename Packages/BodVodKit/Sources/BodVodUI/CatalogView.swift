@@ -9,7 +9,7 @@ public struct CatalogView: View {
     @State private var query = ""
     @State private var region: BodyRegion?
     @State private var onlyAvailable = true
-    @State private var selected: Exercise?
+    @State private var selectedGuide: Exercise?
 
     public init(model: AppModel) {
         self.model = model
@@ -38,15 +38,12 @@ public struct CatalogView: View {
                 LazyVStack(spacing: 6) {
                     ForEach(results, id: \.id) { exercise in
                         Button {
-                            selected = selected?.id == exercise.id ? nil : exercise
+                            selectedGuide = exercise
                         } label: {
-                            ExerciseRow(
-                                exercise: exercise,
-                                isExpanded: selected?.id == exercise.id,
-                                units: model.profile.units
-                            )
+                            ExerciseRow(exercise: exercise)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Opens setup and form guidance")
                     }
                 }
             }
@@ -55,6 +52,9 @@ public struct CatalogView: View {
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Exercises")
         .searchable(text: $query, prompt: "Search names and aliases")
+        .sheet(item: $selectedGuide) { exercise in
+            ExerciseGuideSheet(exercise: exercise)
+        }
     }
 
     private var controls: some View {
@@ -87,11 +87,9 @@ public struct CatalogView: View {
 struct ExerciseRow: View {
     @Environment(\.colorScheme) private var scheme
     let exercise: Exercise
-    let isExpanded: Bool
-    let units: UnitSystem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(exercise.name)
                     .font(.system(size: 13, weight: .medium))
@@ -112,53 +110,15 @@ struct ExerciseRow: View {
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
 
-            if isExpanded {
-                Divider().overlay(Theme.gridline.resolve(scheme))
-                VStack(alignment: .leading, spacing: 4) {
-                    detail("Equipment", exercise.equipment.map(\.displayName).sorted()
-                        .joined(separator: ", "))
-                    detail("Rep range", exercise.suitableRepRange.description)
-                    detail("Rest", "\(exercise.defaultRestSeconds)s")
-                    detail("Skill", exercise.skill.rawValue.capitalized)
-                    detail(
-                        "Systemic cost",
-                        exercise.systemicCost.formatted(.number.precision(.fractionLength(2)))
-                    )
-                    detail(
-                        "Stim-to-fatigue",
-                        exercise.stimulusToFatigue.formatted(.number.precision(.fractionLength(2)))
-                    )
-                    if !exercise.jointStress.isEmpty {
-                        detail(
-                            "Joint stress",
-                            exercise.jointStress
-                                .sorted { $0.value > $1.value }
-                                .map { "\($0.key.displayName) "
-                                    + "\($0.value.formatted(.number.precision(.fractionLength(2))))" }
-                                .joined(separator: ", ")
-                        )
-                    }
-                    if !exercise.cues.isEmpty {
-                        detail("Setup", exercise.cues.setup)
-                        detail("Execution", exercise.cues.execution)
-                        detail("Mistake", exercise.cues.mistake)
-                    }
-                }
+            HStack(spacing: 5) {
+                Image(systemName: "book.pages")
+                Text("Form guide")
             }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(Theme.accent.resolve(scheme))
+            .padding(.top, 1)
         }
         .card(padding: 10)
-    }
-
-    private func detail(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .frame(width: 88, alignment: .leading)
-            Text(value)
-                .font(.caption2)
-                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 }

@@ -20,6 +20,7 @@ public struct ActiveWorkoutView: View {
     @State private var isPickingExercise = false
     @State private var pickerQuery = ""
     @State private var reportedRPE: Double = 7
+    @State private var selectedGuide: Exercise?
 
     public init(model: AppModel) {
         self.model = model
@@ -50,6 +51,9 @@ public struct ActiveWorkoutView: View {
         .onAppear(perform: syncExercisePickerWithSession)
         .onChange(of: model.activeSession?.id) { _, _ in
             syncExercisePickerWithSession()
+        }
+        .sheet(item: $selectedGuide) { exercise in
+            ExerciseGuideSheet(exercise: exercise)
         }
     }
 
@@ -159,6 +163,17 @@ public struct ActiveWorkoutView: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let exercise {
+                Button {
+                    selectedGuide = exercise
+                } label: {
+                    Label("Form guide", systemImage: "book.pages")
+                        .font(.caption2.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
 
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in

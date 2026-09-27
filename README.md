@@ -194,10 +194,15 @@ If it is useful to you, you are welcome to
 [buy me a coffee](https://buymeacoffee.com/taltrums) — entirely optional, and the app
 is identical either way.
 
-The donation link is the **only** outbound link in the project, it lives in one file
-(`Sources/BodVodUI/Support.swift`), and it opens in your browser rather than the app
-connecting to anything. See [docs/SECURITY.md](docs/SECURITY.md) for the precise
-wording of what that does and does not mean.
+The app has two user-initiated external links: the donation link in Settings and the
+exercise-illustration attribution in a form guide. Both open in your browser; the app
+does not fetch media or make network requests. See [docs/SECURITY.md](docs/SECURITY.md)
+for the precise wording of what that does and does not mean.
+
+Exercise form guides use offline illustrations from RepDB, under its free-tier
+in-app license. The source credit, [Exercise data by RepDB (repdb.co)](https://repdb.co),
+is also shown in each guide; license terms are included at
+`Packages/BodVodKit/Sources/BodVodUI/Resources/ExerciseGuides/LICENSE-DATA.md`.
 
 ## Licence
 

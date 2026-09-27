@@ -593,6 +593,31 @@ let generatorSuite = TestSuite(
             t.note("endurance: " + endurance.picks.map(\.exercise.name).joined(separator: ", "))
         },
 
+        TestCase("fat-loss goal carries into workout selection and prescriptions") { t in
+            let profile = UserProfile(goal: .fatLoss, sessionMinutes: 45)
+            let workout = generate(profile: profile)
+
+            t.expect(!workout.isEmpty, "fat-loss goal still gets a workout")
+            let timeCeiling = 45 * (1 + WorkoutGenerator.budgetTolerance)
+            t.expect(
+                workout.estimatedMinutes <= timeCeiling,
+                "fat-loss workout respects its time budget: \(workout.estimatedMinutes) min"
+            )
+
+            for pick in workout.picks {
+                t.expectEqual(
+                    pick.prescription.repRange,
+                    profile.repRange(for: pick.exercise),
+                    "goal-aware exercise rep range"
+                )
+                t.expectClose(pick.prescription.targetRIR, profile.goal.targetRIR)
+                t.expectClose(
+                    pick.score.goalFit,
+                    1 - abs(pick.exercise.compoundness - profile.goal.compoundPreference)
+                )
+            }
+        },
+
         TestCase("compoundness ranks exercises the way a lifter would") { t in
             let catalog = ExerciseCatalog.bundled
             guard let squat = catalog.exercise(id: "barbell-back-squat"),

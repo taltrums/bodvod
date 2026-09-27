@@ -26,6 +26,7 @@ public struct TodayView: View {
                     )
                 }
                 ReadinessRow(model: model)
+                focusPicker
                 generatorNotes
                 aiControls
                 startControls
@@ -65,6 +66,56 @@ public struct TodayView: View {
                 )
             }
         }
+    }
+
+    /// What today's session concentrates on. Auto leaves it to recovery and weekly
+    /// volume; any other choice narrows the plan to that split or body part, and the
+    /// engine still decides which exercises and how heavy.
+    private var focusPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Focus", subtitle: model.focus.summary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Array(WorkoutFocus.pickerGroups.enumerated()), id: \.offset) { index, group in
+                        if index > 0 {
+                            Divider()
+                                .frame(height: 18)
+                                .overlay(Theme.gridline.resolve(scheme))
+                        }
+                        ForEach(group, id: \.self) { focus in
+                            focusButton(focus)
+                        }
+                    }
+                }
+            }
+            if model.focus == .auto, let suggestion = model.focusSuggestion {
+                Button {
+                    model.focus = suggestion.focus
+                } label: {
+                    HStack(alignment: .top, spacing: 5) {
+                        Image(systemName: "lightbulb")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("Suggested: \(suggestion.focus.displayName) — \(suggestion.reason)")
+                            .font(.caption2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Theme.accent.resolve(scheme))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Switches today's focus to \(suggestion.focus.displayName)")
+            }
+        }
+        .card(padding: 12)
+    }
+
+    private func focusButton(_ focus: WorkoutFocus) -> some View {
+        let isSelected = model.focus == focus
+        return Button(focus.displayName) { model.focus = focus }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .tint(isSelected ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// What the generator wants you to know: the time estimate, and anything it could

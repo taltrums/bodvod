@@ -56,6 +56,12 @@ public final class AppModel {
     public var asOf: Date {
         didSet { recompute() }
     }
+    /// What today's generated session concentrates on. `.auto` leaves it to
+    /// recovery and weekly volume. Chosen per session rather than saved: a push
+    /// day today says nothing about tomorrow.
+    public var focus: WorkoutFocus = .auto {
+        didSet { recompute() }
+    }
 
     public let catalog: ExerciseCatalog
     /// Why the catalog failed to load, when it did. Surfaced rather than swallowed:
@@ -107,6 +113,10 @@ public final class AppModel {
     /// estimate. Kept so the UI can show what was left out rather than implying the
     /// session covers everything.
     public private(set) var generated: GeneratedWorkout?
+
+    /// The split day the engine would pick right now, offered while the focus is
+    /// Auto. Only ever a suggestion; nothing changes until it is chosen.
+    public private(set) var focusSuggestion: FocusSuggestion?
 
     /// Saved templates, most recently used first.
     public private(set) var templates: [WorkoutTemplate] = []
@@ -213,8 +223,9 @@ public final class AppModel {
 
         activeSession = WorkoutSession(
             startedAt: asOf,
-            // Named from what it trains, which the generator works out.
-            title: generated.map { GeneratedWorkout.title(for: $0.picks) } ?? "Workout",
+            // Named after the focus when one was chosen, otherwise from what it
+            // trains, which the generator works out.
+            title: generated?.title ?? "Workout",
             entries: entries,
             bodyweightKg: profile.bodyweightKg,
             origin: .generated
@@ -603,6 +614,7 @@ public final class AppModel {
             catalog: catalog,
             recovery: recovery,
             asOf: asOf,
+            focus: focus,
             excluding: currentIDs
         )
 
@@ -715,6 +727,10 @@ public final class AppModel {
         }
 
         plan = buildPlan()
+        focusSuggestion = WorkoutGenerator.suggestedFocus(
+            profile: profile, history: sessions, catalog: catalog,
+            recovery: recovery, asOf: asOf
+        )
         recalibrated = FatigueModel.recalibrate(
             recovery, sessions: sessions, catalog: catalog
         )
@@ -730,6 +746,7 @@ public final class AppModel {
         let workout = WorkoutGenerator.generate(
             profile: profile, history: sessions, catalog: catalog,
             recovery: recovery, asOf: asOf,
+            focus: focus,
             aiPreferredExerciseIDs: aiPreferredExerciseIDs
         )
         generated = workout

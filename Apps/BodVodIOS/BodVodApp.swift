@@ -10,6 +10,7 @@ struct BodVodApp: App {
 
     init() {
         let store: any WorkoutStore
+        var unavailable: String?
         do {
             store = try SQLiteWorkoutStore.standard()
         } catch {
@@ -25,9 +26,26 @@ struct BodVodApp: App {
                 )
             #endif
             store = InMemoryWorkoutStore()
+            unavailable = Self.storageProblem(for: error)
         }
 
-        _model = State(initialValue: AppModel(store: store, asOf: .now))
+        _model = State(
+            initialValue: AppModel(
+                store: store, asOf: .now, storageUnavailableReason: unavailable
+            )
+        )
+    }
+
+    /// What to tell the user when the store cannot be opened. Never the raw error,
+    /// which embeds the store path and so the account name.
+    private static func storageProblem(for error: any Error) -> String {
+        if let storeError = error as? StoreError, case .corruptDatabase = storeError {
+            return "Your workout history could not be opened because the database is "
+                + "damaged. The file has been left untouched, so it is not lost — but "
+                + "until this is fixed, nothing you log will be saved."
+        }
+        return "Your workout history could not be opened. Until this is fixed, nothing "
+            + "you log will be saved."
     }
 
     var body: some Scene {

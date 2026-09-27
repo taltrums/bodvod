@@ -1,4 +1,5 @@
 import BodVodCore
+import BodVodSecurity
 import Foundation
 import SQLite3
 
@@ -67,8 +68,16 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         }
         handle = SQLiteHandle(pointer: db)
 
+        // Before anything writes: a damaged file must be refused as it is, not
+        // "repaired" by a migration or a WAL switch that rewrites its header.
+        try Self.checkIntegrity(db)
         try Self.configure(db)
         try Self.migrate(db)
+
+        // Data Protection on the file and its sidecars. Best-effort rather than
+        // fatal: an unprotected store that still saves is better than a phone that
+        // silently falls back to memory and loses the next workout.
+        _ = try? StoreProtection.apply(toDatabaseAt: url)
     }
 
     /// The store in the platform's application-support directory.
@@ -104,6 +113,8 @@ public actor SQLiteWorkoutStore: WorkoutStore {
     public func flush() async throws {
         guard let handle, !handle.isClosed else { return }
         try? Self.exec(handle.pointer, "PRAGMA wal_checkpoint(TRUNCATE);")
+        // Sidecars can appear after open, so protection is re-applied on the way out.
+        _ = try? StoreProtection.apply(toDatabaseAt: url)
     }
 
     /// Close early. Idempotent, and safe to call before deinit.
@@ -116,6 +127,41 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         }
         handle?.close()
         handle = nil
+    }
+
+    // MARK: Integrity
+
+    /// `PRAGMA quick_check`: a structural check of every page, cheap enough to run on
+    /// every open for a database this size.
+    ///
+    /// Without it, corruption surfaced as a scatter of decode failures, or not at all
+    /// until the numbers were quietly wrong. A file that is not a SQLite database at
+    /// all fails here too, since preparing any statement against it reports so.
+    private static func checkIntegrity(_ db: OpaquePointer) throws {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "PRAGMA quick_check;", -1, &statement, nil) == SQLITE_OK
+        else {
+            throw StoreError.corruptDatabase(errorMessage(db))
+        }
+        defer { sqlite3_finalize(statement) }
+
+        var problems: [String] = []
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            if let text = sqlite3_column_text(statement, 0) {
+                let line = String(cString: text)
+                if line != "ok", problems.count < 5 {
+                    problems.append(line)
+                }
+            }
+            result = sqlite3_step(statement)
+        }
+        guard result == SQLITE_DONE else {
+            throw StoreError.corruptDatabase(errorMessage(db))
+        }
+        guard problems.isEmpty else {
+            throw StoreError.corruptDatabase(problems.joined(separator: "; "))
+        }
     }
 
     // MARK: Schema

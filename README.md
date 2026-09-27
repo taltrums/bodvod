@@ -11,8 +11,8 @@ commercial app can't.
 
 Early. This repository contains **the domain model, exercise catalog, strength
 maths, recovery model, progression engine, workout generator, personal records,
-persistence, a SwiftUI interface, and an iOS app target**. The watchOS app and
-encryption at rest are not implemented yet.
+persistence, encrypted backups, a SwiftUI interface, and an iOS app target**. The
+watchOS app is not implemented yet.
 
 What's here:
 
@@ -45,13 +45,17 @@ What's here:
   work survives quitting
 - Export and import as readable JSON, so you can move your history to another
   device or restore it after reinstalling — a file you own, no cloud, no account
-- A test harness and 204 test cases covering the model, catalog integrity, the
+- Encrypted `.bodvod` backups (AES-GCM, key in the Keychain) with a written-down
+  recovery key, an optional Face ID lock that also hides the app-switcher snapshot,
+  iOS Data Protection on the database and its sidecars, and an integrity check on
+  every open — see [SECURITY.md](docs/SECURITY.md)
+- A test harness and 213 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **204 cases / 6881 assertions**.
+`make test` passes **213 cases / 6948 assertions**.
 
-Not implemented yet: encryption at rest and the watchOS app target.
+Not implemented yet: the watchOS app target.
 
 ## Building
 

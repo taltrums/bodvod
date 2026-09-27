@@ -19,6 +19,9 @@ public struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
                 header
+                if let problem = model.storageUnavailableReason {
+                    NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+                }
                 if let error = model.catalogError {
                     NoticeBanner(
                         text: "Catalog failed to load: \(error)",

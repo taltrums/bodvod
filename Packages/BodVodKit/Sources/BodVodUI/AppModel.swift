@@ -69,6 +69,12 @@ public final class AppModel {
     /// debug than one that can say why.
     public let catalogError: String?
 
+    /// Why the on-disk store could not be opened, when the host had to fall back to
+    /// memory. Shown on every screen that logs work, because in this state nothing
+    /// logged will survive quitting — the one thing a training log must never do
+    /// quietly.
+    public let storageUnavailableReason: String?
+
     /// Where history lives. `any WorkoutStore` rather than a concrete type so this
     /// target never learns whether that is SQLite, memory, or something later —
     /// which is also why `BodVodUI` does not depend on `BodVodStore`.
@@ -131,12 +137,14 @@ public final class AppModel {
         store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
                                            bodyweightKg: 78),
-        asOf: Date = SampleData.reference
+        asOf: Date = SampleData.reference,
+        storageUnavailableReason: String? = nil
     ) {
         let result = ExerciseCatalog.bundledResult
         catalog = result.catalog
         catalogError = result.error
         self.store = store
+        self.storageUnavailableReason = storageUnavailableReason
 
         self.profile = profile
         self.asOf = asOf

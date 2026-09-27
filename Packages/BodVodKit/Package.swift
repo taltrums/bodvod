@@ -1,9 +1,9 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// BodVodKit deliberately has ZERO external dependencies.
-// Only Apple-shipped frameworks are used, so there is no third-party
-// supply chain to audit, pin, or trust. See docs/SECURITY.md.
+// BodVodKit has no external Swift package dependencies. App code uses
+// Apple-shipped frameworks; bundled exercise illustrations are static assets
+// with their license included in Sources/BodVodUI/Resources/ExerciseGuides.
 let package = Package(
     name: "BodVodKit",
     platforms: [
@@ -51,6 +51,7 @@ let package = Package(
         .target(
             name: "BodVodUI",
             dependencies: ["BodVodCore"],
+            resources: [.copy("Resources/ExerciseGuides")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // A runnable macOS host for BodVodUI. The iOS host lives in the root

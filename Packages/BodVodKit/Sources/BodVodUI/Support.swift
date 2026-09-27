@@ -2,17 +2,9 @@ import SwiftUI
 
 /// Where to point people who want to support the app.
 ///
-/// The link lives here and nowhere else, so changing the handle is one edit.
-///
-/// **This is the only outbound link in the entire package**, and it matters that it
-/// stays that way. `BodVodCore` still makes no network requests of any kind — this
-/// hands off to the system browser on an explicit tap, which is a different thing
-/// from the app connecting to anything. Nothing is sent: no identifier, no training
-/// data, no analytics. The donation host learns your IP because your *browser* asked
-/// it for a page, exactly as it would if you typed the address yourself.
-///
-/// See `docs/SECURITY.md`, which is worded to match this precisely rather than
-/// claiming an absolute the code no longer honours.
+/// The donation link in Settings. Exercise guides have a separate source-attribution
+/// link; both open in the system browser only after an explicit tap. The app itself
+/// makes no network requests.
 public enum Support {
     /// The donation page. Confirmed reachable (HTTP 200) before being committed.
     ///

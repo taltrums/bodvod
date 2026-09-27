@@ -102,11 +102,12 @@ struct OnboardingView: View {
                   "Every set tires the muscles it works, and that fatigue fades on a "
                     + "timer. Tired muscles are steered away from, not banned.")
             point("chart.bar", "Weekly volume",
-                  "Each muscle needs a minimum number of sets a week. Whatever is still "
-                    + "owed comes first.")
+                  "Each muscle needs a minimum number of sets a week, shared across the "
+                    + "sessions you train. Whatever is still owed comes first.")
             point("battery.50percent", "How you feel",
-                  "One optional question a day. Say you feel rough and the plan gets "
-                    + "easier; mark a rest day and there is no plan at all.")
+                  "One optional question a day. Say you feel rough and you get fewer sets, "
+                    + "each a rep further from failure; mark a rest day and there is no "
+                    + "plan at all.")
             point("scope", "Focus",
                   "Pick Push, Legs, Chest and so on for a session, or leave it on Auto.")
             point("info.circle", "Tap ⓘ anywhere",

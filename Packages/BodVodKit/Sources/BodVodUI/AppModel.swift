@@ -796,6 +796,13 @@ public final class AppModel {
 
     // MARK: Summary figures
 
+    /// The reps in reserve every set is aiming for today: the goal's target, plus the
+    /// extra rep a rough or wrecked self-report adds. The rest timer compares logged
+    /// sets against this.
+    public var todaysTargetRIR: Double {
+        profile.goal.targetRIR + (profile.readiness(on: asOf)?.rirIncrease ?? 0)
+    }
+
     /// Muscles below their minimum effective volume, worst deficit first. The
     /// generator's hunger signal, shown directly.
     public var underTrained: [MuscleReadout] {

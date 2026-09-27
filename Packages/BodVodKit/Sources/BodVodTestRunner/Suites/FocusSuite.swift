@@ -262,17 +262,21 @@ let focusSuite = TestSuite(
         // MARK: - Suggestion
 
         TestCase("the suggested split rotates away from what was just trained") { t in
-            let afterPull = suggestion(history: [
+            // Six days a week, so the suggestion chooses between push, pull, and legs.
+            let sixDays = UserProfile(daysPerWeek: 6)
+            let afterPull = suggestion(profile: sixDays, history: [
                 focusSession(pullDay, at: focusDaysAgo(1)),
                 focusSession(legDay, at: focusDaysAgo(2)),
             ])
             t.expectEqual(afterPull?.focus, .push, "pull yesterday, legs the day before")
 
-            let afterPush = suggestion(history: [focusSession(pushDay, at: focusDaysAgo(1))])
+            let afterPush = suggestion(
+                profile: sixDays, history: [focusSession(pushDay, at: focusDaysAgo(1))]
+            )
             t.expect(afterPush != nil, "something is suggested")
             t.expect(afterPush?.focus != .push, "not push the day after push")
 
-            let afterLegs = suggestion(history: [
+            let afterLegs = suggestion(profile: sixDays, history: [
                 focusSession(legDay, at: focusDaysAgo(1)),
                 focusSession(pushDay, at: focusDaysAgo(2)),
             ])
@@ -286,7 +290,7 @@ let focusSuite = TestSuite(
         TestCase("the suggestion ignores muscles excluded for injury") { t in
             // With every push muscle excluded there is nothing to suggest pushing.
             let profile = UserProfile(
-                excludedMuscles: WorkoutFocus.push.muscles ?? []
+                daysPerWeek: 6, excludedMuscles: WorkoutFocus.push.muscles ?? []
             )
             let suggested = suggestion(profile: profile)
             t.expect(suggested != nil, "pull or legs is still suggested")

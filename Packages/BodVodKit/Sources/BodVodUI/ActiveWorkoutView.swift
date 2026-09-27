@@ -13,6 +13,8 @@ public struct ActiveWorkoutView: View {
 
     /// When the current rest period ends. Drives the countdown.
     @State private var restEndsAt: Date?
+    /// Why the current rest is longer than prescribed, when it is.
+    @State private var restNote: String?
     @State private var isFinishing = false
     /// Discard is armed by the first tap and committed by the second.
     @State private var isConfirmingDiscard = false
@@ -32,7 +34,9 @@ public struct ActiveWorkoutView: View {
                 if let session = model.activeSession {
                     header(session)
                     if let restEndsAt {
-                        RestTimer(endsAt: restEndsAt) { self.restEndsAt = nil }
+                        RestTimer(endsAt: restEndsAt, note: restNote) {
+                            self.restEndsAt = nil
+                        }
                     }
                     ForEach(session.orderedEntries) { entry in
                         entryCard(entry)
@@ -201,8 +205,20 @@ public struct ActiveWorkoutView: View {
                             model.uncompleteSet(setID: record.id, inEntry: entry.id)
                         } else {
                             model.completeSet(setID: record.id, inEntry: entry.id)
-                            startRest(seconds: entry.targetRestSeconds
-                                ?? exercise?.defaultRestSeconds ?? 120)
+                            let prescribed = entry.targetRestSeconds
+                                ?? exercise?.defaultRestSeconds ?? 120
+                            let seconds = RestAdvice.seconds(
+                                prescribed: prescribed,
+                                loggedRIR: record.rir,
+                                targetRIR: model.todaysTargetRIR
+                            )
+                            startRest(
+                                seconds: seconds,
+                                note: seconds > prescribed
+                                    ? "Longer than planned: that set was closer to failure "
+                                        + "than your target."
+                                    : nil
+                            )
                         }
                     }
                 )
@@ -296,10 +312,11 @@ public struct ActiveWorkoutView: View {
         }
     }
 
-    private func startRest(seconds: Int) {
+    private func startRest(seconds: Int, note: String? = nil) {
         // Counted from the real clock: a rest timer that follows `asOf` would not
         // tick, and this is the one thing on screen that must run in real time.
         restEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
+        restNote = note
     }
 
     // MARK: Finishing
@@ -529,6 +546,8 @@ struct RestTimer: View {
     @Environment(\.colorScheme) private var scheme
 
     let endsAt: Date
+    /// Why this rest is longer than prescribed, when it is.
+    var note: String?
     let onDismiss: () -> Void
 
     var body: some View {
@@ -547,6 +566,12 @@ struct RestTimer: View {
                         .font(.system(size: 20, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    if let note, remaining > 0 {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer()
                 Button("Skip") { onDismiss() }

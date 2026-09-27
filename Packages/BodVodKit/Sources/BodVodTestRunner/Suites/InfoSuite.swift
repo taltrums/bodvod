@@ -136,6 +136,27 @@ let infoSuite = TestSuite(
                 text.contains("\(wrecked.workingSetReduction) fewer"),
                 "and its real set reduction"
             )
+            t.expect(text.contains("more rep in reserve"), "and its extra rep in reserve")
+        },
+
+        TestCase("sessions per week explains the shares and the split it will suggest") { t in
+            for days in [1, 3, 4, 6] {
+                let profile = UserProfile(daysPerWeek: days)
+                let text = explanation(.trainingDays, profile: profile).allText
+                let mev = VolumeLandmarks.landmarks(for: .quads, experience: .intermediate).mev
+                let share = WorkoutGenerator.sessionShare(
+                    deficit: mev, minimum: mev, daysPerWeek: days
+                )
+                t.expect(
+                    text.contains(
+                        "about \(share.formatted(.number.precision(.fractionLength(0)))) sets"
+                    ),
+                    "\(days) a week shows the generator's own share"
+                )
+                let options = WorkoutGenerator.suggestableFoci(daysPerWeek: days)
+                    .map(\.displayName).joined(separator: ", ")
+                t.expect(text.contains(options), "\(days) a week names the split it suggests")
+            }
         },
     ]
 )

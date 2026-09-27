@@ -112,6 +112,16 @@ public struct SettingsView: View {
                         set: { model.profile.goal = $0 }
                     ), options: TrainingGoal.allCases) { $0.displayName }
 
+                    if model.profile.goal == .fatLoss {
+                        Text(
+                            "Workouts focus on time-efficient strength training to help "
+                                + "preserve muscle. Nutrition and daily activity also "
+                                + "contribute to fat loss."
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    }
+
                     picker("Experience", selection: Binding(
                         get: { model.profile.experience },
                         set: { model.profile.experience = $0 }

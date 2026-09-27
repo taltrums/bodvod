@@ -44,7 +44,7 @@ What's here:
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **156 cases / 5963 assertions**.
+`make test` passes **190 cases / 6657 assertions**.
 
 Not implemented yet: encryption at rest and the watchOS app target.
 

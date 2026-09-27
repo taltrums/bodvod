@@ -6,6 +6,7 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
     case strength
     case hypertrophy
     case endurance
+    case fatLoss = "fat_loss"
     case generalFitness = "general_fitness"
 
     public var displayName: String {
@@ -13,6 +14,7 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         case .strength: "Strength"
         case .hypertrophy: "Muscle Growth"
         case .endurance: "Endurance"
+        case .fatLoss: "Fat Loss"
         case .generalFitness: "General Fitness"
         }
     }
@@ -23,6 +25,9 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         case .strength: RepRange(min: 3, max: 6)
         case .hypertrophy: RepRange(min: 6, max: 12)
         case .endurance: RepRange(min: 12, max: 20)
+        // Moderate resistance-training ranges support muscle retention without
+        // chasing fatigue with high-rep circuits.
+        case .fatLoss: RepRange(min: 8, max: 12)
         case .generalFitness: RepRange(min: 8, max: 12)
         }
     }
@@ -37,6 +42,7 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         case .strength: 2.5
         case .hypertrophy: 1.5
         case .endurance: 2.0
+        case .fatLoss: 2.0
         case .generalFitness: 2.0
         }
     }
@@ -58,6 +64,9 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         // Higher-rep work on machines and cables is easier to take near failure
         // without technique becoming the limiter.
         case .endurance: 0.35
+        // Favor efficient multi-joint lifts while retaining room for useful
+        // accessories and the volume muscles need.
+        case .fatLoss: 0.75
         case .generalFitness: 0.6
         }
     }
@@ -68,6 +77,7 @@ public enum TrainingGoal: String, CaseIterable, Codable, Sendable {
         case .strength: 1.3
         case .hypertrophy: 1.0
         case .endurance: 0.7
+        case .fatLoss: 0.85
         case .generalFitness: 1.0
         }
     }

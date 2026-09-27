@@ -30,6 +30,21 @@ let modelSuite = TestSuite(
             t.expectGreater(large, small, "quads should out-last biceps")
         },
 
+        TestCase("fat-loss goal is available and persists in the profile") { t in
+            let goal = TrainingGoal.fatLoss
+            t.expect(TrainingGoal.allCases.contains(goal), "goal picker includes fat loss")
+            t.expectEqual(goal.rawValue, "fat_loss", "stable saved value")
+            t.expectEqual(goal.displayName, "Fat Loss")
+            t.expectEqual(goal.preferredRepRange, RepRange(min: 8, max: 12))
+            t.expectClose(goal.targetRIR, 2.0)
+            t.expectClose(goal.compoundPreference, 0.75)
+            t.expectClose(goal.restMultiplier, 0.85)
+
+            let encoded = try JSONEncoder().encode(UserProfile(goal: goal))
+            let restored = try JSONDecoder().decode(UserProfile.self, from: encoded)
+            t.expectEqual(restored.goal, goal, "profile round-trip")
+        },
+
         TestCase("every equipment case has a name and category") { t in
             for equipment in Equipment.allCases {
                 t.expect(

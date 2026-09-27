@@ -43,11 +43,11 @@ What's here:
   work survives quitting
 - Export and import as readable JSON, so you can move your history to another
   device or restore it after reinstalling — a file you own, no cloud, no account
-- A test harness and 156 test cases covering the model, catalog integrity, the
+- A test harness and 190 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **156 cases / 5963 assertions**.
+`make test` passes **190 cases / 6584 assertions**.
 
 Not implemented yet: encryption at rest and the watchOS app target.
 

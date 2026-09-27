@@ -27,7 +27,16 @@ public struct GeneratedWorkout: Sendable {
     /// Anything the user should know about how this was built.
     public let notes: [String]
 
+    /// What the session was asked to concentrate on. `.auto` when nothing was.
+    public let focus: WorkoutFocus
+
     public var isEmpty: Bool { picks.isEmpty }
+
+    /// The session's name: the focus when one was chosen ("Push", "Chest"),
+    /// otherwise worked out from what the picks train.
+    public var title: String {
+        focus == .auto ? Self.title(for: picks) : focus.displayName
+    }
 
     /// Turn the plan into a loggable session: prescribed sets, none completed.
     ///
@@ -37,7 +46,7 @@ public struct GeneratedWorkout: Sendable {
     public func session(bodyweightKg: Double? = nil, title: String = "") -> WorkoutSession {
         WorkoutSession(
             startedAt: generatedAt,
-            title: title.isEmpty ? Self.title(for: picks) : title,
+            title: title.isEmpty ? self.title : title,
             entries: picks.enumerated().map { index, pick in
                 ExerciseEntry(
                     exerciseID: pick.exercise.id,
@@ -108,6 +117,24 @@ public enum WorkoutGenerator {
     /// prescription or bypass any of the generator's constraints.
     private static let localAIPreferenceBonus = 0.08
 
+    /// Most direct sets one muscle gets in a single focused session.
+    ///
+    /// Only applies when a focus narrows the pool. An unfocused session spreads
+    /// itself across the body on its own, but an arms day has nothing else to spend
+    /// the budget on, and without a ceiling a long one hands you twenty sets of
+    /// curls. Around ten hard sets per muscle per session is where extra sets mostly
+    /// buy fatigue rather than growth, so the generator stops there and says so.
+    public static let focusedSessionSetCap = 10.0
+
+    /// Full-body balance: a strong pull toward a half of the body not yet trained
+    /// this session, and a light one toward the half that is behind.
+    private static let fullBodyMissingHalfBonus = 0.3
+    private static let fullBodyTrailingHalfBonus = 0.1
+
+    /// The splits ``suggestedFocus(profile:history:catalog:recovery:asOf:)`` chooses
+    /// between.
+    public static let suggestableFoci: [WorkoutFocus] = [.push, .pull, .legs]
+
     // MARK: Generate
 
     public static func generate(
@@ -116,6 +143,7 @@ public enum WorkoutGenerator {
         catalog: ExerciseCatalog,
         recovery: RecoveryProfile = .default,
         asOf date: Date,
+        focus: WorkoutFocus = .auto,
         aiPreferredExerciseIDs: Set<String> = []
     ) -> GeneratedWorkout {
         let readiness = profile.readiness(on: date)
@@ -135,7 +163,7 @@ public enum WorkoutGenerator {
             return GeneratedWorkout(
                 generatedAt: date, picks: [], estimatedMinutes: 0,
                 budgetMinutes: profile.sessionMinutes,
-                unmetDeficits: [], notes: restNotes
+                unmetDeficits: [], notes: restNotes, focus: focus
             )
         }
 
@@ -162,17 +190,26 @@ public enum WorkoutGenerator {
         // Pattern usage over the trailing week, mutated as picks are made.
         var axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
 
-        let candidates = catalog.exercises.filter { profile.permits($0) }
+        let permitted = catalog.exercises.filter { profile.permits($0) }
+        let candidates = permitted.filter { focus.includes($0) }
         var notes: [String] = []
+
+        if focus != .auto {
+            notes.append("Focus: \(focus.displayName) — \(focus.summary.lowercased()).")
+        }
 
         if candidates.isEmpty {
             notes.append(
-                "No exercises match your equipment, exclusions, and experience level."
+                permitted.isEmpty || !focus.narrowsSelection
+                    ? "No exercises match your equipment, exclusions, and experience level."
+                    : "No \(focus.displayName.lowercased()) exercises match your equipment, "
+                        + "exclusions, and experience level. Try another focus, or Auto."
             )
             return GeneratedWorkout(
                 generatedAt: date, picks: [], estimatedMinutes: 0,
                 budgetMinutes: profile.sessionMinutes,
-                unmetDeficits: sortedDeficits(owed), notes: notes
+                unmetDeficits: sortedDeficits(owed, within: focus), notes: notes,
+                focus: focus
             )
         }
 
@@ -183,9 +220,27 @@ public enum WorkoutGenerator {
         var usedSeconds: Double = 0
         var chosen = Set<String>()
         var chosenPatterns: [MovementPattern: Int] = [:]
+        // Direct sets per primary muscle this session, for the focused-session cap.
+        var sessionPrimarySets: [Muscle: Double] = [:]
+        // Picks per half of the body, for full-body balance.
+        var upperPicks = 0
+        var lowerPicks = 0
+        // True when the loop ended because nothing eligible was left, rather than
+        // because nothing left would fit in the time.
+        var ranOutOfCandidates = false
 
         while picks.count < maximumExercises {
             var best: (pick: WorkoutPick, seconds: Double, selectionScore: Double)?
+            var skippedForTime = false
+
+            // Full body is a promise, so once the session has started, a half of the
+            // body with nothing in it yet takes the next pick outright whenever
+            // anything from it fits. A score bonus alone cannot keep that promise:
+            // the day after a heavy leg session, fresh and owed upper-body work
+            // outscores tired, paid-off legs by more than any sensible bonus.
+            let needsUpper = focus == .fullBody && !picks.isEmpty && upperPicks == 0
+            let needsLower = focus == .fullBody && !picks.isEmpty && lowerPicks == 0
+            var bestFillingHalf: (pick: WorkoutPick, seconds: Double, selectionScore: Double)?
 
             for exercise in candidates where !chosen.contains(exercise.id) {
                 let score = score(
@@ -206,12 +261,27 @@ public enum WorkoutGenerator {
                 let prescription = readinessAdjusted(
                     basePrescription, report: readiness
                 )
+
+                // A narrow focus has nowhere else to spend the budget, so stop a
+                // muscle at the per-session ceiling instead of stacking more of it.
+                if focus.narrowsSelection,
+                   exercise.primaryMuscles.contains(where: {
+                       (sessionPrimarySets[$0] ?? 0) + Double(prescription.sets)
+                           > focusedSessionSetCap
+                   })
+                {
+                    continue
+                }
+
                 let seconds = TimeBudget.seconds(for: prescription, exercise: exercise)
 
                 // Must fit, unless nothing has been picked yet — one exercise that
                 // overruns beats handing back an empty session.
                 let fits = usedSeconds + seconds <= allowance
-                guard fits || picks.isEmpty else { continue }
+                guard fits || picks.isEmpty else {
+                    skippedForTime = true
+                    continue
+                }
 
                 let candidate = WorkoutPick(
                     exercise: exercise,
@@ -223,13 +293,35 @@ public enum WorkoutGenerator {
                 let selectionScore = score.total
                     + (aiPreferredExerciseIDs.contains(exercise.id)
                         ? localAIPreferenceBonus : 0)
+                    + (focus == .fullBody
+                        ? fullBodyBalanceBonus(
+                            for: exercise, upperPicks: upperPicks, lowerPicks: lowerPicks
+                        )
+                        : 0)
 
                 if best == nil || selectionScore > best!.selectionScore {
                     best = (pick: candidate, seconds: seconds, selectionScore: selectionScore)
                 }
+
+                if needsUpper || needsLower {
+                    let isUpper = WorkoutFocus.isUpperBody(exercise)
+                    let isLower = WorkoutFocus.isLowerBody(exercise)
+                    let fillsHalf = (needsUpper && isUpper && !isLower)
+                        || (needsLower && isLower && !isUpper)
+                    if fillsHalf,
+                       bestFillingHalf == nil || selectionScore > bestFillingHalf!.selectionScore
+                    {
+                        bestFillingHalf = (
+                            pick: candidate, seconds: seconds, selectionScore: selectionScore
+                        )
+                    }
+                }
             }
 
-            guard let winner = best else { break }
+            guard let winner = bestFillingHalf ?? best else {
+                ranOutOfCandidates = !skippedForTime
+                break
+            }
 
             picks.append(winner.pick)
             chosen.insert(winner.pick.exercise.id)
@@ -245,15 +337,30 @@ public enum WorkoutGenerator {
             }
             axisCounts[winner.pick.exercise.pattern.axis, default: 0] += credited
             chosenPatterns[winner.pick.exercise.pattern, default: 0] += 1
+            for muscle in winner.pick.exercise.primaryMuscles {
+                sessionPrimarySets[muscle, default: 0] += credited
+            }
+            let isUpper = WorkoutFocus.isUpperBody(winner.pick.exercise)
+            let isLower = WorkoutFocus.isLowerBody(winner.pick.exercise)
+            if isUpper, !isLower { upperPicks += 1 }
+            if isLower, !isUpper { lowerPicks += 1 }
 
             // Stop once the budget is genuinely full.
             if usedSeconds >= budgetSeconds { break }
         }
 
-        if picks.count < minimumExercises, !picks.isEmpty {
+        let focusExhausted = focus.narrowsSelection && ranOutOfCandidates
+        if picks.count < minimumExercises, !picks.isEmpty, !focusExhausted {
             notes.append(
                 "Only \(picks.count) exercise\(picks.count == 1 ? "" : "s") fit in "
                     + "\(profile.sessionMinutes) minutes. A longer session would cover more."
+            )
+        }
+        if focusExhausted, !picks.isEmpty, usedSeconds < budgetSeconds {
+            notes.append(
+                "Stopped at \(picks.count) exercise\(picks.count == 1 ? "" : "s"): more "
+                    + "\(focus.displayName.lowercased()) work would only stack sets onto "
+                    + "muscles that already have plenty today."
             )
         }
         if picks.count == maximumExercises {
@@ -288,7 +395,7 @@ public enum WorkoutGenerator {
             )
         }
 
-        let remaining = sortedDeficits(owed)
+        let remaining = sortedDeficits(owed, within: focus)
         if !remaining.isEmpty {
             let worst = remaining.prefix(3)
                 .map { "\($0.muscle.displayName) (\($0.setsShort.rounded(.up).formatted(.number.precision(.fractionLength(0)))) short)" }
@@ -302,7 +409,8 @@ public enum WorkoutGenerator {
             estimatedMinutes: usedSeconds / 60,
             budgetMinutes: profile.sessionMinutes,
             unmetDeficits: remaining,
-            notes: notes
+            notes: notes,
+            focus: focus
         )
     }
 
@@ -315,6 +423,7 @@ public enum WorkoutGenerator {
         catalog: ExerciseCatalog,
         recovery: RecoveryProfile = .default,
         asOf date: Date,
+        focus: WorkoutFocus = .auto,
         excluding exerciseIDs: Set<String> = [],
         limit: Int = 32
     ) -> [Exercise] {
@@ -341,7 +450,7 @@ public enum WorkoutGenerator {
 
         let axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
         let candidates = catalog.exercises.filter {
-            profile.permits($0) && !exerciseIDs.contains($0.id)
+            profile.permits($0) && focus.includes($0) && !exerciseIDs.contains($0.id)
         }
 
         let scored = candidates.map { exercise in
@@ -369,6 +478,85 @@ public enum WorkoutGenerator {
             }
             .prefix(min(max(limit, 0), 32))
             .map(\.exercise)
+    }
+
+    // MARK: Focus suggestion
+
+    /// Which split day to train, for someone who has not picked one.
+    ///
+    /// Scores Push, Pull, and Legs by how recovered each muscle is *times* how much
+    /// of its weekly minimum is still owed, averaged over the focus's muscles. That
+    /// makes the answer rotate on its own: yesterday's pull day leaves back and
+    /// biceps tired and partly paid off, which hands today to push or legs.
+    ///
+    /// Owed volume is measured as a fraction of each muscle's minimum rather than in
+    /// sets, and the score is an average rather than a sum — otherwise the focus
+    /// with the most or the largest muscles would win on size alone. Returns `nil` on
+    /// a declared rest day, or when nothing is meaningfully owed or recovered.
+    public static func suggestedFocus(
+        profile: UserProfile,
+        history: [WorkoutSession],
+        catalog: ExerciseCatalog,
+        recovery: RecoveryProfile = .default,
+        asOf date: Date
+    ) -> FocusSuggestion? {
+        guard profile.readiness(on: date)?.isRestDay != true else { return nil }
+
+        let fatigue = FatigueModel.state(
+            at: date,
+            sessions: history,
+            catalog: catalog,
+            recovery: recovery,
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
+        )
+        let weeklyVolume = VolumeAccounting.trailingWeek(
+            sessions: history, catalog: catalog, endingAt: date
+        )
+
+        var best: (
+            focus: WorkoutFocus, score: Double,
+            muscle: Muscle, short: Double, readiness: Double
+        )?
+
+        for focus in suggestableFoci {
+            let muscles = (focus.muscles ?? []).subtracting(profile.excludedMuscles)
+            guard !muscles.isEmpty else { continue }
+
+            var total = 0.0
+            var lead: (muscle: Muscle, value: Double, short: Double, readiness: Double)?
+            // Display order, so ties resolve the same way every time.
+            for muscle in Muscle.displayOrdered where muscles.contains(muscle) {
+                let landmarks = VolumeLandmarks.landmarks(
+                    for: muscle, experience: profile.experience
+                )
+                let short = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
+                let owedFraction = landmarks.mev > 0 ? min(short / landmarks.mev, 1) : 0
+                let readiness = fatigue.readiness(for: muscle)
+                let value = readiness * owedFraction
+                total += value
+                if value > (lead?.value ?? 0) {
+                    lead = (muscle: muscle, value: value, short: short, readiness: readiness)
+                }
+            }
+
+            let score = total / Double(muscles.count)
+            if let lead, score > (best?.score ?? 0) {
+                best = (
+                    focus: focus, score: score,
+                    muscle: lead.muscle, short: lead.short, readiness: lead.readiness
+                )
+            }
+        }
+
+        guard let winner = best, winner.score >= 0.05 else { return nil }
+
+        let percent = Int((winner.readiness * 100).rounded())
+        let sets = winner.short.rounded(.up).formatted(.number.precision(.fractionLength(0)))
+        return FocusSuggestion(
+            focus: winner.focus,
+            reason: "\(winner.muscle.displayName) is \(percent)% recovered and "
+                + "\(sets) sets under this week's minimum."
+        )
     }
 
     /// Apply the explicit low-readiness volume adjustment after progression has
@@ -635,11 +823,29 @@ public enum WorkoutGenerator {
         return counts
     }
 
+    /// Selection bonus that keeps a full-body session from drifting into one half.
+    private static func fullBodyBalanceBonus(
+        for exercise: Exercise, upperPicks: Int, lowerPicks: Int
+    ) -> Double {
+        let isUpper = WorkoutFocus.isUpperBody(exercise)
+        let isLower = WorkoutFocus.isLowerBody(exercise)
+        // Core work, mixed lifts, and exercises that count as both balance nothing.
+        guard isUpper != isLower else { return 0 }
+        let mine = isUpper ? upperPicks : lowerPicks
+        let other = isUpper ? lowerPicks : upperPicks
+        if mine == 0 { return fullBodyMissingHalfBonus }
+        return mine < other ? fullBodyTrailingHalfBonus : 0
+    }
+
+    /// Muscles still owed at least a set, worst first. A narrowing focus reports
+    /// only its own muscles: legs going untrained on a push day is the plan, not a
+    /// shortfall of this session.
     private static func sortedDeficits(
-        _ owed: [Muscle: Double]
+        _ owed: [Muscle: Double],
+        within focus: WorkoutFocus = .auto
     ) -> [(muscle: Muscle, setsShort: Double)] {
         owed
-            .filter { $0.value >= 1 }
+            .filter { $0.value >= 1 && (focus.muscles?.contains($0.key) ?? true) }
             .map { (muscle: $0.key, setsShort: $0.value) }
             .sorted { ($0.setsShort, $0.muscle.rawValue) > ($1.setsShort, $1.muscle.rawValue) }
     }

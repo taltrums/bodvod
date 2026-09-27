@@ -34,6 +34,8 @@ What's here:
 - A workout generator that scores candidates on volume deficit, freshness, pattern
   balance, goal fit, novelty, and efficiency, fits them to your session length, and
   explains every pick
+- A session focus — Push, Pull, Legs, Upper, Lower, Full Body, or a single body
+  part — or Auto, which suggests the split day your recovery and weekly volume point to
 - Optional on-device workout personalization through Apple's Foundation Models on
   compatible iPhones; the existing deterministic generator remains the fallback and
   controls exercise eligibility, recovery, time, and every prescription
@@ -43,11 +45,11 @@ What's here:
   work survives quitting
 - Export and import as readable JSON, so you can move your history to another
   device or restore it after reinstalling — a file you own, no cloud, no account
-- A test harness and 192 test cases covering the model, catalog integrity, the
+- A test harness and 204 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **192 cases / 6671 assertions**.
+`make test` passes **204 cases / 6881 assertions**.
 
 Not implemented yet: encryption at rest and the watchOS app target.
 

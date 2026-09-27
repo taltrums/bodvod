@@ -578,6 +578,43 @@ therefore exercises and rep targets with the loads left to you.
 per-style setup cost. Unmet deficits are **reported**, never silently dropped — a
 generator that quietly omits work reads as "you are covered" when you are not.
 
+### Focus
+
+`Model/WorkoutFocus.swift`. The Today screen offers **Auto** (the default) plus
+Push, Pull, Legs, Upper, Lower, Full Body, and the single body parts Chest, Back,
+Shoulders, Arms, and Core. Auto is the generator exactly as described above. Every
+other focus except Full Body is a **hard filter** on the candidate pool, like
+`permits`, not a score: an exercise qualifies only when *all* of its primary muscles
+belong to the focus. Choosing among what qualifies is unchanged — recovery, deficits,
+pattern variety, and goal fit still decide which chest exercises you get and how heavy.
+
+- **Primaries only.** Nearly every press lists triceps and front delts as
+  secondaries, so testing secondaries would push a bench press off a chest day.
+- **All primaries.** A close-grip bench press (triceps and chest) is push work but
+  neither a chest-only nor an arms-only exercise; a burpee (quads and chest) belongs
+  to nothing narrower than Full Body.
+- **Lower back is in both Pull and Legs**, so rack pulls land on pull day and
+  deadlifts on leg day. Lower is Legs plus core.
+- **A narrow focus caps each muscle at 10 direct sets per session**
+  (`focusedSessionSetCap`). An unfocused session spreads across the body on its own;
+  an arms day has nothing else to spend a long budget on and would otherwise hand
+  you twenty sets of curls. When the cap, rather than the clock, ends a session, the
+  notes say so.
+- **Full Body is a promise, not a bias.** Once a session has started, a half of the
+  body with nothing in it takes the next pick outright if anything from it fits. A
+  score bonus alone could not keep that promise: the day after heavy legs, fresh and
+  owed upper-body work outscores tired, paid-off legs by more than any sensible bonus.
+- **Shortfalls are reported within the focus.** Legs going untrained on a push day is
+  the plan, not something the session failed to cover.
+
+While the focus is Auto, `WorkoutGenerator.suggestedFocus` offers a split day: Push,
+Pull, or Legs, scored by each muscle's recovery times the fraction of its weekly
+minimum still owed, averaged over the focus. It rotates on its own — yesterday's pull
+day leaves back and biceps tired and partly paid off, which hands today to push or
+legs. Fractions and an average rather than sets and a sum, or the focus with the most
+or the largest muscles would win on size alone. It is only ever a suggestion; nothing
+changes until you tap it. The focus is chosen per session and not saved.
+
 ## Testing
 
 `swift test` cannot run — the Command Line Tools toolchain ships neither `XCTest`

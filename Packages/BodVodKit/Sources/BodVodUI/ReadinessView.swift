@@ -31,9 +31,12 @@ struct ReadinessRow: View {
 
     private var prompt: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("How do you feel today?")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text("How do you feel today?")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                InfoButton(topic: .readiness)
+            }
             Text(
                 "The app can only see what you lifted. It has no idea whether you slept, "
                     + "or whether you are coming down with something — so if today is "
@@ -57,9 +60,12 @@ struct ReadinessRow: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("How do you feel today?")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text("How do you feel today?")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                InfoButton(topic: .readiness)
+            }
 
             // Five discrete choices rather than a slider: "wrecked" and "rough" are
             // different answers, not different points on a continuum, and a labelled

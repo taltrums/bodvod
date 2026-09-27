@@ -339,6 +339,32 @@ derived views. It recomputes **wholesale** on any input change rather than
 invalidating selectively — the engine is pure functions over a few dozen sessions,
 so it is cheap, and wholesale means there is no cache-invalidation bug to have.
 
+### Every number explains itself
+
+Each metric on screen has an ⓘ beside it (`BodVodUI/MetricInfo.swift`), and Settings →
+How BodVod works lists all of them. The explanations live in
+`BodVodCore/Guide/InfoLibrary.swift` rather than the UI, and are **built from the
+engine's own constants and the user's profile** — the deload threshold is
+`Deload.systemicFatigueThreshold`, the landmarks are the ones for your experience level,
+the half-lives are at your recovery scale. A help screen that says "halves every 36
+hours" while the model uses 30 would teach people to trust a number they cannot check,
+so `Suites/InfoSuite.swift` fails if an explanation stops quoting the engine, or if a
+topic is missing from the guide.
+
+One ⓘ per card, not per line: the progression explanation on each exercise card links
+on to RIR, rest, loading, and the estimated max, rather than scattering five icons
+across every card.
+
+### The first-launch introduction
+
+`BodVodUI/Onboarding.swift`, five pages, shown once per install and replayable from
+Settings: what the app does, how the plan is made, what to log, **how backups and the
+recovery key work**, and the optional app lock. The recovery key is explained up front
+rather than discovered in Settings, because the moment someone needs it is after the
+phone is already gone — the page offers to show the key there and then. The
+introduction is held back while the app is locked, so it never appears over the lock
+screen.
+
 ### Why the recovery screen is a grid, not a body
 
 An anatomical silhouette would look better and lie more. It implies a spatial

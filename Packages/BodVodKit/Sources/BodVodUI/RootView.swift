@@ -13,6 +13,9 @@ public struct RootView: View {
     @State private var model: AppModel
     @State private var tab: Tab = .today
     @State private var lock = AppLock()
+    /// The first-launch introduction. Held back while the app is locked, so it never
+    /// appears on top of the lock screen.
+    @State private var showsIntroduction = !Onboarding.isComplete
 
     enum Tab: String, Hashable, CaseIterable {
         case today, workout, recovery, volume, catalog, settings
@@ -95,7 +98,33 @@ public struct RootView: View {
                 PrivacyCover(lock: lock, showsUnlock: lock.isLocked && scenePhase == .active)
             }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: introductionBinding) {
+            OnboardingView(lock: lock) { finishIntroduction() }
+        }
+        #else
+        .sheet(isPresented: introductionBinding) {
+            OnboardingView(lock: lock) { finishIntroduction() }
+        }
+        #endif
         .environment(lock)
+        // So every ⓘ explanation can use your numbers — your landmarks, your recovery
+        // scale — rather than the defaults.
+        .environment(model)
+    }
+
+    private var introductionBinding: Binding<Bool> {
+        Binding(
+            get: { showsIntroduction && !lock.isLocked },
+            set: { isShown in
+                if !isShown { showsIntroduction = false }
+            }
+        )
+    }
+
+    private func finishIntroduction() {
+        Onboarding.markComplete()
+        showsIntroduction = false
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {
@@ -117,6 +146,8 @@ public struct SettingsView: View {
     /// Optional so the view still works outside ``RootView``, which provides it.
     @Environment(AppLock.self) private var lock: AppLock?
     @Bindable var model: AppModel
+    @State private var showsGuide = false
+    @State private var showsIntroduction = false
 
     public init(model: AppModel) {
         self.model = model
@@ -131,8 +162,10 @@ public struct SettingsView: View {
                         + "tabs recompute"
                 )
 
+                guideGroup
+
                 group("Training") {
-                    picker("Goal", selection: Binding(
+                    picker("Goal", info: .goal, selection: Binding(
                         get: { model.profile.goal },
                         set: { model.profile.goal = $0 }
                     ), options: TrainingGoal.allCases) { $0.displayName }
@@ -147,10 +180,32 @@ public struct SettingsView: View {
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     }
 
-                    picker("Experience", selection: Binding(
+                    picker("Experience", info: .experience, selection: Binding(
                         get: { model.profile.experience },
                         set: { model.profile.experience = $0 }
                     ), options: ExperienceLevel.allCases) { $0.displayName }
+
+                    HStack {
+                        Text("Session length")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        InfoButton(topic: .sessionLength)
+                        Spacer()
+                        Stepper(
+                            value: Binding(
+                                get: { model.profile.sessionMinutes },
+                                set: { model.profile.sessionMinutes = min(max($0, 20), 120) }
+                            ),
+                            in: 20...120,
+                            step: 5
+                        ) {
+                            Text("\(model.profile.sessionMinutes) min")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                        }
+                        .fixedSize()
+                    }
 
                     picker("Units", selection: Binding(
                         get: { model.profile.units },
@@ -183,7 +238,7 @@ public struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
 
-                group("Recovery") {
+                group("Recovery", info: .sessionRPE) {
                     HStack {
                         Text("Recovery scale")
                             .font(.caption)
@@ -267,11 +322,63 @@ public struct SettingsView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Settings")
+        // Profile changes are saved as they are made. Until now only the Recovery
+        // group's Save button wrote them, so a new goal or experience level quietly
+        // reverted on the next launch.
+        .onChange(of: model.profile) { _, _ in
+            Task { await model.saveSettings() }
+        }
+    }
+
+    /// Every explanation in one place, and the introduction again for anyone who
+    /// skipped it.
+    private var guideGroup: some View {
+        group("How BodVod works") {
+            Text(
+                "What every number means and how it is worked out. The same explanations "
+                    + "sit behind each ⓘ in the app."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button {
+                    showsGuide = true
+                } label: {
+                    Label("Open the guide", systemImage: "book")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    showsIntroduction = true
+                } label: {
+                    Label("Show the introduction", systemImage: "sparkles")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .sheet(isPresented: $showsGuide) {
+            InfoSheet(start: nil)
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showsIntroduction) {
+            OnboardingView(lock: lock) { showsIntroduction = false }
+        }
+        #else
+        .sheet(isPresented: $showsIntroduction) {
+            OnboardingView(lock: lock) { showsIntroduction = false }
+        }
+        #endif
     }
 
     @ViewBuilder private var privacyGroup: some View {
         if let lock {
-            group("Privacy") {
+            group("Privacy", info: .appLock) {
                 Toggle(
                     "Lock with \(DeviceOwnerAuthentication.methodName)",
                     isOn: Binding(
@@ -312,12 +419,18 @@ public struct SettingsView: View {
 
     private func group<Content: View>(
         _ title: String,
+        info: InfoTopic? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                if let info {
+                    InfoButton(topic: info)
+                }
+            }
             content()
         }
         .card(padding: 12)
@@ -325,6 +438,7 @@ public struct SettingsView: View {
 
     private func picker<T: Hashable>(
         _ label: String,
+        info: InfoTopic? = nil,
         selection: Binding<T>,
         options: [T],
         title: @escaping (T) -> String
@@ -333,6 +447,9 @@ public struct SettingsView: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            if let info {
+                InfoButton(topic: info)
+            }
             Spacer()
             Picker(label, selection: selection) {
                 ForEach(options, id: \.self) { option in

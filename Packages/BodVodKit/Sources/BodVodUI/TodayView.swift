@@ -62,11 +62,14 @@ public struct TodayView: View {
                     .foregroundStyle(Theme.accent.resolve(scheme))
             }
             if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
-                StatusChip(
-                    text: "Systemic fatigue high — deload advised",
-                    tint: Theme.statusCritical,
-                    symbolName: "exclamationmark.triangle.fill"
-                )
+                HStack(spacing: 2) {
+                    StatusChip(
+                        text: "Systemic fatigue high — deload advised",
+                        tint: Theme.statusCritical,
+                        symbolName: "exclamationmark.triangle.fill"
+                    )
+                    InfoButton(topic: .deload)
+                }
             }
         }
     }
@@ -76,7 +79,7 @@ public struct TodayView: View {
     /// engine still decides which exercises and how heavy.
     private var focusPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "Focus", subtitle: model.focus.summary)
+            SectionHeader(title: "Focus", subtitle: model.focus.summary, info: .focus)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(Array(WorkoutFocus.pickerGroups.enumerated()), id: \.offset) { index, group in
@@ -139,6 +142,8 @@ public struct TodayView: View {
                     )
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    Spacer(minLength: 4)
+                    InfoButton(topic: .howPlansWork)
                 }
                 ForEach(generated.notes, id: \.self) { note in
                     Text(note)
@@ -274,12 +279,14 @@ public struct TodayView: View {
         StatTile(
             label: "Effective sets",
             value: String(format: "%.0f", model.weeklySetTotal),
-            caption: "across all muscles"
+            caption: "across all muscles",
+            info: .effectiveSets
         )
         StatTile(
             label: "Systemic",
             value: "\(Int((model.fatigue.systemic * 100).rounded()))%",
-            caption: "whole-body fatigue"
+            caption: "whole-body fatigue",
+            info: .systemicFatigue
         )
         StatTile(
             label: "Under MEV",
@@ -288,7 +295,8 @@ public struct TodayView: View {
                 ? "nothing lagging"
                 : "worst: \(model.underTrained[0].muscle.displayName)",
             accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
-            symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle"
+            symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle",
+            info: .volumeLandmarks
         )
     }
 
@@ -299,7 +307,8 @@ public struct TodayView: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(
                     title: "Personal records",
-                    subtitle: "\(model.records.count) all-time bests, derived from your log"
+                    subtitle: "\(model.records.count) all-time bests, derived from your log",
+                    info: .records
                 )
                 VStack(spacing: 0) {
                     ForEach(Array(model.recentRecords.prefix(8)), id: \.slotID) { record in
@@ -320,7 +329,8 @@ public struct TodayView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(
                 title: "The plan",
-                subtitle: "Prescriptions from your logged history"
+                subtitle: "Prescriptions from your logged history",
+                info: .progression
             )
             if model.plan.isEmpty {
                 Text("No history yet — log a session and this fills in.")
@@ -357,6 +367,9 @@ struct PrescriptionCard: View {
                     tint: prescription.reason.tint,
                     symbolName: prescription.reason.symbolName
                 )
+                // One ⓘ per card: the progression explanation links on to RIR, rest,
+                // loading, and the estimated max, rather than an ⓘ on every line.
+                InfoButton(topic: .progression)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {

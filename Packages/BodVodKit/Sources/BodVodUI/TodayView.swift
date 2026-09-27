@@ -27,6 +27,7 @@ public struct TodayView: View {
                 }
                 ReadinessRow(model: model)
                 generatorNotes
+                aiControls
                 startControls
                 summary
                 plan
@@ -91,6 +92,58 @@ public struct TodayView: View {
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            .card(padding: 12)
+        }
+    }
+
+    /// Optional on-device refinement. The ordinary generated plan remains available
+    /// immediately and stays in place whenever Apple’s local model is unavailable.
+    @ViewBuilder private var aiControls: some View {
+        if !model.plan.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("On-device workout suggestions", systemImage: "sparkles")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+
+                if model.isPersonalizingPlan {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Considering your training on this device…")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    }
+                } else if let reason = model.localAIUnavailableReason {
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Button {
+                        Task { await model.personalizePlanWithLocalAI() }
+                    } label: {
+                        Label(
+                            model.didPersonalizePlan
+                                ? "Refresh on-device suggestions"
+                                : "Personalize this workout",
+                            systemImage: "sparkles"
+                        )
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.isPersonalizingPlan)
+                }
+
+                if let message = model.localAIMessage, !model.isPersonalizingPlan {
+                    Text(message)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Text("When available, Apple’s model runs on this device. The standard workout engine always controls equipment, recovery, time, and prescriptions.")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .card(padding: 12)
         }

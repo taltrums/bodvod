@@ -34,6 +34,9 @@ What's here:
 - A workout generator that scores candidates on volume deficit, freshness, pattern
   balance, goal fit, novelty, and efficiency, fits them to your session length, and
   explains every pick
+- Optional on-device workout personalization through Apple's Foundation Models on
+  compatible iPhones; the existing deterministic generator remains the fallback and
+  controls exercise eligibility, recovery, time, and every prescription
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged

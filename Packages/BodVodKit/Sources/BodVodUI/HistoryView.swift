@@ -171,6 +171,7 @@ struct SessionDetailView: View {
     /// discarding a workout in progress.
     @State private var isConfirmingDelete = false
     @State private var failed = false
+    @State private var showsShare = false
 
     var body: some View {
         ScrollView {
@@ -212,6 +213,11 @@ struct SessionDetailView: View {
         // swipe that quietly drops the changes.
         .navigationBarBackButtonHidden(draft != nil)
         #endif
+        .sheet(isPresented: $showsShare) {
+            if let session = model.session(id: sessionID) {
+                ShareWorkoutSheet(model: model, session: session)
+            }
+        }
     }
 
     // MARK: Reading
@@ -374,6 +380,15 @@ struct SessionDetailView: View {
             if failed, let error = model.storeError {
                 NoticeBanner(text: "Save failed: \(error)", symbolName: "exclamationmark.triangle")
             }
+
+            Button {
+                showsShare = true
+            } label: {
+                Label("Share as a picture", systemImage: "square.and.arrow.up")
+                    .font(.caption)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
 
             Divider().overlay(Theme.gridline.resolve(scheme))
             // Repeating a good session is a routine away.

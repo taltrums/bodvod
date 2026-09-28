@@ -266,6 +266,15 @@ public struct TodayView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(title: "This week")
                 NavigationLink {
+                    ProgressScreen(model: model)
+                } label: {
+                    Label("Progress", systemImage: "chart.line.uptrend.xyaxis")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                NavigationLink {
                     HistoryListView(model: model)
                 } label: {
                     Label("History", systemImage: "clock.arrow.circlepath")

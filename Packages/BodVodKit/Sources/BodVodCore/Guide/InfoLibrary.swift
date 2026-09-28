@@ -21,9 +21,9 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Volume
     case effectiveSets, volumeLandmarks
     // Strength
-    case rir, estimatedMax, plates, records
+    case rir, estimatedMax, plates, records, history
     // Profile
-    case goal, experience
+    case goal, experience, bodyweight, equipment, exclusions, priorityMuscles
     // Privacy and data
     case backups, appLock
 
@@ -50,8 +50,13 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .estimatedMax: "Estimated 1RM"
         case .plates: "Plate loading"
         case .records: "Personal records"
+        case .history: "Editing your history"
         case .goal: "Training goal"
         case .experience: "Experience level"
+        case .bodyweight: "Bodyweight"
+        case .equipment: "Equipment"
+        case .exclusions: "Injuries and exclusions"
+        case .priorityMuscles: "Priority muscles"
         case .backups: "Backups and your recovery key"
         case .appLock: "App lock and data protection"
         }
@@ -78,8 +83,13 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .estimatedMax: "scalemass"
         case .plates: "circle.circle"
         case .records: "trophy"
+        case .history: "clock.arrow.circlepath"
         case .goal: "target"
         case .experience: "chart.line.uptrend.xyaxis"
+        case .bodyweight: "figure.stand"
+        case .equipment: "dumbbell"
+        case .exclusions: "hand.raised"
+        case .priorityMuscles: "star"
         case .backups: "key"
         case .appLock: "lock"
         }
@@ -99,8 +109,11 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
             topics: [.muscleFatigue, .systemicFatigue, .jointStress, .sessionRPE]
         ),
         InfoGroup(title: "Weekly volume", topics: [.effectiveSets, .volumeLandmarks]),
-        InfoGroup(title: "Lifting", topics: [.rir, .estimatedMax, .plates, .records]),
-        InfoGroup(title: "Your profile", topics: [.goal, .experience]),
+        InfoGroup(title: "Lifting", topics: [.rir, .estimatedMax, .plates, .records, .history]),
+        InfoGroup(
+            title: "Your profile",
+            topics: [.goal, .experience, .bodyweight, .equipment, .exclusions, .priorityMuscles]
+        ),
         InfoGroup(title: "Privacy and your data", topics: [.backups, .appLock]),
     ]
 }
@@ -249,7 +262,7 @@ public enum InfoLibrary {
                 ],
                 related: [
                     .focus, .whyThisExercise, .trainingDays, .readiness, .sessionLength,
-                    .progression,
+                    .progression, .exclusions,
                 ]
             )
 
@@ -841,7 +854,7 @@ public enum InfoLibrary {
                             + "says Equipment limit."
                     ),
                 ],
-                related: [.progression]
+                related: [.progression, .equipment]
             )
 
         case .records:
@@ -867,7 +880,7 @@ public enum InfoLibrary {
                         body: "Tick off a set that beats one, and it is flagged straight away."
                     ),
                 ],
-                related: [.estimatedMax]
+                related: [.estimatedMax, .history]
             )
 
         case .goal:
@@ -919,6 +932,250 @@ public enum InfoLibrary {
                     ),
                 ],
                 related: [.volumeLandmarks, .progression]
+            )
+
+        case .history:
+            let rir = SetRecord.rirRange
+            let rpe = WorkoutSession.sessionRPERange
+            return InfoContent(
+                summary: "Every workout you have logged, newest first — and any of it can be "
+                    + "corrected: a wrong weight, a set that never happened, a workout logged "
+                    + "by mistake.",
+                sections: [
+                    InfoSection(
+                        heading: "Nothing downstream is stored",
+                        body: "Records, recovery, weekly volume, and the next plan are worked "
+                            + "out from the log every time. So fixing a mis-logged set fixes "
+                            + "everything that came from it: a record it wrongly earned goes, "
+                            + "and the next prescription stops building on it."
+                    ),
+                    InfoSection(
+                        heading: "What you can change",
+                        facts: [
+                            InfoFact(
+                                label: "A set",
+                                value: "reps, weight, and reps in reserve from "
+                                    + "\(number(rir.lowerBound, digits: 0)) to "
+                                    + "\(number(rir.upperBound, digits: 0))"
+                            ),
+                            InfoFact(
+                                label: "A set that never happened",
+                                value: "remove it — an exercise goes with its last set"
+                            ),
+                            InfoFact(
+                                label: "How hard it felt",
+                                value: "the session RPE from \(number(rpe.lowerBound, digits: 0)) "
+                                    + "to \(number(rpe.upperBound, digits: 0)), or no rating"
+                            ),
+                            InfoFact(label: "A whole workout", value: "delete it"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "What is kept",
+                        body: "Weights are stored in kilograms whatever units you display, so "
+                            + "switching units never rewrites history. A workout with nothing "
+                            + "left in it is deleted rather than kept empty, and a deleted "
+                            + "workout only comes back from a backup that has it."
+                    ),
+                ],
+                related: [.records, .sessionRPE, .progression, .backups]
+            )
+
+        case .bodyweight:
+            let units = profile.units
+            let range = UserProfile.bodyweightRangeKg
+            // Round numbers in the unit being read, not 154.3 lb.
+            let lighter = units == .metric ? 70 : Mass.kg(fromPounds: 155)
+            let heavier = units == .metric ? 85 : Mass.kg(fromPounds: 185)
+            return InfoContent(
+                summary: "Used for lifts where you move your own body and can add weight "
+                    + "to it — pull-ups, chin-ups, dips, weighted push-ups.",
+                sections: [
+                    InfoSection(
+                        heading: "Why it matters",
+                        body: "Eight pull-ups at \(Mass.formatted(lighter, in: units)) and eight "
+                            + "at \(Mass.formatted(heavier, in: units)) are not the same work. "
+                            + "For these lifts your bodyweight is added to whatever you log "
+                            + "when your one-rep max is estimated, and so to your estimated-1RM "
+                            + "record — getting stronger shows even when the number on the "
+                            + "belt stays the same. Without a bodyweight, these lifts get no "
+                            + "strength estimate at all."
+                    ),
+                    InfoSection(
+                        heading: "Yours",
+                        facts: [
+                            InfoFact(
+                                label: "Bodyweight",
+                                value: profile.bodyweightKg.map { Mass.formatted($0, in: units) }
+                                    ?? "not set"
+                            ),
+                            InfoFact(
+                                label: "Accepted",
+                                value: "\(Mass.formatted(range.lowerBound, in: units)) to "
+                                    + Mass.formatted(range.upperBound, in: units)
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Each workout keeps its own",
+                        body: "A workout records your bodyweight when it starts. Changing it "
+                            + "here affects workouts from now on, so an old estimate is still "
+                            + "worked out at what you weighed then. Workouts logged without "
+                            + "one use the value here."
+                    ),
+                ],
+                related: [.estimatedMax, .records]
+            )
+
+        case .equipment:
+            let units = profile.units
+            let gear = profile.equipment
+            let catalog = ExerciseCatalog.bundled
+            let dumbbells: String
+            if !gear.available.contains(.dumbbell) {
+                dumbbells = "none"
+            } else if !gear.fixedDumbbellsKg.isEmpty {
+                dumbbells = "\(gear.fixedDumbbellsKg.count) fixed pairs"
+            } else {
+                dumbbells = "\(Mass.formatted(gear.dumbbellIncrementKg, in: units)) steps up to "
+                    + Mass.formatted(gear.dumbbellMaxKg, in: units)
+            }
+            return InfoContent(
+                summary: "What you can train with. An exercise is offered only when you have "
+                    + "everything it needs — a bench press needs a bar and a bench, not "
+                    + "either one.",
+                sections: [
+                    InfoSection(
+                        heading: "Quick setups",
+                        facts: EquipmentPreset.allCases.map { preset in
+                            InfoFact(
+                                label: preset.displayName,
+                                value: "\(preset.summary) — "
+                                    + "\(catalog.exercises(availableWith: preset.equipment).count) "
+                                    + "exercises"
+                            )
+                        }
+                    ),
+                    InfoSection(
+                        heading: "Only weights you can make",
+                        body: "Your equipment also decides which weights exist, and the plan "
+                            + "only prescribes loads you can put together. When the smallest "
+                            + "jump is bigger than you have earned it says “"
+                            + ProgressionReason.incrementTooCoarse.displayName
+                            + "”; at your heaviest dumbbell, “"
+                            + ProgressionReason.atEquipmentCeiling.displayName + "”.",
+                        facts: [
+                            InfoFact(label: "Barbell", value: Mass.formatted(gear.barbellKg, in: units)),
+                            InfoFact(
+                                label: "Smallest barbell jump",
+                                value: Mass.formatted(gear.smallestBarbellIncrementKg, in: units)
+                            ),
+                            InfoFact(label: "Dumbbells", value: dumbbells),
+                            InfoFact(
+                                label: "Cable and machine pins",
+                                value: "\(Mass.formatted(gear.cableIncrementKg, in: units)) and "
+                                    + Mass.formatted(gear.machineIncrementKg, in: units)
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Changing it",
+                        body: "Switching setups keeps your bar, plates, and dumbbell range, and "
+                            + "puts standard plates and dumbbell steps back, in your units, if a "
+                            + "bodyweight-only setup had cleared them. A routine that needs "
+                            + "something you no longer have says so, and skips it."
+                    ),
+                ],
+                related: [.plates, .exclusions, .howPlansWork]
+            )
+
+        case .exclusions:
+            let muscles = profile.excludedMuscles.count
+            let exercises = profile.excludedExerciseIDs.count
+            return InfoContent(
+                summary: "For injuries, and for exercises you will not do. Anything ruled out "
+                    + "is never offered — not by the plan, not when you build your own "
+                    + "workout, and not by a routine.",
+                sections: [
+                    InfoSection(
+                        heading: "Ruling out a muscle",
+                        body: "Removes every exercise that works it as a main or a helper "
+                            + "muscle, so ruling out Front Delts removes every press, not only "
+                            + "front raises. Muscles that only steady the body do not count. "
+                            + "The muscle also leaves the weekly volume targets, so nothing "
+                            + "asks you to train it."
+                    ),
+                    InfoSection(
+                        heading: "Ruling out one exercise",
+                        body: "Removes only that exercise. Use the ⋯ menu on it in today's "
+                            + "plan, the button in its form guide, or Settings."
+                    ),
+                    InfoSection(
+                        heading: "What stays",
+                        body: "Your history is untouched: past sets still count toward records "
+                            + "and recovery. Allow something again and it can be in the very "
+                            + "next plan.",
+                        facts: [
+                            InfoFact(
+                                label: "Ruled out now",
+                                value: "\(muscles) muscle\(muscles == 1 ? "" : "s"), "
+                                    + "\(exercises) exercise\(exercises == 1 ? "" : "s")"
+                            ),
+                        ]
+                    ),
+                ],
+                related: [.equipment, .priorityMuscles, .howPlansWork]
+            )
+
+        case .priorityMuscles:
+            let chosen = Muscle.displayOrdered.filter { profile.priorityMuscles.contains($0) }
+            return InfoContent(
+                summary: "Muscles you want more of — a lagging area. While one is short of its "
+                    + "weekly minimum, the plan gives it more weight.",
+                sections: [
+                    InfoSection(
+                        heading: "What it changes",
+                        body: "When a priority muscle is below its minimum for the week, its "
+                            + "shortfall counts for more when exercises are scored:",
+                        facts: [
+                            InfoFact(
+                                label: "Full urgency",
+                                value: "at "
+                                    + number(WorkoutGenerator.priorityDeficitSaturationSets, digits: 0)
+                                    + " sets short, rather than "
+                                    + number(WorkoutGenerator.deficitSaturationSets, digits: 0)
+                            ),
+                            InfoFact(
+                                label: "In the score",
+                                value: "×"
+                                    + number(WorkoutGenerator.priorityDeficitMultiplier, digits: 1)
+                                    + " the weight of an ordinary shortfall"
+                            ),
+                            InfoFact(
+                                label: "Marked",
+                                value: "with a star on the recovery grid and the volume list"
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "What it does not change",
+                        body: "Once a priority muscle reaches its minimum for the week it is "
+                            + "treated like any other — priority never adds volume past that "
+                            + "point. It changes which exercises are chosen, not how many sets "
+                            + "each one gets."
+                    ),
+                    InfoSection(
+                        heading: chosen.isEmpty ? "None chosen yet" : "Yours",
+                        body: chosen.isEmpty
+                            ? "Pick them in Settings. One or two works best: prioritise "
+                                + "everything and nothing stands out."
+                            : "",
+                        facts: chosen.map { muscle in
+                            InfoFact(label: muscle.displayName, value: landmarks(muscle, experience))
+                        }
+                    ),
+                ],
+                related: [.volumeLandmarks, .howPlansWork, .exclusions]
             )
 
         case .backups:

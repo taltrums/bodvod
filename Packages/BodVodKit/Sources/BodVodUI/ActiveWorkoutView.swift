@@ -46,6 +46,7 @@ public struct ActiveWorkoutView: View {
                 } else {
                     empty
                     TemplatesSection(model: model)
+                    HistorySection(model: model)
                 }
             }
             .padding(Theme.gutter)

@@ -47,6 +47,13 @@ What's here:
   controls exercise eligibility, recovery, time, and every prescription
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set
+- Workout history you can correct — fix a mis-logged set, remove one that never
+  happened, re-rate or delete a session, or save it as a routine — and records,
+  recovery, volume, and the next plan follow, because none of them is stored
+- Settings for what the log cannot tell the engine: bodyweight, equipment (full gym,
+  home gym, bodyweight only, or item by item, with bar, plate, and dumbbell loading),
+  muscles and exercises ruled out for an injury, and priority muscles — plus "never
+  suggest this" on any exercise in the plan or its form guide
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
 - Export and import as readable JSON, so you can move your history to another
@@ -55,11 +62,11 @@ What's here:
   recovery key, an optional Face ID lock that also hides the app-switcher snapshot,
   iOS Data Protection on the database and its sidecars, and an integrity check on
   every open — see [SECURITY.md](docs/SECURITY.md)
-- A test harness and 225 test cases covering the model, catalog integrity, the
+- A test harness and 244 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **225 cases / 7232 assertions**.
+`make test` passes **244 cases / 7455 assertions**.
 
 Not implemented yet: the watchOS app target.
 

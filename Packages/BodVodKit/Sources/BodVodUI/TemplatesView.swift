@@ -120,10 +120,12 @@ struct TemplatesSection: View {
     }
 }
 
-/// Saving the workout in progress as a routine.
+/// Saving a workout as a routine: the one in progress, or `session` from history.
 struct SaveAsTemplateControl: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
+    /// A logged workout to save instead of the one in progress.
+    var session: WorkoutSession?
 
     @State private var isNaming = false
     @State private var name = ""
@@ -160,7 +162,12 @@ struct SaveAsTemplateControl: View {
                 HStack(spacing: 8) {
                     Button("Save") {
                         Task {
-                            let ok = await model.saveActiveWorkoutAsTemplate(named: name)
+                            let ok: Bool
+                            if let session {
+                                ok = await model.saveAsTemplate(session, named: name)
+                            } else {
+                                ok = await model.saveActiveWorkoutAsTemplate(named: name)
+                            }
                             saved = ok
                             isNaming = false
                         }
@@ -175,7 +182,7 @@ struct SaveAsTemplateControl: View {
                 }
             } else {
                 Button {
-                    name = model.activeSession?.title ?? ""
+                    name = session?.title ?? model.activeSession?.title ?? ""
                     isNaming = true
                 } label: {
                     Label("Save as a routine", systemImage: "bookmark")

@@ -11,6 +11,9 @@ import AppKit
 struct ExerciseGuideSheet: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
+    /// Optional so the sheet still works outside ``RootView``; ruling the exercise out
+    /// is then simply not offered.
+    @Environment(AppModel.self) private var model: AppModel?
 
     let exercise: Exercise
     @State private var showingTrainingDetails = false
@@ -44,6 +47,7 @@ struct ExerciseGuideSheet: View {
                     )
                 }
                 trainingDetails
+                exclusionControl
             }
             .padding(Theme.gutter)
         }
@@ -173,6 +177,37 @@ struct ExerciseGuideSheet: View {
         }
         .tint(Theme.accent.resolve(scheme))
         .card(padding: 12)
+    }
+
+    /// "Never suggest this", for an exercise that hurts or that you will not do.
+    @ViewBuilder private var exclusionControl: some View {
+        if let model {
+            let isExcluded = model.isExcluded(exerciseID: exercise.id)
+            VStack(alignment: .leading, spacing: 6) {
+                Button {
+                    model.setExercise(exercise.id, excluded: !isExcluded)
+                } label: {
+                    Label(
+                        isExcluded ? "Suggest this exercise again" : "Never suggest this exercise",
+                        systemImage: isExcluded ? "arrow.uturn.backward" : "hand.raised"
+                    )
+                    .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Text(
+                    isExcluded
+                        ? "Ruled out: plans, Build my own, and routines all leave it out."
+                        : "For an exercise that hurts or that you will not do. Undo it here "
+                            + "or in Settings → Injuries and limits."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .card(padding: 12)
+        }
     }
 
     private func detail(_ title: String, _ value: String) -> some View {

@@ -40,7 +40,10 @@ public struct CatalogView: View {
                         Button {
                             selectedGuide = exercise
                         } label: {
-                            ExerciseRow(exercise: exercise)
+                            ExerciseRow(
+                                exercise: exercise,
+                                isExcluded: model.isExcluded(exerciseID: exercise.id)
+                            )
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens setup and form guidance")
@@ -87,6 +90,8 @@ public struct CatalogView: View {
 struct ExerciseRow: View {
     @Environment(\.colorScheme) private var scheme
     let exercise: Exercise
+    /// Ruled out in Settings or from its guide: still browsable, never suggested.
+    var isExcluded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -95,6 +100,13 @@ struct ExerciseRow: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
+                if isExcluded {
+                    StatusChip(
+                        text: "Ruled out",
+                        tint: Theme.inkMuted.resolve(scheme),
+                        symbolName: "hand.raised"
+                    )
+                }
                 Text(exercise.pattern.displayName)
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))

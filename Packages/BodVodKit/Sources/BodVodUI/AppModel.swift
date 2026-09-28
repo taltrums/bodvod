@@ -13,6 +13,9 @@ public struct MuscleReadout: Identifiable, Sendable {
     public let landmarks: VolumeLandmarks
     public let status: VolumeStatus
     public let isPriority: Bool
+    /// Ruled out in Settings, for an injury. Its volume is still shown, since past
+    /// work still happened, but nothing asks for more of it.
+    public let isExcluded: Bool
 }
 
 /// One exercise's row in the day's plan.
@@ -256,6 +259,14 @@ public final class AppModel {
     @discardableResult
     public func saveActiveWorkoutAsTemplate(named name: String) async -> Bool {
         guard let session = activeSession, !session.entries.isEmpty else { return false }
+        return await saveAsTemplate(session, named: name)
+    }
+
+    /// Save any workout as a routine — including one from history, which is how a
+    /// session worth repeating gets repeated. Same capture rules: the exercises and
+    /// the sets actually done, never the loads.
+    @discardableResult
+    public func saveAsTemplate(_ session: WorkoutSession, named name: String) async -> Bool {
         let template = WorkoutTemplate.capturing(session, name: name, createdAt: asOf)
         guard !template.isEmpty else { return false }
         return await save(template: template)
@@ -508,6 +519,69 @@ public final class AppModel {
         activeSession = nil
     }
 
+    // MARK: History
+
+    /// Every logged workout, newest first.
+    public var history: [WorkoutSession] {
+        WorkoutHistory.newestFirst(sessions)
+    }
+
+    /// A logged workout, if it still exists.
+    public func session(id: UUID) -> WorkoutSession? {
+        sessions.first { $0.id == id }
+    }
+
+    /// Records that still stand from one workout.
+    public func records(fromSession sessionID: UUID) -> [PersonalRecord] {
+        records.filter { $0.sessionID == sessionID }
+    }
+
+    /// Replace a logged workout with a corrected copy, and persist it.
+    ///
+    /// The whole corrected session is saved at once rather than set by set: the
+    /// editor works on a draft, so a half-made change never reaches the store and a
+    /// cancelled edit leaves nothing behind. Everything derived — records, recovery,
+    /// volume, the next plan — recomputes from the corrected log.
+    ///
+    /// A workout left with nothing logged is deleted instead, the same rule finishing
+    /// one applies: an empty session is not training history.
+    @discardableResult
+    public func saveEdits(to edited: WorkoutSession) async -> Bool {
+        guard sessions.contains(where: { $0.id == edited.id }) else { return false }
+        guard edited.completedSetCount > 0 else {
+            return await deleteSession(id: edited.id)
+        }
+
+        do {
+            try await store.save(session: edited)
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+            return false
+        }
+
+        // Looked up again after the await: the list can change while the save runs.
+        if let index = sessions.firstIndex(where: { $0.id == edited.id }) {
+            sessions[index] = edited
+        }
+        return true
+    }
+
+    /// Delete a logged workout for good. Anything it earned — records, fatigue, weekly
+    /// volume — goes with it on the recompute.
+    @discardableResult
+    public func deleteSession(id: UUID) async -> Bool {
+        do {
+            try await store.deleteSession(id: id)
+            storeError = nil
+        } catch {
+            storeError = String(describing: error)
+            return false
+        }
+        sessions.removeAll { $0.id == id }
+        return true
+    }
+
     /// Today's self-report, if one has been filed.
     public var todayReadiness: ReadinessReport? {
         profile.readiness(on: asOf)
@@ -530,6 +604,72 @@ public final class AppModel {
         let day = Calendar.current.startOfDay(for: asOf)
         profile.readinessReports = profile.readinessReports.filter { $0.day != day }
         await saveSettings()
+    }
+
+    // MARK: Profile edits
+    //
+    // Synchronous, so the profile — and with it the plan — changes the instant the
+    // control does, and two quick taps can never both start from the same stale copy.
+    // Saving follows on its own: "never suggest this" is also offered on Today and in
+    // every form guide, where no Settings screen is around to write it down.
+
+    /// Whether an exercise has been ruled out by name.
+    public func isExcluded(exerciseID: String) -> Bool {
+        profile.excludedExerciseIDs.contains(exerciseID)
+    }
+
+    /// Never suggest an exercise again, or allow it back.
+    public func setExercise(_ exerciseID: String, excluded: Bool) {
+        var updated = profile
+        updated.setExercise(exerciseID, excluded: excluded)
+        apply(updated)
+    }
+
+    /// Rule a muscle out for an injury, or back in.
+    public func setMuscle(_ muscle: Muscle, excluded: Bool) {
+        var updated = profile
+        updated.setMuscle(muscle, excluded: excluded)
+        apply(updated)
+    }
+
+    /// Ask for more of a muscle, or stop.
+    public func setMuscle(_ muscle: Muscle, prioritised: Bool) {
+        var updated = profile
+        guard updated.setMuscle(muscle, prioritised: prioritised) else { return }
+        apply(updated)
+    }
+
+    /// Change the equipment you have.
+    public func setAvailableEquipment(_ available: Set<Equipment>) {
+        var updated = profile
+        updated.setAvailableEquipment(available)
+        apply(updated)
+    }
+
+    /// Change how the bar, plates, or dumbbells load. Which equipment is available
+    /// goes through ``setAvailableEquipment(_:)`` instead, which keeps the loading
+    /// usable.
+    public func setEquipment(_ equipment: EquipmentProfile) {
+        var updated = profile
+        updated.equipment = equipment
+        apply(updated)
+    }
+
+    /// Set or clear your bodyweight. Returns `false`, changing nothing, for a value
+    /// outside ``UserProfile/bodyweightRangeKg``.
+    @discardableResult
+    public func setBodyweight(_ kg: Double?) -> Bool {
+        var updated = profile
+        guard updated.setBodyweight(kg) else { return false }
+        apply(updated)
+        return true
+    }
+
+    /// Adopt an edited profile, if anything changed, and save it.
+    private func apply(_ updated: UserProfile) {
+        guard updated != profile else { return }
+        profile = updated
+        Task { await self.saveSettings() }
     }
 
     /// Fold deferred writes into the main database. Called when the app backgrounds.
@@ -730,7 +870,8 @@ public final class AppModel {
                 weeklySets: sets,
                 landmarks: landmarks,
                 status: landmarks.status(sets: sets),
-                isPriority: profile.priorityMuscles.contains(muscle)
+                isPriority: profile.priorityMuscles.contains(muscle),
+                isExcluded: profile.excludedMuscles.contains(muscle)
             )
         }
 
@@ -804,10 +945,12 @@ public final class AppModel {
     }
 
     /// Muscles below their minimum effective volume, worst deficit first. The
-    /// generator's hunger signal, shown directly.
+    /// generator's hunger signal, shown directly. Ruled-out muscles are left out, as
+    /// the generator leaves them out: nagging someone to train an injury is the
+    /// opposite of what excluding it asked for.
     public var underTrained: [MuscleReadout] {
         readouts
-            .filter { $0.status == .underMinimum }
+            .filter { $0.status == .underMinimum && !$0.isExcluded }
             .sorted { $0.landmarks.deficit(sets: $0.weeklySets) > $1.landmarks.deficit(sets: $1.weeklySets) }
     }
 

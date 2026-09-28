@@ -131,6 +131,16 @@ public enum WorkoutGenerator {
     private static let fullBodyMissingHalfBonus = 0.3
     private static let fullBodyTrailingHalfBonus = 0.1
 
+    /// The shortfall, in sets below a muscle's weekly minimum, at which its claim on
+    /// an exercise's score stops growing. Ten sets short is a badly neglected muscle;
+    /// past that the volume axis saturates rather than running away.
+    public static let deficitSaturationSets = 10.0
+    /// The same ceiling for a muscle you asked to prioritise. Lower, so the same
+    /// shortfall reads as more urgent.
+    public static let priorityDeficitSaturationSets = 6.0
+    /// How much more a priority muscle's shortfall counts toward an exercise's score.
+    public static let priorityDeficitMultiplier = 2.0
+
     /// Most sessions a week each muscle's minimum is spread across.
     ///
     /// Training a muscle two or three times a week beats burying it once, which is
@@ -694,7 +704,9 @@ public enum WorkoutGenerator {
             // single-muscle isolation exercise, which is precisely the kind that
             // trains a lagging small muscle.
             let isPriority = profile.priorityMuscles.contains(contribution.muscle)
-            let saturation = isPriority ? 6.0 : 10.0
+            let saturation = isPriority
+                ? Self.priorityDeficitSaturationSets
+                : Self.deficitSaturationSets
             let normalised = min(short / saturation, 1)
 
             // A priority muscle's shortfall counts double, on top of saturating sooner.
@@ -708,7 +720,8 @@ public enum WorkoutGenerator {
             // Doubling inside the *sum* works where the earlier attempt failed for the
             // opposite reason: a multiplier inside a weighted average cancelled out,
             // whereas here it genuinely raises the total.
-            deficitScore += normalised * credit * (isPriority ? 2.0 : 1.0)
+            deficitScore += normalised * credit
+                * (isPriority ? Self.priorityDeficitMultiplier : 1.0)
             if short > (hungriest?.short ?? 0) {
                 hungriest = (muscle: contribution.muscle, short: short)
             }

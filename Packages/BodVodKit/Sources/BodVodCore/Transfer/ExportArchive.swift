@@ -35,11 +35,9 @@ public enum ArchiveError: Error, Sendable, CustomStringConvertible {
 /// job of wherever you put it (AirDrop, iCloud Drive, a USB stick), not of a format
 /// that would lock you out of your own log.
 ///
-/// Note this is deliberately *not* the encrypted `.bodvod` archive sketched in
-/// `docs/SECURITY.md`. That design keys to the Keychain as
-/// `ThisDeviceOnly` — which makes it undecryptable on a *different* device and so
-/// useless for the one job here. Encrypted archives are for backup-in-place; this is
-/// for transfer.
+/// The encrypted `.bodvod` backup in `BodVodSecurity` is this same file, sealed with
+/// AES-GCM under a key kept on the device. Opening one yields exactly this JSON, which
+/// then goes through the same validation as a plain import.
 public struct ExportArchive: Codable, Sendable {
     /// Matches ``BodVod/schemaVersion`` at the time of export.
     public let schemaVersion: Int

@@ -1,4 +1,5 @@
 import BodVodCore
+import BodVodSecurity
 import SwiftUI
 
 /// The app shell.
@@ -11,6 +12,7 @@ public struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: AppModel
     @State private var tab: Tab = .today
+    @State private var lock = AppLock()
 
     enum Tab: String, Hashable, CaseIterable {
         case today, workout, recovery, volume, catalog, settings
@@ -73,6 +75,27 @@ public struct RootView: View {
                 Task { await model.flush() }
             }
         }
+        // The optional app lock. `initial: true` so a cold launch with the lock on asks
+        // straight away rather than waiting for the first background-and-return.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            switch phase {
+            case .background:
+                lock.sceneDidEnterBackground()
+            case .active:
+                Task { await lock.sceneDidBecomeActive() }
+            default:
+                break
+            }
+        }
+        // Over everything, including sheets' parent, while locked — and whenever the
+        // app is not in the foreground with the lock on, which is what keeps the
+        // app-switcher snapshot from showing your log.
+        .overlay {
+            if lock.isLocked || (lock.policy.isEnabled && scenePhase != .active) {
+                PrivacyCover(lock: lock, showsUnlock: lock.isLocked && scenePhase == .active)
+            }
+        }
+        .environment(lock)
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {
@@ -91,6 +114,8 @@ public struct RootView: View {
 /// visible immediately on the other screens.
 public struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
+    /// Optional so the view still works outside ``RootView``, which provides it.
+    @Environment(AppLock.self) private var lock: AppLock?
     @Bindable var model: AppModel
 
     public init(model: AppModel) {
@@ -200,6 +225,8 @@ public struct SettingsView: View {
                     }
                 }
 
+                privacyGroup
+
                 group("About this build") {
                     detail("Schema", "v\(BodVod.schemaVersion)")
                     detail("Build", BodVod.buildSummary)
@@ -213,6 +240,9 @@ public struct SettingsView: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+                    if let problem = model.storageUnavailableReason {
+                        NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+                    }
                     if let error = model.storeError {
                         NoticeBanner(
                             text: "Store error: \(error)",
@@ -237,6 +267,47 @@ public struct SettingsView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Settings")
+    }
+
+    @ViewBuilder private var privacyGroup: some View {
+        if let lock {
+            group("Privacy") {
+                Toggle(
+                    "Lock with \(DeviceOwnerAuthentication.methodName)",
+                    isOn: Binding(
+                        get: { lock.policy.isEnabled },
+                        set: { enabled in Task { await lock.setEnabled(enabled) } }
+                    )
+                )
+                .font(.caption)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+
+                if lock.policy.isEnabled {
+                    picker("Ask again", selection: Binding(
+                        get: { lock.policy.timeout },
+                        set: { lock.setTimeout($0) }
+                    ), options: AppLockTimeout.allCases) { $0.displayName }
+                }
+
+                Text(
+                    "Asks for \(DeviceOwnerAuthentication.methodName) when you open BodVod "
+                        + "and hides your log in the app switcher. Separately, your history "
+                        + "is encrypted by iOS whenever the phone is locked, whether or not "
+                        + "this is on."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+
+                if let message = lock.message {
+                    Text(message)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.statusWarning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     private func group<Content: View>(

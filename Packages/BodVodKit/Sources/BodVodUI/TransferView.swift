@@ -1,14 +1,21 @@
 import BodVodCore
+import BodVodSecurity
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension UTType {
+    /// `.bodvod` encrypted backups. Derived from the extension rather than declared in
+    /// an Info.plist, so the same code works in the macOS host and the iOS app.
+    static let bodvodBackup = UTType(filenameExtension: "bodvod", conformingTo: .data) ?? .data
+}
+
 /// Wraps an export so SwiftUI's `fileExporter` can write it.
 ///
-/// `.json` rather than a custom type: the whole point is that the file opens in any
-/// text editor, and a bespoke UTI would make it look like something only this app can
-/// read.
+/// The plain export is `.json` rather than a custom type: the whole point is that it
+/// opens in any text editor. Encrypted backups are `.bodvod`, because they are only
+/// readable with the key — pretending otherwise would be worse.
 struct ExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
+    static var readableContentTypes: [UTType] { [.json, .bodvodBackup] }
 
     let data: Data
 
@@ -38,6 +45,17 @@ struct TransferSection: View {
     @State private var isExporting = false
     @State private var isImporting = false
     @State private var exportDocument: ExportDocument?
+    @State private var exportType: UTType = .json
+    @State private var exportFilename = ""
+    /// An encrypted backup this device's key could not open, awaiting a recovery key.
+    @State private var lockedBackup: Data?
+    @State private var recoveryInput = ""
+    /// Set when a backup was opened with a recovery key on a device with no key of its
+    /// own; adopted once the import is applied, so the written-down key keeps working.
+    @State private var keyToAdopt: String?
+    @State private var shownRecoveryKey: String?
+
+    private let keys = BackupKeyManager()
     /// Set once a file has been read and validated, so the user can see what it would
     /// do before it does it.
     @State private var pendingImport: (archive: ExportArchive, plan: DataTransfer.MergePlan)?
@@ -51,9 +69,11 @@ struct TransferSection: View {
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
             Text(
-                "Export writes a readable JSON file you own — move it to another device "
-                    + "however you like, or keep it as a backup and import it after "
-                    + "reinstalling. Nothing is uploaded anywhere."
+                "Export writes a readable JSON file you own — open it anywhere, move it "
+                    + "to another device however you like. An encrypted backup is the same "
+                    + "data sealed so only your recovery key can open it, which is the one "
+                    + "to leave in iCloud Drive or email to yourself. Nothing is uploaded "
+                    + "anywhere by the app."
             )
             .font(.caption2)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
@@ -61,9 +81,19 @@ struct TransferSection: View {
 
             HStack(spacing: 8) {
                 Button {
-                    prepareExport()
+                    prepareExport(encrypted: false)
                 } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
+                    Label("Export JSON", systemImage: "square.and.arrow.up")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(model.sessions.isEmpty)
+
+                Button {
+                    prepareExport(encrypted: true)
+                } label: {
+                    Label("Encrypted backup", systemImage: "lock.doc")
                         .font(.caption)
                 }
                 .buttonStyle(.bordered)
@@ -88,9 +118,15 @@ struct TransferSection: View {
 
             // Confirmation, because import changes history. Showing the plan first is
             // the difference between "trust me" and "here is exactly what will happen".
+            if lockedBackup != nil {
+                recoveryEntry
+            }
+
             if let pending = pendingImport {
                 importConfirmation(pending)
             }
+
+            recoveryKeySection
 
             if let message {
                 Text(message)
@@ -103,8 +139,8 @@ struct TransferSection: View {
         .fileExporter(
             isPresented: $isExporting,
             document: exportDocument,
-            contentType: .json,
-            defaultFilename: DataTransfer.suggestedFileName(for: model.asOf)
+            contentType: exportType,
+            defaultFilename: exportFilename
         ) { result in
             switch result {
             case let .success(url):
@@ -115,7 +151,7 @@ struct TransferSection: View {
         }
         .fileImporter(
             isPresented: $isImporting,
-            allowedContentTypes: [.json],
+            allowedContentTypes: [.json, .bodvodBackup],
             allowsMultipleSelection: false
         ) { result in
             handlePicked(result)
@@ -124,7 +160,7 @@ struct TransferSection: View {
 
     // MARK: Export
 
-    private func prepareExport() {
+    private func prepareExport(encrypted: Bool) {
         do {
             let data = try DataTransfer.export(
                 profile: model.profile,
@@ -132,7 +168,17 @@ struct TransferSection: View {
                 sessions: model.sessions,
                 exportedAt: model.asOf
             )
-            exportDocument = ExportDocument(data: data)
+            let name = DataTransfer.suggestedFileName(for: model.asOf)
+            if encrypted {
+                // The same JSON, sealed — opening a backup yields exactly the plain export.
+                exportDocument = ExportDocument(data: try keys.seal(data))
+                exportType = .bodvodBackup
+                exportFilename = name.replacingOccurrences(of: ".json", with: ".bodvod")
+            } else {
+                exportDocument = ExportDocument(data: data)
+                exportType = .json
+                exportFilename = name
+            }
             isExporting = true
         } catch {
             report("Could not build the export: \(error)", isError: true)
@@ -148,20 +194,191 @@ struct TransferSection: View {
 
         case let .success(urls):
             guard let url = urls.first else { return }
+            pendingImport = nil
+            lockedBackup = nil
+            keyToAdopt = nil
+
+            // Picked files are security-scoped on iOS: outside the app's own container,
+            // reading without claiming access simply fails.
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+
+            // Size before reading, so a huge file is refused without being loaded.
+            let limit = max(ExportArchive.maximumBytes, EncryptedArchive.maximumBytes)
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > limit
+            {
+                report(
+                    ArchiveError.tooLarge(bytes: size, limit: ExportArchive.maximumBytes)
+                        .description,
+                    isError: true
+                )
+                return
+            }
+
+            let data: Data
             do {
-                let data = try Data(contentsOf: url)
-                // Validation happens here, before anything is offered to the user and
-                // long before anything is written.
-                let archive = try DataTransfer.archive(from: data)
-                let plan = DataTransfer.plan(importing: archive, into: model.sessions)
-                pendingImport = (archive: archive, plan: plan)
-                message = nil
-            } catch let error as ArchiveError {
-                // `ArchiveError` is written to be read by a person, so it is shown as-is.
-                report(error.description, isError: true)
+                data = try Data(contentsOf: url)
             } catch {
                 report("Could not read that file: \(error.localizedDescription)", isError: true)
+                return
             }
+
+            if EncryptedArchive.isArchive(data) {
+                openBackup(data, recoveryKey: nil)
+            } else {
+                stage(data)
+            }
+        }
+    }
+
+    /// Validate a plain export and show what importing it would do. Validation happens
+    /// here, before anything is offered to the user and long before anything is written.
+    private func stage(_ json: Data) {
+        do {
+            let archive = try DataTransfer.archive(from: json)
+            let plan = DataTransfer.plan(importing: archive, into: model.sessions)
+            pendingImport = (archive: archive, plan: plan)
+            message = nil
+        } catch let error as ArchiveError {
+            // `ArchiveError` is written to be read by a person, so it is shown as-is.
+            report(error.description, isError: true)
+        } catch {
+            report("Could not read that file: \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    /// Open an encrypted backup with this device's key, or with a recovery key.
+    private func openBackup(_ data: Data, recoveryKey: String?) {
+        do {
+            let json = try keys.open(data, recoveryKey: recoveryKey)
+            lockedBackup = nil
+            recoveryInput = ""
+            // A new phone has no key of its own yet. Adopting the one that opened the
+            // backup means the recovery key already written down keeps working for
+            // every backup this phone makes from now on.
+            if let recoveryKey, (try? keys.hasKey()) == false {
+                keyToAdopt = recoveryKey
+            }
+            stage(json)
+        } catch let error as EncryptedArchiveError {
+            switch error {
+            case .wrongKeyOrTampered, .noKeyOnThisDevice:
+                lockedBackup = data
+                report(
+                    recoveryKey == nil
+                        ? error.description
+                        : "That recovery key does not open this backup, or the file has "
+                            + "been changed since it was made.",
+                    isError: true
+                )
+            case .invalidRecoveryKey:
+                lockedBackup = data
+                report(error.description, isError: true)
+            default:
+                lockedBackup = nil
+                report(error.description, isError: true)
+            }
+        } catch {
+            report("Could not open that backup: \(error)", isError: true)
+        }
+    }
+
+    private var recoveryEntry: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Enter the recovery key")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text(
+                "This backup was sealed with another device's key. Its recovery key — the "
+                    + "one you wrote down on that device — opens it here."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            TextField("XXXXX-XXXXX-XXXXX-…", text: $recoveryInput, axis: .vertical)
+                .font(.system(.caption, design: .monospaced))
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                #endif
+                .textFieldStyle(.roundedBorder)
+
+            HStack(spacing: 8) {
+                Button("Open backup") {
+                    if let data = lockedBackup {
+                        openBackup(data, recoveryKey: recoveryInput)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(recoveryInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                Button("Cancel") {
+                    lockedBackup = nil
+                    recoveryInput = ""
+                    message = nil
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(10)
+        .background(Theme.surfaceRaised.resolve(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// The recovery key, shown only after the device owner authenticates.
+    private var recoveryKeySection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Backup recovery key")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text(
+                "Encrypted backups are sealed with a key that never leaves this device. To "
+                    + "open one anywhere else — a new phone, or after a reset — you need its "
+                    + "recovery key. Write it down and keep it safe: anyone with the key and "
+                    + "a backup can read it, and without the key nobody can, including you."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            if let key = shownRecoveryKey {
+                Text(key)
+                    .font(.system(.callout, design: .monospaced))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Hide") { shownRecoveryKey = nil }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            } else {
+                Button {
+                    Task { await revealRecoveryKey() }
+                } label: {
+                    Label("Show recovery key", systemImage: "key")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func revealRecoveryKey() async {
+        if let failure = await DeviceOwnerAuthentication.authenticate(
+            reason: "Show your backup recovery key", allowWithoutPasscode: true
+        ) {
+            report(failure, isError: true)
+            return
+        }
+        do {
+            shownRecoveryKey = try keys.recoveryKey()
+        } catch {
+            report("Could not read the backup key: \(error)", isError: true)
         }
     }
 
@@ -210,9 +427,12 @@ struct TransferSection: View {
                 .controlSize(.small)
                 .disabled(pending.plan.isEmpty)
 
-                Button("Cancel") { pendingImport = nil }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                Button("Cancel") {
+                    pendingImport = nil
+                    keyToAdopt = nil
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
         .padding(10)
@@ -236,10 +456,19 @@ struct TransferSection: View {
         let count = await model.importArchive(archive)
         pendingImport = nil
         if let error = model.storeError {
+            keyToAdopt = nil
             report("Import failed: \(error)", isError: true)
-        } else {
-            report("Imported \(count) session\(count == 1 ? "" : "s").", isError: false)
+            return
         }
+
+        var summary = "Imported \(count) session\(count == 1 ? "" : "s")."
+        if let key = keyToAdopt {
+            keyToAdopt = nil
+            if (try? keys.adopt(recoveryKey: key)) != nil {
+                summary += " This device now uses the same recovery key for its backups."
+            }
+        }
+        report(summary, isError: false)
     }
 
     private func report(_ text: String, isError: Bool) {

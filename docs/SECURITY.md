@@ -3,16 +3,19 @@
 Scope: a single-user iOS and watchOS app holding personal training history on
 device. No server, no account, no third party.
 
-**Current state:** the engine, SQLite persistence, and a macOS SwiftUI host all
-exist. **There is no crypto and no at-rest protection of any kind** — training
-history sits on disk in plaintext today. There is no iOS app target yet, which is the
-only reason the Data Protection gap below is not already live.
+**Current state:** the engine, SQLite persistence, an iOS app, and a macOS SwiftUI
+host all exist. On iOS the database and its sidecars carry the `completeUnlessOpen`
+Data Protection class, an optional Face ID lock covers the app and its app-switcher
+snapshot, encrypted `.bodvod` backups exist with a written-down recovery key, and the
+database is integrity-checked on every open. What remains open is under
+[Known gaps](#known-gaps).
 
-An earlier version of this section claimed no persistence and no app existed, which
-was true when written and became false without anyone noticing. That staleness is
-what let the plaintext-at-rest gap ship: "Known gaps" is the artifact you read to
-decide whether at-rest work is outstanding, and it asserted the work was not needed
-yet. A security document that under-reports the attack surface is worse than none.
+This section has gone stale twice. The first time it claimed no persistence and no app
+existed; the second time it still said "no iOS target yet" for weeks after the iOS
+target shipped — which quietly turned the Data Protection gap from latent to live on a
+real phone. "Known gaps" is the artifact you read to decide whether security work is
+outstanding, so a version that under-reports the attack surface is worse than none.
+**Update this file in the same change as the code it describes.**
 
 Legend: ✅ true today · 🚧 designed, not built · ⬜ planned
 
@@ -23,13 +26,14 @@ security work from drifting into theatre.
 
 | Asset | Threat | Realistic? | Control |
 |---|---|---|---|
-| Workout history, bodyweight | Someone picks up an unlocked phone | **Yes** — the likeliest scenario by far | Optional Face ID lock, auto-lock timeout, snapshot blurring 🚧 |
-| Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB file at `completeUnlessOpen` 🚧 |
-| Workout history | Extracted from an unencrypted backup | Yes | Exported archives sealed with AES-GCM 🚧 |
+| Workout history, bodyweight | Someone picks up an unlocked phone | **Yes** — the likeliest scenario by far | Optional Face ID lock, auto-lock timeout, app-switcher cover ✅ |
+| Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB and sidecars at `completeUnlessOpen` ✅ |
+| Workout history | Read from a backup file left in iCloud Drive or email | Yes | `.bodvod` backups sealed with AES-GCM ✅ |
 | Everything | Third-party SDK exfiltration | **Eliminated** | Zero external dependencies ✅ |
 | Everything | Network interception | **Eliminated** | No networking code exists ✅ |
-| App integrity | Malicious import file | Yes | Schema validation, bounded allocation before any write 🚧 |
-| Backup key | Key lost, data unrecoverable | Yes — the most likely *real* failure | Displayable recovery key 🚧 |
+| App integrity | Malicious import file | Yes | Size checked before reading, schema version before decoding, full validation before any write ✅ |
+| Backup key | Key lost, data unrecoverable | Yes — the most likely *real* failure | Displayable recovery key with a typo-catching checksum ✅ |
+| Workout history | Database silently damaged | Yes | `quick_check` on every open; refused and left untouched ✅ |
 
 ### Explicitly out of scope
 
@@ -109,13 +113,23 @@ and crashed the app on launch. All four now declare `init(from:)` and delegate t
 `self.init(...)`, and `Suites/HardeningSuite.swift` decodes hostile JSON to prove it.
 See [DATA-FORMAT.md](DATA-FORMAT.md) for the rule.
 
-## Planned controls
+## Controls built on the device
 
-### Data at rest 🚧
+### Data at rest ✅
 
-The SQLite database will live in the app container with
+`BodVodSecurity/StoreProtection.swift`, applied by `SQLiteWorkoutStore` on open and
+on every flush. The database lives in the app container with
 `FileProtectionType.completeUnlessOpen` — readable while the app holds it open,
 unreadable once the device locks.
+
+**The class goes on the directory and on the `-wal`, `-shm`, and `-journal` sidecars
+as well as the database.** SQLite creates the sidecars after the main file and they
+inherit nothing from it, and in WAL mode the `-wal` file is where recent writes live —
+protecting `bodvod.sqlite` alone would protect the container and not the contents. New
+files inherit the directory's class, and the class is re-applied whenever the store
+flushes on the way to the background, which catches any sidecar created since open.
+Applying it is best-effort rather than fatal: a store that cannot set its class still
+saves, which beats a phone that silently falls back to memory.
 
 `.complete` was rejected because a background Watch sync needs to write while
 locked. `.completeUntilFirstUserAuthentication` (the iOS default) was rejected
@@ -126,52 +140,86 @@ it would add a large third-party dependency to defend against an attacker who
 already has your unlocked device. The wrong trade, given the no-dependencies
 property above is worth more.
 
-### App lock 🚧
+### App lock ✅
 
-Optional Face ID / Touch ID via `LocalAuthentication`, with passcode fallback, a
-configurable auto-lock timeout, and view blurring on backgrounding so the
-task-switcher snapshot does not leak your log.
+Settings → Privacy. Optional Face ID / Touch ID via `LocalAuthentication`'s
+`.deviceOwnerAuthentication` policy, so a failed Face ID falls back to the passcode
+rather than locking you out. Ask again immediately, or after 1, 5, or 15 minutes in
+the background (`AppLockPolicy`, tested without a device). A clock moved backwards
+locks rather than dodging the timeout. While the lock is on, an opaque cover replaces
+the app whenever it is not in the foreground, so the app-switcher snapshot shows the
+cover instead of your log. Turning the lock on or off asks first.
+
+The setting lives in `UserDefaults`, not the profile: it is a fact about this device,
+not your training, and has no business travelling inside an export.
 
 Optional because mandatory biometrics on a gym app is friction that gets the
-feature switched off. The threat is a curious housemate, not a nation state.
+feature switched off. The threat is a curious housemate, not a nation state. The lock
+is an interface control — the at-rest protection above is what holds when the phone
+itself is locked.
 
-### Encrypted backups 🚧
+### Encrypted backups ✅
 
-A `.bodvod` archive will be:
+Settings → Your data → Encrypted backup. `BodVodSecurity/EncryptedArchive.swift`. A
+`.bodvod` file is the plain JSON export, sealed:
 
 ```
-magic bytes ("BODVOD" + version) ‖ AES-GCM sealed JSON payload
+"BODVOD" ‖ format version (UInt16 LE) ‖ nonce (12) ‖ ciphertext ‖ tag (16)
 ```
 
-- `AES.GCM` from CryptoKit — authenticated encryption, so tampering is detected
-  rather than silently decrypted into garbage.
-- Magic bytes checked before any decryption is attempted, so an unrelated or
-  truncated file is rejected early. The constant already exists in
-  `BodVodSecurity`.
+- `AES.GCM` (256-bit) from CryptoKit — authenticated encryption, so tampering is
+  detected rather than silently decrypted into garbage.
+- **The header is authenticated as associated data**, so a file cannot be relabelled
+  as another format version without the open failing.
+- Size, magic, length, and version are all checked before any key is tried, so an
+  unrelated or truncated file is refused with a clear reason.
+- A fresh random nonce per seal: the same history never seals to the same bytes.
 - Key generated randomly, stored in the Keychain as
   `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` — never synced to iCloud
-  Keychain, never leaving the device.
+  Keychain, never carried to a new phone by a device backup. (The unsigned macOS host
+  cannot use the data-protection keychain, so there it lands in the login keychain.)
 - Archive format version tracked separately from the data schema version, since
   how bytes are sealed can change without the payload shape changing.
 
-**A displayable recovery key is part of the design, not an afterthought.** Losing
-years of training history to a lost device is a far more likely harm than anyone
-stealing it. Encryption that can permanently destroy your own data is a bug.
+**The recovery key is what makes this safe to rely on.** Settings → Your data → Show
+recovery key, after authenticating, displays the key as 55 Crockford base32
+characters in groups of five, with a two-byte checksum. Crockford has no I, L, O, or U
+and reads `O` as zero and `I`/`L` as one, so handwriting survives; the checksum
+turns a mistyped character into "check for typos" instead of a baffling decryption
+failure. Importing a backup this device's key cannot open asks for the recovery key; a
+new phone with no key of its own then adopts it, so the key already written down keeps
+working. Losing years of training history to a lost device is a far more likely harm
+than anyone stealing it — encryption that can permanently destroy your own data is a
+bug.
 
-Plain CSV and JSON export will remain available and unencrypted by design — data
-ownership means being able to read your own file without this app.
+Plain JSON export remains available and unencrypted by design — data ownership means
+being able to read your own file without this app.
 
-### Import hardening 🚧
+### Import hardening ✅
 
 Parsing untrusted files is the one genuine attack surface, since an import may come
-from anywhere. Therefore:
+from anywhere. Therefore (`DataTransfer.archive(from:)`, `TransferSection`):
 
+- The file's size is checked **before it is read**, so a huge file is never loaded.
+- Encrypted backups: envelope checked, then authenticated decryption, before the
+  JSON inside is looked at.
 - Schema version checked first; newer-than-supported is refused, not guessed at.
-  `BodVod.schemaVersion` exists and the catalog loader already enforces this.
 - Size and record-count caps before allocation, so a crafted file cannot exhaust
   memory.
 - Full validation *before* anything is written, so a partial import cannot leave
-  the database half-migrated.
+  the database half-migrated, and the user sees exactly what would change first.
+- Picked files are opened with security-scoped access on iOS, rather than failing
+  outright outside the app's own container.
+
+### Database integrity ✅
+
+`SQLiteWorkoutStore` runs `PRAGMA quick_check` on every open, **before anything
+writes**, so a damaged file is refused as it is rather than "repaired" by a migration
+or a WAL switch rewriting its header. A file that is not a database at all fails the
+same check. The error is `StoreError.corruptDatabase`, the file is left byte-for-byte
+untouched so it can be recovered, and the app says so on the Today screen and in
+Settings — including that nothing logged will be saved until it is fixed — instead of
+quietly running on an in-memory store.
 
 ### What the app does not know — surfaced in the UI
 
@@ -180,6 +228,13 @@ someone. That limitation is stated **in the interface**, not only here and in `L
 a compact note on the Today screen where loads are actually prescribed, and the full
 version in Settings. Someone reading a licence file before their first workout is not
 who a disclaimer needs to reach.
+
+### Privacy manifest ✅
+
+`Apps/BodVodIOS/PrivacyInfo.xcprivacy` declares no tracking, no tracking domains, no
+collected data, and no required-reason API use.
+
+## Planned controls
 
 ### HealthKit ⬜
 
@@ -192,47 +247,31 @@ denied.
 `WatchConnectivity` payloads validated and size-bounded on both ends. The Watch is
 a trusted peer, but a malformed payload must not crash the phone app.
 
-### Privacy manifest ⬜
-
-`PrivacyInfo.xcprivacy` declaring no data collection and no tracking, added with
-the app target.
-
 ## Known gaps
 
 Honest list of what is *not* handled:
 
-- **Training history is stored in plaintext, with no protection class.** Persistence
-  exists; none of the at-rest controls above do. Verified: no `FileProtection`,
-  `kSecAttr`, or `CryptoKit` usage anywhere in the package.
-- **The `-wal` and `-shm` sidecars will need their own protection class.** SQLite
-  creates them *after* the main file and they inherit nothing from it, so setting a
-  class on `bodvod.sqlite` alone protects the container and not the contents. Fixed
-  since the audit: `WorkoutStore.flush()` checkpoints the WAL into the main file, and
-  the app calls it whenever it leaves the foreground, so the data is no longer parked
-  in a sidecar as a matter of course. The sidecars still exist during use, and still
-  need handling when protection lands.
-- **No iOS target yet, so the Data Protection gap is latent rather than live.** When
-  one lands, the database will inherit the iOS default
-  `completeUntilFirstUserAuthentication` — precisely the class rejected above — unless
-  it is set deliberately. Nothing in the code or the tests will flag that.
-- **Plaintext history reaches Time Machine and device backups, deliberately.** The
-  audit flagged the missing `isExcludedFromBackupKey` as a gap. It was reviewed and
-  *rejected as a fix*, because excluding the database would trade a small
-  confidentiality gain for a real availability loss — a Mac restore or a new phone
-  would come back with every setting intact and no training history. This document
-  already names the more likely harm: "losing years of training history to a lost
-  device is a far more likely harm than anyone stealing it. Encryption that can
-  permanently destroy your own data is a bug." Excluding from backup is the same
-  mistake wearing different clothes.
-
-  The right answer is **encryption at rest**, which makes the backed-up bytes useless
-  to anyone else while keeping them recoverable by you. Until that exists, the file
-  stays in backups and this is a stated decision rather than an oversight. Export
-  (Settings → Your data) is the interim manual path.
-- The recovery key flow is designed but unbuilt, so encrypted export cannot be
-  relied on as a backup.
-- No integrity check on the database — corruption would surface as a decode
-  failure rather than a clear diagnostic.
-- The demo host is unsandboxed with no entitlements, so any process running as this
-  user can read the store. No file mode fixes same-user access; the parent directory
-  is `drwx------`, so other local accounts cannot reach it.
+- **The macOS demo host stores history in plaintext.** macOS has no Data Protection
+  classes for an unsandboxed app, so `StoreProtection` is a documented no-op there.
+  The parent directory is `drwx------`, which keeps other local accounts out, but any
+  process running as this user can read the store. No file mode fixes same-user
+  access.
+- **Plaintext-at-rest reaches device backups, deliberately.** Excluding the database
+  from backup was reviewed and *rejected*: it would trade a small confidentiality gain
+  for a real availability loss — a restore or a new phone would come back with every
+  setting intact and no training history. On iOS the backup's own encryption and the
+  file's protection class carry that risk; the encrypted `.bodvod` backup is the
+  answer for a copy you keep yourself.
+- **Lose both the phone and the recovery key, and encrypted backups are gone.** That
+  is the price of the key never leaving the device, and it is why the recovery key is
+  shown with a warning and why plain JSON export still exists.
+- **The recovery key can be screenshotted** while it is on screen. It is shown only
+  after authenticating and only until you hide it, but the app cannot stop a
+  screenshot.
+- **The Keychain store is not exercised by the test runner.** The data-protection
+  keychain needs an entitlement the unsigned runner lacks, so tests use an in-memory
+  store behind the same protocol. The real one is exercised only by running the app.
+- **No automatic backups.** Encrypted backups are made when you tap the button.
+- **The integrity check reports; it does not repair.** A damaged database is refused
+  and left intact for recovery, but restoring it is manual — from a backup, or with
+  the SQLite tools.

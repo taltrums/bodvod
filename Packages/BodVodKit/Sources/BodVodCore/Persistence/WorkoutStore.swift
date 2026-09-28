@@ -18,6 +18,12 @@ public enum StoreError: Error, Sendable, CustomStringConvertible {
     case unsupportedSchema(found: Int, supported: Int)
     /// Stored bytes could not be decoded.
     case corruptRecord(id: String, underlying: String)
+    /// The database file itself is damaged, or is not a database at all.
+    ///
+    /// Found by an integrity check when the store opens, so it surfaces as one clear
+    /// diagnostic instead of a scatter of decode failures later. The file is left
+    /// exactly as it was, so it can still be recovered.
+    case corruptDatabase(String)
 
     public var description: String {
         switch self {
@@ -30,6 +36,9 @@ public enum StoreError: Error, Sendable, CustomStringConvertible {
                 + "Refusing to read it rather than risk misreading your history."
         case let .corruptRecord(id, underlying):
             "Record \(id) could not be read: \(underlying)"
+        case let .corruptDatabase(detail):
+            "The workout database is damaged (\(detail)). It has been left untouched so "
+                + "it can be recovered."
         }
     }
 }

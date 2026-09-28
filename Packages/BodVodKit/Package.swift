@@ -40,7 +40,7 @@ let package = Package(
         // sqlite3, so only this target links it.
         .target(
             name: "BodVodStore",
-            dependencies: ["BodVodCore"],
+            dependencies: ["BodVodCore", "BodVodSecurity"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
@@ -50,7 +50,7 @@ let package = Package(
         // toolkit — the dependency points one way and never back.
         .target(
             name: "BodVodUI",
-            dependencies: ["BodVodCore"],
+            dependencies: ["BodVodCore", "BodVodSecurity"],
             resources: [.copy("Resources/ExerciseGuides")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

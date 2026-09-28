@@ -188,7 +188,25 @@ devices while two different workouts never collide. Anything local that the file
 not mention is left untouched — restoring a two-year-old backup must not delete last
 week. Importing the same file twice is a no-op.
 
-Not to be confused with the encrypted `.bodvod` archive in
-[SECURITY.md](SECURITY.md): that keys to the Keychain as `ThisDeviceOnly`, which makes
-it undecryptable on a *different* device and therefore useless for transfer. Encrypted
-archives are for backup-in-place; this format is for moving between devices.
+## Encrypted backup
+
+`BodVodSecurity/EncryptedArchive.swift`. Written by Settings → Your data → Encrypted
+backup. A `.bodvod` file is the export container above, byte for byte, sealed:
+
+```
+offset  size  content
+0       6     "BODVOD" (ASCII)
+6       2     envelope format version, UInt16 little-endian — currently 1
+8       12    AES-GCM nonce
+20      n     ciphertext of the JSON export
+20+n    16    AES-GCM tag
+```
+
+- AES-256-GCM, with bytes 0–7 authenticated as associated data.
+- The envelope version is independent of `schemaVersion`: how bytes are sealed can
+  change without the payload changing. A newer envelope is refused before any
+  decryption, exactly as a newer schema is refused before decoding.
+- Opening yields the plain export, which then goes through every import check above.
+- The key is 32 random bytes in the Keychain, `ThisDeviceOnly`. Its **recovery key** is
+  those bytes plus the first two bytes of their SHA-256, as 55 Crockford base32
+  characters in groups of five; with it, the backup opens on any device.

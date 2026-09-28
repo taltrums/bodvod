@@ -14,6 +14,8 @@ struct HistorySection: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
     var limit = 5
+    /// Offered as "Log a past workout" when set.
+    var onLogPastWorkout: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -54,6 +56,18 @@ struct HistorySection: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
+            }
+
+            // For the session you did without your phone.
+            if let onLogPastWorkout {
+                Button {
+                    onLogPastWorkout()
+                } label: {
+                    Label("Log a past workout", systemImage: "calendar.badge.plus")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
         }
         .card(padding: 12)
@@ -291,8 +305,9 @@ struct SessionDetailView: View {
             Text(exercise?.name ?? entry.exerciseID)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            let numbers = HistoryFormat.setNumbers(entry.sets)
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
-                setLine(number: index + 1, record: record, tracksWeight: tracksWeight)
+                setLine(number: numbers[index], record: record, tracksWeight: tracksWeight)
             }
         }
         .card(padding: 12)
@@ -487,9 +502,10 @@ struct SessionDetailView: View {
                 .help("Remove this exercise from the workout")
             }
 
+            let numbers = HistoryFormat.setNumbers(entry.sets)
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
                 SetEditorRow(
-                    number: index + 1,
+                    number: numbers[index],
                     record: record,
                     units: model.profile.units,
                     tracksWeight: tracksWeight,
@@ -513,9 +529,10 @@ struct SessionDetailView: View {
 
     private func editorActions(_ draft: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if draft.completedSetCount == 0 {
-                // The same rule as finishing a workout: an empty session is not history.
-                Text("Nothing logged is left, so saving deletes this workout.")
+            if draft.completedSets.isEmpty {
+                // The same rule as finishing a workout: without a working set, a session
+                // is not history.
+                Text("No working set is left, so saving deletes this workout.")
                     .font(.caption2)
                     .foregroundStyle(Theme.statusCritical)
                     .fixedSize(horizontal: false, vertical: true)
@@ -534,12 +551,12 @@ struct SessionDetailView: View {
             }
 
             HStack(spacing: 8) {
-                Button(draft.completedSetCount == 0 ? "Save and delete" : "Save changes") {
+                Button(draft.completedSets.isEmpty ? "Save and delete" : "Save changes") {
                     Task { await save(draft) }
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .tint(draft.completedSetCount == 0 ? Theme.statusCritical : Theme.accent.resolve(scheme))
+                .tint(draft.completedSets.isEmpty ? Theme.statusCritical : Theme.accent.resolve(scheme))
                 .disabled(isSaving)
 
                 Button("Cancel") {
@@ -647,7 +664,7 @@ struct SetEditorRow: View {
             }
             .buttonStyle(.plain)
             .help("Remove this set")
-            .accessibilityLabel("Remove set \(number)")
+            .accessibilityLabel(record.kind == .warmup ? "Remove warm-up set" : "Remove set \(number)")
         }
         .padding(.vertical, 2)
     }
@@ -740,11 +757,25 @@ enum HistoryFormat {
         return trimmed.isEmpty ? "Workout" : trimmed
     }
 
-    /// "5 exercises · 18 sets · 4320 kg"
+    /// "5 exercises · 18 sets · 4320 kg". Working sets: warm-ups count for nothing,
+    /// here as everywhere else.
     static func summary(_ session: WorkoutSession, units: UnitSystem) -> String {
         count(session.entries.count, "exercise") + " · "
-            + count(session.completedSetCount, "set") + " · "
+            + count(session.completedSets.count, "set") + " · "
             + Mass.formatted(session.totalVolumeLoadKg, in: units)
+    }
+
+    /// Each set's number as shown. Warm-ups are marked W and not counted, so working
+    /// sets number from 1 whether or not warm-ups came first — on the workout screen
+    /// and in history alike.
+    static func setNumbers(_ sets: [SetRecord]) -> [Int] {
+        var working = 0
+        return sets.map { set -> Int in
+            if set.kind != .warmup {
+                working += 1
+            }
+            return max(working, 1)
+        }
     }
 
     static func count(_ value: Int, _ noun: String) -> String {

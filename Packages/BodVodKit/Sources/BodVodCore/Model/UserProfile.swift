@@ -364,6 +364,10 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// change and a migration for a handful of integers.
     public var readinessReports: [ReadinessReport]
 
+    /// Whether heavy lifts start with warm-up sets. On by default: see ``WarmUp`` for
+    /// which lifts get them and why.
+    public var warmUpSets: Bool
+
     public init(
         goal: TrainingGoal = .hypertrophy,
         experience: ExperienceLevel = .intermediate,
@@ -376,7 +380,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         excludedMuscles: Set<Muscle> = [],
         priorityMuscles: Set<Muscle> = [],
         recoveryScale: Double = 1.0,
-        readinessReports: [ReadinessReport] = []
+        readinessReports: [ReadinessReport] = [],
+        warmUpSets: Bool = true
     ) {
         self.goal = goal
         self.experience = experience
@@ -392,6 +397,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.readinessReports = Array(
             readinessReports.sorted { $0.day > $1.day }.prefix(ReadinessReport.retentionDays)
         )
+        self.warmUpSets = warmUpSets
     }
 }
 
@@ -399,7 +405,7 @@ extension UserProfile {
     enum CodingKeys: String, CodingKey {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
-        case readinessReports
+        case readinessReports, warmUpSets
     }
 
     public init(from decoder: any Decoder) throws {
@@ -422,6 +428,8 @@ extension UserProfile {
         recoveryScale = try c.decodeIfPresent(Double.self, forKey: .recoveryScale) ?? 1.0
         readinessReports = try c.decodeIfPresent(
             [ReadinessReport].self, forKey: .readinessReports) ?? []
+        // Absent in anything saved before warm-ups existed; those get the default.
+        warmUpSets = try c.decodeIfPresent(Bool.self, forKey: .warmUpSets) ?? true
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range

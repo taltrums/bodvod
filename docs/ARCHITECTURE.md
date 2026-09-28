@@ -407,6 +407,49 @@ that question unanswerable. It survives export, and the engine otherwise treats 
 identically: freestyle work counts toward volume, fatigue, and records like anything
 else.
 
+### In the gym: swaps, supersets, warm-ups, rest alerts
+
+**Swapping an exercise** (`Generator/ExerciseAlternatives.swift`) ranks stand-ins by how
+alike they are — the cosine of the two exercises' set-credit profiles, plus a little for
+the same movement pattern — not by the generator's full score: a swap should replace
+*this* exercise, not re-plan the session around whatever is most owed. Only exercises the
+profile permits that share a main muscle are offered. `WorkoutSession.swapEntry` never
+loses logged work: an exercise with sets done keeps them and the replacement follows it
+with the sets still to do.
+
+**Supersets** use `ExerciseEntry.supersetGroup`, which has been in the model since the
+start. The one question the screen needs answered — after this set, rest or go straight
+on? — is `WorkoutSession.nextInSuperset(after:)`: the next exercise in the group that is
+*behind on sets* and has one to do, otherwise rest. Counting sets rather than following a
+fixed order is what copes with partners of unequal length. Routines do not keep supersets
+yet: `TemplateItem` has no group.
+
+**Warm-ups** (`Model/WarmUp.swift`) go on compound lifts heavy enough to need them
+(thresholds per load style), only when nothing earlier in the session has worked the
+lift's main muscles, and in weights the equipment can make. They are `SetKind.warmup`, so
+they change nothing the engine measures: volume, fatigue, and records already skip them.
+`UserProfile.warmUpSets` switches them off.
+
+**Rest alerts** (`BodVodUI/RestAlerts.swift`) are one local notification, scheduled when a
+rest starts and withdrawn when it is skipped or replaced or the workout ends. A rest
+skipped while the alert is still being set up is caught by checking again once scheduling
+finishes. iOS keeps a foreground app's notifications to itself, so in the app the timer
+card and a haptic do the job instead.
+
+**A past workout** is a hand-built session whose clock is when it happened
+(`AppModel.workoutClock`): prescriptions come from history before that instant, sets are
+stamped then, and it ends `pastWorkoutMinutes` later. No rest timer, and no warm-ups —
+it is writing down what was done.
+
+**The clock.** `AppModel.asOf` is the instant everything is computed as of. On the phone
+it used to be fixed at launch, so an app left suspended for days dated every workout at
+the launch and thought no time had passed. Now the phone's model follows the wall clock
+(`followsWallClock`): starting, logging, and finishing use the real time, finishing
+moves `asOf` up to the end of the workout, and coming back to the app moves it when an
+hour has passed or the day has changed — not on every return, since moving it rebuilds
+the plan and would throw away on-device personalization after a glance at another app.
+The macOS demo keeps the fixed instant its sample history is laid out around.
+
 ### Saved routines
 
 `WorkoutTemplate` — "my push day", reusable. `SessionOrigin.template(templateID:)` had

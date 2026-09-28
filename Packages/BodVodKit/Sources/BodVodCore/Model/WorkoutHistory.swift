@@ -9,9 +9,10 @@ public struct HistoryMonth: Identifiable, Sendable, Hashable {
 
     public var id: Date { start }
 
-    /// Logged sets across the month.
+    /// Working sets logged across the month. Warm-ups are left out, as they are from
+    /// every other count.
     public var setCount: Int {
-        sessions.reduce(0) { $0 + $1.completedSetCount }
+        sessions.reduce(0) { $0 + $1.completedSets.count }
     }
 }
 

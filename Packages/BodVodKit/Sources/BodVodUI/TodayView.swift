@@ -217,7 +217,7 @@ public struct TodayView: View {
             Button(action: onOpenWorkout) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Workout in progress")
+                        Text(model.isLoggingPastWorkout ? "Logging a past workout" : "Workout in progress")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text("\(active.completedSetCount) sets logged so far")

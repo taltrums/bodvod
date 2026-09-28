@@ -23,6 +23,11 @@ public struct ActiveWorkoutView: View {
     @State private var pickerQuery = ""
     @State private var reportedRPE: Double = 7
     @State private var selectedGuide: Exercise?
+    /// The exercise whose stand-ins are showing, if any.
+    @State private var swappingEntry: UUID?
+    /// "Straight on to the next exercise" — shown instead of a rest inside a superset.
+    @State private var supersetCue: String?
+    @State private var showsPastWorkout = false
 
     public init(model: AppModel) {
         self.model = model
@@ -33,9 +38,12 @@ public struct ActiveWorkoutView: View {
             VStack(alignment: .leading, spacing: Theme.gutter) {
                 if let session = model.activeSession {
                     header(session)
+                    if let supersetCue {
+                        supersetCueCard(supersetCue)
+                    }
                     if let restEndsAt {
                         RestTimer(endsAt: restEndsAt, note: restNote) {
-                            self.restEndsAt = nil
+                            stopRest()
                         }
                     }
                     ForEach(session.orderedEntries) { entry in
@@ -46,7 +54,7 @@ public struct ActiveWorkoutView: View {
                 } else {
                     empty
                     TemplatesSection(model: model)
-                    HistorySection(model: model)
+                    HistorySection(model: model, onLogPastWorkout: { showsPastWorkout = true })
                 }
             }
             .padding(Theme.gutter)
@@ -60,15 +68,30 @@ public struct ActiveWorkoutView: View {
         .sheet(item: $selectedGuide) { exercise in
             ExerciseGuideSheet(exercise: exercise)
         }
+        .sheet(isPresented: $showsPastWorkout) {
+            PastWorkoutSheet(model: model)
+        }
     }
 
     // MARK: Header
 
     private func header(_ session: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(model.isFreestyle ? "Your own workout" : "In progress")
-                .font(.caption)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+            Text(
+                model.isLoggingPastWorkout
+                    ? "Logging a past workout"
+                    : model.isFreestyle ? "Your own workout" : "In progress"
+            )
+            .font(.caption)
+            .foregroundStyle(Theme.accent.resolve(scheme))
+            if let minutes = model.pastWorkoutMinutes {
+                let when = session.startedAt.formatted(
+                    .dateTime.weekday(.wide).day().month(.wide).hour().minute()
+                )
+                Text("\(when) · \(minutes) min")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(session.completedSetCount)")
                     .font(.system(size: 52, weight: .semibold))
@@ -138,6 +161,18 @@ public struct ActiveWorkoutView: View {
 
     private func entryCard(_ entry: ExerciseEntry) -> some View {
         let exercise = model.catalog.exercise(id: entry.exerciseID)
+        let session = model.activeSession
+        let supersetLabel = session?.supersetLabel(for: entry.id)
+        let following = session.flatMap { current in
+            current.orderedEntries.drop { $0.id != entry.id }.dropFirst().first
+        }
+        // Linking with the next exercise means something only when it is not already
+        // in this superset.
+        let canLinkNext = following.map {
+            $0.supersetGroup == nil || $0.supersetGroup != entry.supersetGroup
+        } ?? false
+        let hasWorkLeft = entry.sets.contains { !$0.isCompleted && $0.kind != .warmup }
+        let numbers = HistoryFormat.setNumbers(entry.sets)
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -145,6 +180,13 @@ public struct ActiveWorkoutView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
+                if let supersetLabel {
+                    StatusChip(
+                        text: "Superset \(supersetLabel)",
+                        tint: Theme.inkSecondary.resolve(scheme),
+                        symbolName: "link"
+                    )
+                }
                 if !model.activeRecords(forExercise: entry.exerciseID).isEmpty {
                     StatusChip(
                         text: "PR", tint: Theme.statusWarning, symbolName: "trophy.fill"
@@ -155,18 +197,14 @@ public struct ActiveWorkoutView: View {
                         text: "Done", tint: Theme.statusGood, symbolName: "checkmark.circle"
                     )
                 }
-                // Only offered while nothing here is logged — removing completed sets
-                // would be silent data loss, so those must be un-ticked first.
-                if entry.completedSetCount == 0 {
-                    Button {
-                        model.removeExercise(entryID: entry.id)
-                    } label: {
-                        Image(systemName: "minus.circle")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Remove this exercise")
+                // Only when there is something in it: an empty menu is a dead end.
+                if hasWorkLeft || canLinkNext || supersetLabel != nil || entry.completedSetCount == 0 {
+                    entryMenu(
+                        entry,
+                        isInSuperset: supersetLabel != nil,
+                        canLinkNext: canLinkNext,
+                        canSwap: hasWorkLeft
+                    )
                 }
             }
 
@@ -189,9 +227,13 @@ public struct ActiveWorkoutView: View {
                 .controlSize(.small)
             }
 
+            if swappingEntry == entry.id {
+                swapPicker(entry)
+            }
+
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
                 SetRow(
-                    number: index + 1,
+                    number: numbers[index],
                     record: record,
                     units: model.profile.units,
                     tracksWeight: exercise?.loadStyle.tracksWeight ?? true,
@@ -206,20 +248,7 @@ public struct ActiveWorkoutView: View {
                             model.uncompleteSet(setID: record.id, inEntry: entry.id)
                         } else {
                             model.completeSet(setID: record.id, inEntry: entry.id)
-                            let prescribed = entry.targetRestSeconds
-                                ?? exercise?.defaultRestSeconds ?? 120
-                            let seconds = RestAdvice.seconds(
-                                prescribed: prescribed,
-                                loggedRIR: record.rir,
-                                targetRIR: model.todaysTargetRIR
-                            )
-                            startRest(
-                                seconds: seconds,
-                                note: seconds > prescribed
-                                    ? "Longer than planned: that set was closer to failure "
-                                        + "than your target."
-                                    : nil
-                            )
+                            afterLogging(record, in: entry, exercise: exercise)
                         }
                     }
                 )
@@ -235,6 +264,209 @@ public struct ActiveWorkoutView: View {
             .controlSize(.small)
         }
         .card(padding: 12)
+        // A superset's exercises share a rule down their leading edge, so the group
+        // reads as one block without a box around it.
+        .overlay(alignment: .leading) {
+            if supersetLabel != nil {
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Theme.inkMuted.resolve(scheme))
+                    .frame(width: 3)
+                    .padding(.vertical, 12)
+            }
+        }
+    }
+
+    /// Everything you can do to an exercise besides logging it.
+    private func entryMenu(
+        _ entry: ExerciseEntry,
+        isInSuperset: Bool,
+        canLinkNext: Bool,
+        canSwap: Bool
+    ) -> some View {
+        Menu {
+            if canSwap {
+                Button {
+                    swappingEntry = entry.id
+                } label: {
+                    Label("Swap exercise", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            if canLinkNext {
+                Button {
+                    model.linkWithNext(entryID: entry.id)
+                } label: {
+                    Label(
+                        isInSuperset
+                            ? "Add the next exercise to this superset"
+                            : "Superset with the next exercise",
+                        systemImage: "link"
+                    )
+                }
+            }
+            if isInSuperset {
+                Button {
+                    model.unlinkSuperset(entryID: entry.id)
+                } label: {
+                    Label("Take out of the superset", systemImage: "scissors")
+                }
+            }
+            // Only offered while nothing here is logged — removing completed sets
+            // would be silent data loss, so those must be un-ticked first.
+            if entry.completedSetCount == 0 {
+                Button(role: .destructive) {
+                    model.removeExercise(entryID: entry.id)
+                } label: {
+                    Label("Remove exercise", systemImage: "minus.circle")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .frame(minWidth: 24, minHeight: 24)
+                .contentShape(Rectangle())
+        }
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Options for this exercise")
+    }
+
+    /// Stand-ins for an exercise: the closest few, by the muscles they train.
+    private func swapPicker(_ entry: ExerciseEntry) -> some View {
+        let options = model.alternatives(forEntry: entry.id)
+        let logged = entry.completedWorkingSets.count
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(logged > 0 ? "Swap the rest for…" : "Swap for…")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Spacer()
+                Button("Cancel") { swappingEntry = nil }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+            if logged > 0 {
+                Text(
+                    "The \(logged) set\(logged == 1 ? "" : "s") you logged stay here; the "
+                        + "sets still to do move to the new exercise."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if options.isEmpty {
+                Text(
+                    "Nothing else works the same muscles with your equipment and exclusions. "
+                        + "Add any exercise instead, below."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(options) { option in
+                    Button {
+                        model.swapExercise(entryID: entry.id, to: option)
+                        swappingEntry = nil
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.accent.resolve(scheme))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(option.name)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                                Text(
+                                    option.primaryMuscles.map(\.displayName).joined(separator: ", ")
+                                        + " · " + option.pattern.displayName
+                                )
+                                .font(.system(size: 9))
+                                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            }
+                            Spacer()
+                        }
+                        .padding(.vertical, 3)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(10)
+        .background(Theme.surfaceRaised.resolve(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+    }
+
+    private func supersetCueCard(_ text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "link")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.accent.resolve(scheme))
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("OK") { supersetCue = nil }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .card(padding: 10)
+    }
+
+    /// After a set is ticked off: a rest, a short one after a warm-up, or — inside a
+    /// superset — straight on to the next exercise, resting after the round.
+    private func afterLogging(_ record: SetRecord, in entry: ExerciseEntry, exercise: Exercise?) {
+        // Writing down a workout that already happened: there is nothing to time.
+        guard !model.isLoggingPastWorkout else { return }
+
+        if record.kind == .warmup {
+            supersetCue = nil
+            startRest(seconds: WarmUp.restSeconds, note: "A warm-up set: a short rest.", next: nextUp(after: entry))
+            return
+        }
+
+        if let next = model.activeSession?.nextInSuperset(after: entry.id) {
+            supersetCue = "Superset: straight on to \(exerciseName(next)). Rest after the round."
+            stopRest()
+            return
+        }
+
+        supersetCue = nil
+        let prescribed = entry.targetRestSeconds ?? exercise?.defaultRestSeconds ?? 120
+        let seconds = RestAdvice.seconds(
+            prescribed: prescribed,
+            loggedRIR: record.rir,
+            targetRIR: model.todaysTargetRIR
+        )
+        startRest(
+            seconds: seconds,
+            note: seconds > prescribed
+                ? "Longer than planned: that set was closer to failure than your target."
+                : nil,
+            next: nextUp(after: entry)
+        )
+    }
+
+    /// The exercise the next set belongs to, for the rest alert: the first in a
+    /// superset with sets to do, this one if it has more, or the next one that does.
+    private func nextUp(after entry: ExerciseEntry) -> String? {
+        guard let session = model.activeSession else { return nil }
+        let group = session.superset(containing: entry.id)
+        if let first = group.first(where: { $0.nextPendingSet != nil }) {
+            return exerciseName(first)
+        }
+        let ordered = session.orderedEntries
+        guard let index = ordered.firstIndex(where: { $0.id == entry.id }) else { return nil }
+        if ordered[index].nextPendingSet != nil {
+            return exerciseName(ordered[index])
+        }
+        return ordered[(index + 1)...].first { $0.nextPendingSet != nil }.map(exerciseName)
+    }
+
+    private func exerciseName(_ entry: ExerciseEntry) -> String {
+        model.catalog.exercise(id: entry.exerciseID)?.name ?? entry.exerciseID
     }
 
     /// Available on any workout, not only hand-built ones — swapping in an extra
@@ -313,11 +545,20 @@ public struct ActiveWorkoutView: View {
         }
     }
 
-    private func startRest(seconds: Int, note: String? = nil) {
+    private func startRest(seconds: Int, note: String? = nil, next: String? = nil) {
         // Counted from the real clock: a rest timer that follows `asOf` would not
         // tick, and this is the one thing on screen that must run in real time.
-        restEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
+        let end = Date().addingTimeInterval(TimeInterval(seconds))
+        restEndsAt = end
         restNote = note
+        // For when the phone is in a pocket by the time it is up.
+        RestAlerts.schedule(at: end, next: next)
+    }
+
+    private func stopRest() {
+        restEndsAt = nil
+        restNote = nil
+        RestAlerts.cancel()
     }
 
     // MARK: Finishing
@@ -354,7 +595,8 @@ public struct ActiveWorkoutView: View {
                         Task {
                             await model.finishWorkout(sessionRPE: reportedRPE)
                             isFinishing = false
-                            restEndsAt = nil
+                            supersetCue = nil
+                            stopRest()
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -368,12 +610,14 @@ public struct ActiveWorkoutView: View {
                     Button("Finish workout") { isFinishing = true }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
-                        .disabled(session.completedSetCount == 0)
+                        // Warm-ups alone are not a workout.
+                        .disabled(session.completedSets.isEmpty)
                     if isConfirmingDiscard {
                         Button("Discard \(session.completedSetCount) logged sets") {
                             model.cancelWorkout()
                             isConfirmingDiscard = false
-                            restEndsAt = nil
+                            supersetCue = nil
+                            stopRest()
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -395,8 +639,8 @@ public struct ActiveWorkoutView: View {
                         .font(.caption2)
                         .foregroundStyle(Theme.statusCritical)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if session.completedSetCount == 0 {
-                    Text("Log at least one set before finishing.")
+                } else if session.completedSets.isEmpty {
+                    Text("Log at least one working set before finishing.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 }
@@ -453,11 +697,12 @@ struct SetRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(number)")
+            Text(record.kind == .warmup ? "W" : "\(number)")
                 .font(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .frame(width: 14, alignment: .trailing)
+                .accessibilityLabel(record.kind == .warmup ? "Warm-up set" : "Set \(number)")
 
             stepper(
                 label: "reps",
@@ -580,6 +825,11 @@ struct RestTimer: View {
                     .controlSize(.small)
             }
             .card(padding: 12)
+            // A tap when rest is up, for a phone lying face-up on the bench. Only on the
+            // way to zero, not when a new rest starts.
+            .sensoryFeedback(.success, trigger: remaining <= 0) { wasDone, isDone in
+                !wasDone && isDone
+            }
         }
     }
 

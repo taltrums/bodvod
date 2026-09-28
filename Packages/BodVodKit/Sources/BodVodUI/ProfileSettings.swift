@@ -526,3 +526,46 @@ struct MuscleChips: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+
+// MARK: - During a workout
+
+struct WorkoutSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    @AppStorage(RestAlertCenter.enabledKey) private var restAlerts = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "During a workout", info: .warmUps)
+
+            Toggle(
+                "Warm-up sets for heavy lifts",
+                isOn: Binding(
+                    get: { model.profile.warmUpSets },
+                    set: { model.setWarmUpSets($0) }
+                )
+            )
+            .font(.caption)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            SettingsNote(
+                "A few lighter sets before the first heavy lift for each muscle. They never "
+                    + "count toward volume or records."
+            )
+
+            Toggle("Rest alerts when the phone is locked", isOn: $restAlerts)
+                .font(.caption)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .onChange(of: restAlerts) { _, isOn in
+                    if !isOn { RestAlerts.cancel() }
+                }
+            SettingsNote(
+                "A notification when rest is up, if BodVod isn't on screen. It asks for "
+                    + "permission the first time; if alerts never arrive, allow notifications "
+                    + "for BodVod in the Settings app."
+            )
+        }
+        .card(padding: 12)
+    }
+}

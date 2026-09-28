@@ -207,6 +207,27 @@ public struct SettingsView: View {
                         .fixedSize()
                     }
 
+                    HStack {
+                        Text("Sessions per week")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        InfoButton(topic: .trainingDays)
+                        Spacer()
+                        Stepper(
+                            value: Binding(
+                                get: { model.profile.daysPerWeek },
+                                set: { model.profile.daysPerWeek = min(max($0, 1), 7) }
+                            ),
+                            in: 1...7
+                        ) {
+                            Text("\(model.profile.daysPerWeek)")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                        }
+                        .fixedSize()
+                    }
+
                     picker("Units", selection: Binding(
                         get: { model.profile.units },
                         set: { model.profile.units = $0 }

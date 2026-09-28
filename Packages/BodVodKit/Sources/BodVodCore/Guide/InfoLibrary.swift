@@ -15,7 +15,7 @@ import Foundation
 public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Your plan
     case howPlansWork, focus, readiness, progression, deload, rest, sessionLength,
-         whyThisExercise
+         trainingDays, whyThisExercise
     // Recovery
     case muscleFatigue, systemicFatigue, jointStress, sessionRPE
     // Volume
@@ -38,6 +38,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .deload: "Deload"
         case .rest: "Rest times"
         case .sessionLength: "Session length"
+        case .trainingDays: "Sessions per week"
         case .whyThisExercise: "Why this exercise"
         case .muscleFatigue: "Muscle fatigue and recovery"
         case .systemicFatigue: "Systemic fatigue"
@@ -65,6 +66,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .deload: "arrow.down.circle"
         case .rest: "timer"
         case .sessionLength: "clock"
+        case .trainingDays: "calendar"
         case .whyThisExercise: "text.bubble"
         case .muscleFatigue: "waveform.path.ecg"
         case .systemicFatigue: "figure.walk"
@@ -89,7 +91,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
             title: "Your plan",
             topics: [
                 .howPlansWork, .focus, .readiness, .whyThisExercise, .progression,
-                .deload, .rest, .sessionLength,
+                .deload, .rest, .sessionLength, .trainingDays,
             ]
         ),
         InfoGroup(
@@ -217,6 +219,15 @@ public enum InfoLibrary {
                             + "halves its score each time."
                     ),
                     InfoSection(
+                        heading: "Spread across your week",
+                        body: "Each muscle's weekly minimum is shared out over the "
+                            + "\(profile.daysPerWeek) session"
+                            + "\(profile.daysPerWeek == 1 ? "" : "s") a week you train, so "
+                            + "once today has covered a muscle's share, other muscles move "
+                            + "up. That trains each muscle two or three times a week instead "
+                            + "of burying it once."
+                    ),
+                    InfoSection(
                         heading: "Fitted to your time",
                         body: "Picks stop when the session fills your "
                             + "\(profile.sessionMinutes) minutes, with between "
@@ -236,7 +247,10 @@ public enum InfoLibrary {
                             + "daily \"How do you feel?\" answer. It is not medical advice."
                     ),
                 ],
-                related: [.focus, .whyThisExercise, .readiness, .sessionLength, .progression]
+                related: [
+                    .focus, .whyThisExercise, .trainingDays, .readiness, .sessionLength,
+                    .progression,
+                ]
             )
 
         case .focus:
@@ -274,9 +288,11 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "The suggestion",
-                        body: "On Auto, BodVod suggests Push, Pull, or Legs: whichever group's "
-                            + "muscles are the most recovered and the furthest under this "
-                            + "week's minimum. Tapping it is optional. It rotates naturally — "
+                        body: "On Auto, BodVod suggests a day that fits how often you train — "
+                            + "Full Body at up to three sessions a week, Upper or Lower at "
+                            + "four, Push, Pull, or Legs at five or more — picking whichever "
+                            + "one's muscles are the most recovered and the furthest under this "
+                            + "week's minimum. Tapping it is optional. It rotates naturally: "
                             + "yesterday's pull day leaves your back tired, so today it points "
                             + "elsewhere."
                     ),
@@ -286,7 +302,7 @@ public enum InfoLibrary {
                             + "the app restarts."
                     ),
                 ],
-                related: [.howPlansWork, .volumeLandmarks, .muscleFatigue]
+                related: [.howPlansWork, .trainingDays, .volumeLandmarks, .muscleFatigue]
             )
 
         case .readiness:
@@ -305,7 +321,13 @@ public enum InfoLibrary {
                                 ? ""
                                 : ", \(report.workingSetReduction) fewer working "
                                     + "set\(report.workingSetReduction == 1 ? "" : "s") per exercise"
-                            return InfoFact(label: report.displayName, value: fatigue + sets)
+                            let reserve = report.rirIncrease == 0
+                                ? ""
+                                : ", \(number(report.rirIncrease, digits: 0)) more rep in "
+                                    + "reserve on every set"
+                            return InfoFact(
+                                label: report.displayName, value: fatigue + sets + reserve
+                            )
                         }
                     ),
                     InfoSection(
@@ -429,11 +451,15 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "The timer",
-                        body: "Starts when you tick off a set. It is a guide: start the next "
-                            + "set when you are ready."
+                        body: "Starts when you tick off a set. If that set was closer to "
+                            + "failure than your target — fewer reps in reserve — it runs "
+                            + "\(percent(RestAdvice.extraPerRepUnderTarget)) longer per rep "
+                            + "under, up to \(percent(RestAdvice.maximumExtra)) longer. It "
+                            + "never runs shorter. It is a guide: start the next set when you "
+                            + "are ready."
                     ),
                 ],
-                related: [.sessionLength, .goal]
+                related: [.rir, .sessionLength, .goal]
             )
 
         case .sessionLength:
@@ -465,7 +491,56 @@ public enum InfoLibrary {
                             + "Training → Session length."
                     ),
                 ],
-                related: [.howPlansWork, .rest]
+                related: [.howPlansWork, .trainingDays, .rest]
+            )
+
+        case .trainingDays:
+            let days = profile.daysPerWeek
+            let spread = min(max(days, 1), WorkoutGenerator.maximumSpread)
+            let suggested = WorkoutGenerator.suggestableFoci(daysPerWeek: days)
+                .map(\.displayName)
+                .joined(separator: ", ")
+            func share(_ muscle: Muscle) -> String {
+                let mev = VolumeLandmarks.landmarks(for: muscle, experience: experience).mev
+                let sets = WorkoutGenerator.sessionShare(
+                    deficit: mev, minimum: mev, daysPerWeek: days
+                )
+                return "about \(number(sets, digits: 0)) sets a session"
+            }
+            return InfoContent(
+                summary: "How often you plan to train. It decides how each muscle's weekly "
+                    + "minimum is shared out, and which split Auto suggests.",
+                sections: [
+                    InfoSection(
+                        heading: "Spreading the week",
+                        body: spread == 1
+                            ? "At one session a week, each session covers the whole week's "
+                                + "minimum."
+                            : "At \(days) sessions a week, each muscle's weekly minimum is "
+                                + "shared across \(spread) of them, so each session covers "
+                                + "its share and then moves on to other muscles. If time is "
+                                + "left once every share is covered, it goes back for more.",
+                        facts: [
+                            InfoFact(label: "Large muscles", value: share(.quads)),
+                            InfoFact(label: "Medium muscles", value: share(.upperBack)),
+                            InfoFact(label: "Small muscles", value: share(.biceps)),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "The suggested split",
+                        facts: [
+                            InfoFact(label: "1–3 a week", value: "Full Body"),
+                            InfoFact(label: "4 a week", value: "Upper or Lower"),
+                            InfoFact(label: "5 or more", value: "Push, Pull, or Legs"),
+                            InfoFact(label: "Yours (\(days))", value: suggested),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Change it",
+                        body: "Settings → Training → Sessions per week."
+                    ),
+                ],
+                related: [.howPlansWork, .focus, .volumeLandmarks]
             )
 
         case .whyThisExercise:
@@ -699,7 +774,8 @@ public enum InfoLibrary {
                     InfoSection(
                         heading: "Your target",
                         body: "For \(goal.displayName.lowercased()), about "
-                            + "\(number(goal.targetRIR)) reps in reserve on each working set."
+                            + "\(number(goal.targetRIR)) reps in reserve on each working set — "
+                            + "one more on a day you said you felt rough or wrecked."
                     ),
                     InfoSection(
                         heading: "Why it is worth logging",

@@ -104,6 +104,19 @@ extension ReadinessReport {
         }
     }
 
+    /// Reps in reserve to add to every prescribed set on a low-readiness day.
+    ///
+    /// Fewer sets alone still asked for the same effort on each one — the same
+    /// distance from failure on a morning you said you felt rough. One more rep in
+    /// reserve keeps the weight (and your groove on the lift) while taking the edge
+    /// off every set, which is how autoregulation by effort is meant to work.
+    public var rirIncrease: Double {
+        switch feeling {
+        case 1, 2: 1
+        default: 0
+        }
+    }
+
     /// Whether this report says anything the model would not have assumed anyway.
     public var isNeutral: Bool {
         feeling == 3 && !isRestDay

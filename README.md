@@ -35,7 +35,10 @@ What's here:
   balance, goal fit, novelty, and efficiency, fits them to your session length, and
   explains every pick
 - A session focus — Push, Pull, Legs, Upper, Lower, Full Body, or a single body
-  part — or Auto, which suggests the split day your recovery and weekly volume point to
+  part — or Auto, which suggests a day that fits how often you train and what your
+  recovery and weekly volume point to
+- Weekly volume spread across the sessions you train, so each muscle is worked two or
+  three times a week rather than buried once
 - An ⓘ beside every metric explaining what it is and how it is worked out, using the
   engine's own numbers and yours, plus a first-launch introduction that walks through
   backups and the recovery key
@@ -52,11 +55,11 @@ What's here:
   recovery key, an optional Face ID lock that also hides the app-switcher snapshot,
   iOS Data Protection on the database and its sidecars, and an integrity check on
   every open — see [SECURITY.md](docs/SECURITY.md)
-- A test harness and 218 test cases covering the model, catalog integrity, the
+- A test harness and 225 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **218 cases / 7146 assertions**.
+`make test` passes **225 cases / 7232 assertions**.
 
 Not implemented yet: the watchOS app target.
 

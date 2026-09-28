@@ -243,7 +243,11 @@ rather than after, so the result stays inside 0…1 by construction and a bad mo
 cannot push an already-saturated axis past 1.
 
 The range is deliberately narrow, because a self-report is noisy and one bad morning
-should shade the plan rather than rewrite it. **Declaring a rest day is separate**, and
+should shade the plan rather than rewrite it. A rough or wrecked report also changes the
+prescription directly: one or two fewer working sets per exercise (at least one kept)
+and **one more rep in reserve on every set**, so each set is easier as well as there
+being fewer of them. Fewer sets alone still asked for the same distance from failure
+on a morning you said you felt rough. **Declaring a rest day is separate**, and
 the generator honours it outright instead of scoring around it — a generator that
 answered "here are eight exercises anyway" would be ignoring the one explicit
 instruction it was given.
@@ -319,6 +323,13 @@ effect, volume is what drives the fatigue.
 
 `ProgressionReason` is a structured enum with an `explanation`, not a prose
 string, so the UI can branch on it and the rationale lives in one place.
+
+**Rest after a hard set.** `Progression/RestAdvice.swift`: when a set is logged closer
+to failure than its target RIR, the rest timer runs 10% longer per rep under the
+target, capped at 30% and rounded to 5 seconds. It never runs shorter for an easy set —
+rest is cheap next to a failed set, and an easy set is a sign the load should go up
+next time, not that the next set should be rushed. The target is the goal's, plus the
+extra rep a rough day adds.
 
 ## The UI layer
 
@@ -556,6 +567,18 @@ best, then decrement the volume owed to the muscles it trains and record its pat
 so the next pick is scored against a world where the first already happened. Scoring
 once and taking the top five hands you five exercises for the same lagging muscle.
 
+**Spread across the week.** Each muscle's weekly shortfall is shared out over the
+sessions you train (`UserProfile.daysPerWeek`, up to three): a session covers a
+muscle's share — the weekly minimum divided by that spread, in whole sets, at least
+one, never more than is owed — and the muscle then stops attracting picks for the
+day, while urgency still ranks by the whole week. Once every share the candidates can
+reach is covered, the rest of the week's shortfall is fair game with whatever time is
+left, which is what lets a narrow focus like Chest keep going past its share. The
+notes and `unmetDeficits` still report the **week**, not today. Before this, every
+session tried to pay off the whole weekly minimum at once: a muscle got a week's work
+in one session and was then covered for seven days, so it was effectively trained once
+a week — and `daysPerWeek` was stored but never read.
+
 Three things the tests forced, each a real design error caught by running it:
 
 - **The deficit axis sums across muscles rather than averaging.** An average scores
@@ -633,9 +656,11 @@ pattern variety, and goal fit still decide which chest exercises you get and how
 - **Shortfalls are reported within the focus.** Legs going untrained on a push day is
   the plan, not something the session failed to cover.
 
-While the focus is Auto, `WorkoutGenerator.suggestedFocus` offers a split day: Push,
-Pull, or Legs, scored by each muscle's recovery times the fraction of its weekly
-minimum still owed, averaged over the focus. It rotates on its own — yesterday's pull
+While the focus is Auto, `WorkoutGenerator.suggestedFocus` offers a day that fits how
+often you train — Full Body at up to three sessions a week, Upper or Lower at four,
+Push, Pull, or Legs at five or more, each of which trains every muscle about twice a
+week at that frequency — scored by each muscle's recovery times the fraction of its
+weekly minimum still owed, averaged over the focus. It rotates on its own — yesterday's pull
 day leaves back and biceps tired and partly paid off, which hands today to push or
 legs. Fractions and an average rather than sets and a sum, or the focus with the most
 or the largest muscles would win on size alone. It is only ever a suggestion; nothing

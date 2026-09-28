@@ -131,9 +131,42 @@ public enum WorkoutGenerator {
     private static let fullBodyMissingHalfBonus = 0.3
     private static let fullBodyTrailingHalfBonus = 0.1
 
-    /// The splits ``suggestedFocus(profile:history:catalog:recovery:asOf:)`` chooses
-    /// between.
-    public static let suggestableFoci: [WorkoutFocus] = [.push, .pull, .legs]
+    /// Most sessions a week each muscle's minimum is spread across.
+    ///
+    /// Training a muscle two or three times a week beats burying it once, which is
+    /// what paying off the whole weekly shortfall in one session did: a muscle got its
+    /// week's work in one go and was then covered for seven days. Past three a week,
+    /// the per-session dose gets too small to be worth the setup.
+    public static let maximumSpread = 3
+
+    /// How much of a muscle's weekly shortfall one session should cover before the
+    /// generator moves on to other muscles.
+    ///
+    /// The weekly minimum divided by how many sessions it is spread across —
+    /// `daysPerWeek`, up to ``maximumSpread`` — in whole sets, at least one, and never
+    /// more than is actually owed. Once a session has covered every share it can
+    /// reach, it goes back for more of the week's minimum with whatever time is left.
+    public static func sessionShare(
+        deficit: Double, minimum: Double, daysPerWeek: Int
+    ) -> Double {
+        guard deficit.isFinite, deficit > 0 else { return 0 }
+        let spread = min(max(daysPerWeek, 1), maximumSpread)
+        guard spread > 1, minimum.isFinite, minimum > 0 else { return deficit }
+        let dose = max(1, (minimum / Double(spread)).rounded())
+        return min(deficit, dose)
+    }
+
+    /// The split days ``suggestedFocus(profile:history:catalog:recovery:asOf:)``
+    /// chooses between, for how often you train: full body at up to three sessions a
+    /// week, upper/lower at four, push/pull/legs at five or more. Each trains every
+    /// muscle about twice a week at that frequency.
+    public static func suggestableFoci(daysPerWeek: Int) -> [WorkoutFocus] {
+        switch daysPerWeek {
+        case ...3: [.fullBody]
+        case 4: [.upper, .lower]
+        default: [.push, .pull, .legs]
+        }
+    }
 
     // MARK: Generate
 
@@ -187,6 +220,21 @@ public enum WorkoutGenerator {
             owed[muscle] = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
         }
 
+        // This session's share of each shortfall, mutated as picks are made. `owed`
+        // stays the whole week's shortfall — it is what the notes report — while the
+        // share decides when a muscle has had enough for today.
+        var shareLeft: [Muscle: Double] = [:]
+        for (muscle, deficit) in owed {
+            shareLeft[muscle] = Self.sessionShare(
+                deficit: deficit,
+                minimum: VolumeLandmarks.landmarks(for: muscle, experience: profile.experience).mev,
+                daysPerWeek: profile.daysPerWeek
+            )
+        }
+        // The muscles today's candidates can train at all, for deciding when every
+        // reachable share has been covered.
+        let shareMuscles = focus.muscles ?? Set(owed.keys)
+
         // Pattern usage over the trailing week, mutated as picks are made.
         var axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
 
@@ -233,6 +281,15 @@ public enum WorkoutGenerator {
             var best: (pick: WorkoutPick, seconds: Double, selectionScore: Double)?
             var skippedForTime = false
 
+            // Scored against the week's shortfall, but only for muscles still short of
+            // today's share. Urgency still ranks by the whole week; a muscle simply
+            // stops attracting picks once today has done its part. When every share
+            // the candidates can reach is covered, the rest of the week is fair game.
+            let sharesOutstanding = shareMuscles.contains { (shareLeft[$0] ?? 0) > 0 }
+            let scoringOwed = sharesOutstanding
+                ? owed.filter { (shareLeft[$0.key] ?? 0) > 0 }
+                : owed
+
             // Full body is a promise, so once the session has started, a half of the
             // body with nothing in it yet takes the next pick outright whenever
             // anything from it fits. A score bonus alone cannot keep that promise:
@@ -245,7 +302,7 @@ public enum WorkoutGenerator {
             for exercise in candidates where !chosen.contains(exercise.id) {
                 let score = score(
                     exercise,
-                    owed: owed,
+                    owed: scoringOwed,
                     fatigue: fatigue,
                     axisCounts: axisCounts,
                     chosenPatterns: chosenPatterns,
@@ -334,6 +391,9 @@ public enum WorkoutGenerator {
             {
                 let credit = winner.pick.exercise.setCredit(for: contribution.muscle) * credited
                 owed[contribution.muscle] = max(0, (owed[contribution.muscle] ?? 0) - credit)
+                shareLeft[contribution.muscle] = max(
+                    0, (shareLeft[contribution.muscle] ?? 0) - credit
+                )
             }
             axisCounts[winner.pick.exercise.pattern.axis, default: 0] += credited
             chosenPatterns[winner.pick.exercise.pattern, default: 0] += 1
@@ -372,10 +432,13 @@ public enum WorkoutGenerator {
 
         if let report = readiness, report.workingSetReduction > 0 {
             let count = report.workingSetReduction
+            let reserve = report.rirIncrease > 0
+                ? ", and leaves \(Int(report.rirIncrease)) more rep in reserve on every set."
+                : "."
             notes.append(
                 "You reported feeling \(report.displayName.lowercased()), so today's plan "
                     + "removes up to \(count) working set\(count == 1 ? "" : "s") per "
-                    + "exercise, keeping at least one."
+                    + "exercise, keeping at least one" + reserve
             )
         }
 
@@ -484,10 +547,12 @@ public enum WorkoutGenerator {
 
     /// Which split day to train, for someone who has not picked one.
     ///
-    /// Scores Push, Pull, and Legs by how recovered each muscle is *times* how much
-    /// of its weekly minimum is still owed, averaged over the focus's muscles. That
-    /// makes the answer rotate on its own: yesterday's pull day leaves back and
-    /// biceps tired and partly paid off, which hands today to push or legs.
+    /// Chooses among the days that fit how often you train —
+    /// ``suggestableFoci(daysPerWeek:)`` — scoring each by how recovered its muscles
+    /// are *times* how much of their weekly minimum is still owed, averaged over the
+    /// focus's muscles. That makes the answer rotate on its own: yesterday's pull day
+    /// leaves back and biceps tired and partly paid off, which hands today to push or
+    /// legs.
     ///
     /// Owed volume is measured as a fraction of each muscle's minimum rather than in
     /// sets, and the score is an average rather than a sum — otherwise the focus
@@ -518,8 +583,10 @@ public enum WorkoutGenerator {
             muscle: Muscle, short: Double, readiness: Double
         )?
 
-        for focus in suggestableFoci {
-            let muscles = (focus.muscles ?? []).subtracting(profile.excludedMuscles)
+        for focus in suggestableFoci(daysPerWeek: profile.daysPerWeek) {
+            // Full Body has no muscle list of its own: it is every muscle.
+            let muscles = (focus.muscles ?? Set(Muscle.allCases))
+                .subtracting(profile.excludedMuscles)
             guard !muscles.isEmpty else { continue }
 
             var total = 0.0
@@ -552,10 +619,16 @@ public enum WorkoutGenerator {
 
         let percent = Int((winner.readiness * 100).rounded())
         let sets = winner.short.rounded(.up).formatted(.number.precision(.fractionLength(0)))
+        let lead = "\(winner.muscle.displayName) is \(percent)% recovered and "
+            + "\(sets) sets under this week's minimum."
+        guard winner.focus == .fullBody else {
+            return FocusSuggestion(focus: winner.focus, reason: lead)
+        }
+        let days = profile.daysPerWeek
         return FocusSuggestion(
-            focus: winner.focus,
-            reason: "\(winner.muscle.displayName) is \(percent)% recovered and "
-                + "\(sets) sets under this week's minimum."
+            focus: .fullBody,
+            reason: "At \(days) session\(days == 1 ? "" : "s") a week, a full-body session "
+                + "trains every muscle often enough. " + lead
         )
     }
 
@@ -566,9 +639,14 @@ public enum WorkoutGenerator {
         _ prescription: Prescription,
         report: ReadinessReport?
     ) -> Prescription {
-        guard let report, report.workingSetReduction > 0 else { return prescription }
+        guard let report, report.workingSetReduction > 0 || report.rirIncrease > 0 else {
+            return prescription
+        }
         let sets = max(1, prescription.sets - report.workingSetReduction)
-        guard sets != prescription.sets else { return prescription }
+        let targetRIR = prescription.targetRIR + report.rirIncrease
+        guard sets != prescription.sets || targetRIR != prescription.targetRIR else {
+            return prescription
+        }
 
         return Prescription(
             exerciseID: prescription.exerciseID,
@@ -576,7 +654,7 @@ public enum WorkoutGenerator {
             reps: prescription.reps,
             repRange: prescription.repRange,
             weightKg: prescription.weightKg,
-            targetRIR: prescription.targetRIR,
+            targetRIR: targetRIR,
             restSeconds: prescription.restSeconds,
             reason: prescription.reason,
             changeFromLastKg: prescription.changeFromLastKg

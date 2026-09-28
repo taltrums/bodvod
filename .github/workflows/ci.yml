@@ -1,0 +1,63 @@
+# Builds and tests every pull request, and main after every merge.
+#
+# Two jobs, because they catch different things. `make build` and `make test`
+# compile the package for macOS and run the engine's test harness — the same thing
+# you run locally. The iOS job builds the app target for the simulator, which is the
+# only place code inside `#if os(iOS)` is ever compiled.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Build and test the engine
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: make build
+
+      - name: Test
+        run: make test
+
+  ios:
+    name: Build the iOS app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: xcodebuild -version
+
+      # Unsigned, arm64 only: a simulator build needs no signing, and building one
+      # architecture for the app and its package alike avoids the mismatch that
+      # ONLY_ACTIVE_ARCH was added to fix.
+      - name: Build for the simulator
+        run: |
+          xcodebuild build \
+            -project BodVod.xcodeproj \
+            -scheme BodVod \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet

@@ -723,6 +723,11 @@ fatigue value is exactly the class of bug worth catching.
 Suites are registered explicitly in `Suites/AllSuites.swift` rather than
 auto-discovered, so a suite cannot silently stop running.
 
+CI (`.github/workflows/ci.yml`) runs `make build` and `make test` on every pull request
+and on `main`, and builds the iOS app for the simulator in a second job. The second job
+is the only place code inside `#if os(iOS)` is compiled before it reaches a phone:
+`make build` compiles the package for macOS, where those blocks are skipped.
+
 Coverage tests assert that every muscle is directly trainable in a full gym, and
 that a bodyweight-only user still has options in every region. These are not
 box-ticking: the second one immediately caught that every back exercise required a

@@ -1,5 +1,7 @@
 # BodVod
 
+[![CI](https://github.com/taltrums/bodvod/actions/workflows/ci.yml/badge.svg)](https://github.com/taltrums/bodvod/actions/workflows/ci.yml)
+
 A personal workout tracker for iOS and Apple Watch. Fitbod's idea — generate my
 next session from what I've recovered from — but with the reasoning shown, real
 autoregulation, no subscription, no account, and no data leaving my phone.
@@ -62,11 +64,12 @@ What's here:
   recovery key, an optional Face ID lock that also hides the app-switcher snapshot,
   iOS Data Protection on the database and its sidecars, and an integrity check on
   every open — see [SECURITY.md](docs/SECURITY.md)
-- A test harness and 244 test cases covering the model, catalog integrity, the
-  engine maths, generation, records, persistence round-trips, and robustness
-  against hostile stored data
+- A test harness covering the model, catalog integrity, the engine maths,
+  generation, records, persistence round-trips, and robustness against hostile
+  stored data
 
-`make test` passes **244 cases / 7455 assertions**.
+`make test` runs every case. CI runs it, plus an iOS simulator build of the app, on
+every pull request and on `main` — see [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 Not implemented yet: the watchOS app target.
 

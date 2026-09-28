@@ -234,30 +234,10 @@ public struct SettingsView: View {
                     ), options: UnitSystem.allCases) { $0.displayName }
                 }
 
-                group("Equipment") {
-                    Toggle(
-                        "Full gym",
-                        isOn: Binding(
-                            get: { model.profile.equipment.available.count > 10 },
-                            set: { isFull in
-                                model.profile.equipment = isFull
-                                    ? EquipmentProfile()
-                                    : .bodyweightOnly
-                            }
-                        )
-                    )
-                    .font(.caption)
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    Text(
-                        "Switching to bodyweight-only shows what the catalog can still "
-                            + "offer with nothing — the check that caught every back "
-                            + "exercise needing a bar."
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+                BodySettings(model: model)
+                EquipmentSettings(model: model)
+                ExclusionSettings(model: model)
+                PrioritySettings(model: model)
 
                 group("Recovery", info: .sessionRPE) {
                     HStack {
@@ -341,6 +321,9 @@ public struct SettingsView: View {
             }
             .padding(Theme.gutter)
         }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Settings")
         // Profile changes are saved as they are made. Until now only the Recovery

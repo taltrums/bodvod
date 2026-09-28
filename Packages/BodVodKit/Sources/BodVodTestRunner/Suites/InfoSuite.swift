@@ -158,5 +158,71 @@ let infoSuite = TestSuite(
                 t.expect(text.contains(options), "\(days) a week names the split it suggests")
             }
         },
+
+        TestCase("the profile explanations quote the engine and the profile") { t in
+            let priority = explanation(.priorityMuscles).allText
+            t.expect(
+                priority.contains(
+                    "at \(Int(WorkoutGenerator.priorityDeficitSaturationSets)) sets short, "
+                        + "rather than \(Int(WorkoutGenerator.deficitSaturationSets))"
+                ),
+                "the priority saturation is the generator's"
+            )
+            t.expect(
+                priority.contains(
+                    "×\(WorkoutGenerator.priorityDeficitMultiplier.formatted(.number.precision(.fractionLength(0...1))))"
+                ),
+                "and so is the multiplier"
+            )
+
+            let calves = UserProfile(priorityMuscles: [.calves])
+            let mev = VolumeLandmarks.landmarks(for: .calves, experience: calves.experience).mev
+            t.expect(
+                explanation(.priorityMuscles, profile: calves).allText
+                    .contains("MEV \(mev.formatted(.number.precision(.fractionLength(0))))"),
+                "a chosen priority shows its own minimum"
+            )
+
+            let equipment = explanation(.equipment).allText
+            for preset in EquipmentPreset.allCases {
+                let count = ExerciseCatalog.bundled.exercises(availableWith: preset.equipment).count
+                t.expect(
+                    equipment.contains("\(preset.displayName)")
+                        && equipment.contains("\(count) exercises"),
+                    "\(preset.displayName) is listed with its \(count) exercises"
+                )
+            }
+
+            let imperial = UserProfile(units: .imperial, bodyweightKg: Mass.kg(fromPounds: 180))
+            t.expect(
+                explanation(.bodyweight, profile: imperial).allText.contains("180 lb"),
+                "bodyweight is shown in their units"
+            )
+            t.expect(
+                explanation(.bodyweight).allText.contains("not set"),
+                "and says so when there is none"
+            )
+
+            var injured = UserProfile()
+            injured.setMuscle(.frontDelts, excluded: true)
+            injured.setMuscle(.lowerBack, excluded: true)
+            t.expect(
+                explanation(.exclusions, profile: injured).allText
+                    .contains("2 muscles, 0 exercises"),
+                "the exclusions count is theirs"
+            )
+
+            let history = explanation(.history).allText
+            t.expect(
+                history.contains("from \(Int(SetRecord.rirRange.lowerBound)) to "
+                    + "\(Int(SetRecord.rirRange.upperBound))"),
+                "the RIR range is the model's"
+            )
+            t.expect(
+                history.contains("from \(Int(WorkoutSession.sessionRPERange.lowerBound)) to "
+                    + "\(Int(WorkoutSession.sessionRPERange.upperBound))"),
+                "and so is the session RPE range"
+            )
+        },
     ]
 )

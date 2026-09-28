@@ -195,11 +195,19 @@ public struct RecoveryView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer()
-                StatusChip(
-                    text: readout.status.displayName,
-                    tint: readout.status.tint,
-                    symbolName: readout.status.symbolName
-                )
+                if readout.isExcluded {
+                    StatusChip(
+                        text: "Ruled out",
+                        tint: Theme.inkMuted.resolve(scheme),
+                        symbolName: "hand.raised"
+                    )
+                } else {
+                    StatusChip(
+                        text: readout.status.displayName,
+                        tint: readout.status.tint,
+                        symbolName: readout.status.symbolName
+                    )
+                }
             }
             Text(
                 "\(percent)% fatigued · \(sets) effective sets this week "
@@ -236,7 +244,7 @@ public struct RecoveryView: View {
                         Text(readout.weeklySets.formatted(.number.precision(.fractionLength(0...1))))
                             .monospacedDigit()
                             .frame(width: 44, alignment: .trailing)
-                        Text(readout.status.displayName)
+                        Text(readout.isExcluded ? "Ruled out" : readout.status.displayName)
                             .frame(width: 96, alignment: .leading)
                             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     }

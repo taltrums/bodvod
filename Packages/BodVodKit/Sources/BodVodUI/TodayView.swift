@@ -9,6 +9,8 @@ public struct TodayView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
     private let onOpenWorkout: () -> Void
+    /// The exercise just ruled out from a plan card, kept for its Undo.
+    @State private var justExcluded: Exercise?
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
         self.model = model
@@ -261,7 +263,18 @@ public struct TodayView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: "This week")
+            HStack(alignment: .firstTextBaseline) {
+                SectionHeader(title: "This week")
+                NavigationLink {
+                    HistoryListView(model: model)
+                } label: {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+            }
             // A KPI row of stat tiles, not a grouped bar chart of four numbers.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { tiles }
@@ -338,11 +351,52 @@ public struct TodayView: View {
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .padding(.vertical, 24)
             } else {
+                // Only while it is still ruled out: allowing it back from Settings or a
+                // form guide makes the notice untrue.
+                if let excluded = justExcluded, model.isExcluded(exerciseID: excluded.id) {
+                    excludedNotice(excluded)
+                }
                 ForEach(model.plan) { planned in
-                    PrescriptionCard(planned: planned, units: model.profile.units)
+                    PrescriptionCard(
+                        planned: planned,
+                        units: model.profile.units,
+                        onExclude: { exclude(planned.exercise) }
+                    )
                 }
             }
         }
+    }
+}
+
+extension TodayView {
+    /// Rule an exercise out from its card. The plan rebuilds without it straight away,
+    /// which is the confirmation; the notice above the plan offers the way back.
+    private func exclude(_ exercise: Exercise) {
+        model.setExercise(exercise.id, excluded: true)
+        justExcluded = exercise
+    }
+
+    private func excludedNotice(_ exercise: Exercise) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "hand.raised")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            Text(
+                "\(exercise.name) will not be suggested again. Settings → Injuries and "
+                    + "limits lists everything you have ruled out."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Undo") {
+                model.setExercise(exercise.id, excluded: false)
+                justExcluded = nil
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .card(padding: 10)
     }
 }
 
@@ -352,6 +406,8 @@ struct PrescriptionCard: View {
 
     let planned: PlannedExercise
     let units: UnitSystem
+    /// Offered as "Never suggest this" when set.
+    var onExclude: (() -> Void)?
 
     private var prescription: Prescription { planned.prescription }
 
@@ -370,6 +426,24 @@ struct PrescriptionCard: View {
                 // One ⓘ per card: the progression explanation links on to RIR, rest,
                 // loading, and the estimated max, rather than an ⓘ on every line.
                 InfoButton(topic: .progression)
+                if let onExclude {
+                    Menu {
+                        Button(role: .destructive) {
+                            onExclude()
+                        } label: {
+                            Label("Never suggest this", systemImage: "hand.raised")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            .frame(minWidth: 24, minHeight: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel("More options for \(planned.exercise.name)")
+                }
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {

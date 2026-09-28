@@ -137,11 +137,20 @@ struct VolumeRow: View {
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                StatusChip(
-                    text: readout.status.displayName,
-                    tint: readout.status.tint,
-                    symbolName: readout.status.symbolName
-                )
+                if readout.isExcluded {
+                    // Not a status: nothing is asked of a muscle you have ruled out.
+                    StatusChip(
+                        text: "Ruled out",
+                        tint: Theme.inkMuted.resolve(scheme),
+                        symbolName: "hand.raised"
+                    )
+                } else {
+                    StatusChip(
+                        text: readout.status.displayName,
+                        tint: readout.status.tint,
+                        symbolName: readout.status.symbolName
+                    )
+                }
             }
             VolumeMeter(
                 sets: readout.weeklySets,
@@ -152,7 +161,7 @@ struct VolumeRow: View {
                 Text("MEV \(readout.landmarks.mev.formatted(.number.precision(.fractionLength(0))))")
                 Text("MAV \(readout.landmarks.mav.formatted(.number.precision(.fractionLength(0))))")
                 Text("MRV \(readout.landmarks.mrv.formatted(.number.precision(.fractionLength(0))))")
-                if readout.status == .underMinimum {
+                if readout.status == .underMinimum, !readout.isExcluded {
                     Text("· \(deficit) short")
                 }
             }

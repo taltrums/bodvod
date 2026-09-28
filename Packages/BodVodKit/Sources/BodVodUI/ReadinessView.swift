@@ -232,8 +232,8 @@ struct LimitationsNotice: View {
                     + "the one \"how do you feel\" report — nothing is measured about your body.")
                 bullet("It knows nothing about medical conditions.", "There is no data "
                     + "source that could tell it a movement is contraindicated for you. If "
-                    + "something is off-limits, exclude the exercise or the muscle in "
-                    + "Settings — it will then never be offered.")
+                    + "something is off-limits, rule out the exercise or the muscle in "
+                    + "Settings → Injuries and limits — it will then never be offered.")
                 bullet("Its numbers are population estimates.", "Recovery half-lives and "
                     + "volume landmarks come from the strength literature. They describe "
                     + "people in general, not you specifically, which is why they are all "

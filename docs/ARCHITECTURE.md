@@ -437,6 +437,49 @@ handful, are always read wholesale, and enable no new query — so a table would
 schema migration and nothing else. The moment one needs to ask "which routines use the
 deadlift", that is when to promote them.
 
+### History and corrections
+
+`BodVodUI/HistoryView.swift`. The Workout tab lists recent sessions and Today links to
+the full history, a month at a time (`WorkoutHistory` in Core). A session can be
+corrected — reps, weight, and RIR typed rather than stepped, sets and exercises removed,
+the session RPE changed or cleared — or deleted, or saved as a routine.
+
+**Corrections are complete because nothing downstream is stored.** Records, fatigue,
+weekly volume, and the next prescription are all recomputed from the log, so replacing
+one session is the whole of fixing everything a mis-logged set touched: the record it
+wrongly earned disappears on the recompute. `HistorySuite` checks exactly that.
+
+Editing works on a **draft** and saves the whole session once (`AppModel.saveEdits`), so
+a half-made change never reaches the store and Cancel leaves nothing behind. A session
+edited down to nothing is deleted, the same rule finishing a workout applies. The edits
+themselves (`Model/SessionEditing.swift`) are plain mutations on `WorkoutSession`, in
+Core, so their clamping is testable without a UI.
+
+Numbers are typed into text fields checked on every keystroke (`NumberEntry` in Core
+accepts a comma or a point and refuses "1e3", "inf", and the like) rather than
+formatted-value fields, which commit only when editing ends — and whether that lands
+before or after a tap on Save is not something to depend on.
+
+### Settings the log cannot supply
+
+`BodVodUI/ProfileSettings.swift`. Bodyweight, equipment, injuries, and priorities are the
+inputs no amount of logging reveals. The rules live in Core (`Model/ProfileEditing.swift`,
+`Model/EquipmentPreset.swift`) so they are tested: a ruled-out muscle cannot also be a
+priority, "no equipment" is always available, a bodyweight must be between 25 and 350
+kg, and switching gear back on restores the plates and dumbbell steps a bodyweight-only
+setup had cleared — in pounds for someone who trains in pounds.
+
+A muscle ruled out for an injury removes every exercise that works it as a primary or
+secondary mover — Front Delts takes every press with it, which Settings says up front —
+and leaves the weekly volume targets, so neither the generator nor the Today and Volume
+screens ask for it. "Never suggest this" is on every plan card and form guide as well as
+in Settings; those edits apply synchronously and save on their own, since no Settings
+screen is there to save them.
+
+Priority muscles change scoring only while a muscle is short of its weekly minimum
+(`WorkoutGenerator.priorityDeficitSaturationSets`, `priorityDeficitMultiplier`). The
+explanation says so rather than promising more.
+
 ### Charts
 
 Three encodings, each picked from the data's job rather than by taste:

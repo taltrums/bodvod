@@ -64,9 +64,12 @@ struct TransferSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your data")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text("Your data")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                InfoButton(topic: .backups)
+            }
 
             Text(
                 "Export writes a readable JSON file you own — open it anywhere, move it "

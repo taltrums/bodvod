@@ -188,7 +188,9 @@ and reads `O` as zero and `I`/`L` as one, so handwriting survives; the checksum
 turns a mistyped character into "check for typos" instead of a baffling decryption
 failure. Importing a backup this device's key cannot open asks for the recovery key; a
 new phone with no key of its own then adopts it, so the key already written down keeps
-working. Losing years of training history to a lost device is a far more likely harm
+working. The first-launch introduction walks through all of this — make a backup, write
+the key down, restore on a new phone — and offers to show the key on the spot, because
+the moment someone needs it is after the phone is already gone. Losing years of training history to a lost device is a far more likely harm
 than anyone stealing it — encryption that can permanently destroy your own data is a
 bug.
 

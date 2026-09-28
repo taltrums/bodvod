@@ -36,6 +36,9 @@ What's here:
   explains every pick
 - A session focus — Push, Pull, Legs, Upper, Lower, Full Body, or a single body
   part — or Auto, which suggests the split day your recovery and weekly volume point to
+- An ⓘ beside every metric explaining what it is and how it is worked out, using the
+  engine's own numbers and yours, plus a first-launch introduction that walks through
+  backups and the recovery key
 - Optional on-device workout personalization through Apple's Foundation Models on
   compatible iPhones; the existing deterministic generator remains the fallback and
   controls exercise eligibility, recovery, time, and every prescription
@@ -49,11 +52,11 @@ What's here:
   recovery key, an optional Face ID lock that also hides the app-switcher snapshot,
   iOS Data Protection on the database and its sidecars, and an integrity check on
   every open — see [SECURITY.md](docs/SECURITY.md)
-- A test harness and 213 test cases covering the model, catalog integrity, the
+- A test harness and 218 test cases covering the model, catalog integrity, the
   engine maths, generation, records, persistence round-trips, and robustness
   against hostile stored data
 
-`make test` passes **213 cases / 6948 assertions**.
+`make test` passes **218 cases / 7146 assertions**.
 
 Not implemented yet: the watchOS app target.
 

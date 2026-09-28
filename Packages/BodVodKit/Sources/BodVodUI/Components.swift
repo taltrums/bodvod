@@ -18,12 +18,19 @@ struct StatTile: View {
     /// Optional status accent. Always paired with a symbol, never colour alone.
     var accent: Color?
     var symbolName: String?
+    /// What the ⓘ beside the label explains, if anything.
+    var info: InfoTopic?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                if let info {
+                    InfoButton(topic: info)
+                }
+            }
             HStack(spacing: 6) {
                 if let accent, let symbolName {
                     Image(systemName: symbolName)
@@ -197,12 +204,19 @@ struct SectionHeader: View {
 
     let title: String
     var subtitle: String?
+    /// What the ⓘ beside the title explains, if anything.
+    var info: InfoTopic?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(spacing: 2) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                if let info {
+                    InfoButton(topic: info)
+                }
+            }
             if let subtitle {
                 Text(subtitle)
                     .font(.caption)

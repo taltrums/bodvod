@@ -1,0 +1,141 @@
+import BodVodCore
+import Foundation
+
+// The ⓘ explanations. The app promises they are built from the engine's own numbers,
+// so these tests hold them to it: change a constant and the explanation must change
+// with it, or a test here fails.
+
+private func explanation(
+    _ topic: InfoTopic,
+    profile: UserProfile = UserProfile(),
+    recovery: RecoveryProfile = .default
+) -> InfoContent {
+    InfoLibrary.content(for: topic, profile: profile, recovery: recovery)
+}
+
+private func percent(_ fraction: Double) -> String {
+    "\(Int((fraction * 100).rounded()))%"
+}
+
+let infoSuite = TestSuite(
+    "Info",
+    [
+        TestCase("every topic has a real explanation") { t in
+            for topic in InfoTopic.allCases {
+                let content = explanation(topic)
+                t.expect(!content.summary.isEmpty, "\(topic.title) has a summary")
+                t.expect(!content.sections.isEmpty, "\(topic.title) has sections")
+                for section in content.sections {
+                    t.expect(
+                        !section.body.isEmpty || !section.facts.isEmpty,
+                        "\(topic.title) › \(section.heading) says something"
+                    )
+                }
+                t.expect(!content.related.contains(topic), "\(topic.title) does not link to itself")
+                t.expectEqual(
+                    Set(content.related).count, content.related.count,
+                    "\(topic.title) lists each related topic once"
+                )
+                let headings = content.sections.map(\.heading)
+                t.expectEqual(Set(headings).count, headings.count, "\(topic.title) headings are unique")
+            }
+        },
+
+        TestCase("the guide lists every topic exactly once") { t in
+            let listed = InfoTopic.groups.flatMap(\.topics)
+            t.expectEqual(listed.count, InfoTopic.allCases.count, "nothing listed twice")
+            t.expectEqual(Set(listed), Set(InfoTopic.allCases), "nothing left out")
+        },
+
+        TestCase("explanations quote the engine's own numbers") { t in
+            let deload = explanation(.deload).allText
+            t.expect(
+                deload.contains(percent(Deload.systemicFatigueThreshold)),
+                "the deload threshold is the one the engine uses"
+            )
+
+            let plan = explanation(.howPlansWork)
+            let weights = plan.sections.first?.facts.compactMap {
+                Int($0.value.replacingOccurrences(of: "%", with: ""))
+            } ?? []
+            t.expectEqual(weights.count, 6, "all six scoring parts are listed")
+            t.expectEqual(weights.reduce(0, +), 100, "and they add up to the whole score")
+            t.expect(
+                plan.allText.contains("\(WorkoutGenerator.maximumExercises) exercises"),
+                "the exercise cap is the generator's"
+            )
+
+            t.expect(
+                explanation(.focus).allText.contains(
+                    "at most \(Int(WorkoutGenerator.focusedSessionSetCap)) direct sets"
+                ),
+                "the focused-session ceiling is the generator's"
+            )
+
+            let rpe = explanation(.sessionRPE).allText
+            t.expect(
+                rpe.contains("at least \(RecoveryProfile.minimumRecalibrationSamples) rated"),
+                "the recalibration minimum is the recovery profile's"
+            )
+        },
+
+        TestCase("explanations use this person's numbers, not the defaults") { t in
+            // Recovery twice as fast halves every half-life shown.
+            let fast = RecoveryProfile(scale: 2.0)
+            let normalHours = RecoveryProfile.default.halfLifeHours(for: .quads)
+            let fastHours = fast.halfLifeHours(for: .quads)
+            t.expect(fastHours < normalHours, "a faster scale shortens the half-life")
+            t.expect(
+                explanation(.muscleFatigue, recovery: fast).allText
+                    .contains("\(Int(fastHours.rounded())) h"),
+                "the fatigue explanation shows the scaled half-life"
+            )
+
+            // Landmarks follow experience.
+            for experience in ExperienceLevel.allCases {
+                let mev = VolumeLandmarks.landmarks(for: .quads, experience: experience).mev
+                let text = explanation(
+                    .volumeLandmarks, profile: UserProfile(experience: experience)
+                ).allText
+                t.expect(
+                    text.contains("MEV \(mev.formatted(.number.precision(.fractionLength(0))))"),
+                    "\(experience.displayName) sees their own MEV"
+                )
+            }
+
+            // The session length is the one they set.
+            t.expect(
+                explanation(.sessionLength, profile: UserProfile(sessionMinutes: 45))
+                    .allText.contains("45 minutes"),
+                "the session length is theirs"
+            )
+
+            // Goal numbers come from the goal.
+            let strength = explanation(.goal, profile: UserProfile(goal: .strength)).allText
+            t.expect(
+                strength.contains(TrainingGoal.strength.preferredRepRange.description),
+                "the rep range shown is the strength goal's"
+            )
+        },
+
+        TestCase("the readiness answers are the ones the engine applies") { t in
+            let facts = explanation(.readiness).sections.first?.facts ?? []
+            t.expectEqual(facts.count, 5, "five answers")
+            t.expectEqual(facts.first?.label, "Great", "best first")
+            t.expectEqual(facts.last?.label, "Wrecked", "worst last")
+
+            let wrecked = ReadinessReport(day: .now, feeling: 1)
+            let text = facts.last?.value ?? ""
+            t.expect(
+                text.contains(
+                    wrecked.fatigueMultiplier.formatted(.number.precision(.fractionLength(0...2)))
+                ),
+                "wrecked shows its real multiplier: \(text)"
+            )
+            t.expect(
+                text.contains("\(wrecked.workingSetReduction) fewer"),
+                "and its real set reduction"
+            )
+        },
+    ]
+)

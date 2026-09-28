@@ -78,6 +78,14 @@ public struct ActiveWorkoutView: View {
             )
             .font(.caption)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            // RIR is the column people ask about, so it gets its explanation up here
+            // rather than an ⓘ on every set row.
+            HStack(spacing: 2) {
+                Text("Log reps, weight, and RIR — reps you had left")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                InfoButton(topic: .rir)
+            }
 
             // Records are detected live, not at the end: a PR only feels like one
             // in the moment the set goes down.
@@ -299,9 +307,12 @@ public struct ActiveWorkoutView: View {
     private func finishControls(_ session: WorkoutSession) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if isFinishing {
-                Text("How hard was that session?")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                HStack(spacing: 2) {
+                    Text("How hard was that session?")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    InfoButton(topic: .sessionRPE)
+                }
                 Text(
                     "One number, 1 to 10. This is what the recovery model checks itself "
                         + "against — if it says you are fresh and you keep reporting 9s, it "

@@ -1,0 +1,930 @@
+import Foundation
+
+// "What is this number?" — for every metric the app shows.
+//
+// In the core module, beside the constants it quotes, rather than in the UI: when a
+// constant changes, the explanation of it is one import away, and the test runner can
+// check the two still agree.
+//
+// The explanations are built from the engine's own constants and from the user's
+// profile, not typed in as prose, so they cannot drift from what the code does. A
+// help screen that says "halves every 36 hours" while the model uses 30 would be
+// worse than no help screen: it would teach you to trust a number you cannot check.
+
+/// Every metric or mechanism the app can explain.
+public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
+    // Your plan
+    case howPlansWork, focus, readiness, progression, deload, rest, sessionLength,
+         whyThisExercise
+    // Recovery
+    case muscleFatigue, systemicFatigue, jointStress, sessionRPE
+    // Volume
+    case effectiveSets, volumeLandmarks
+    // Strength
+    case rir, estimatedMax, plates, records
+    // Profile
+    case goal, experience
+    // Privacy and data
+    case backups, appLock
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .howPlansWork: "How today's plan is built"
+        case .focus: "Focus"
+        case .readiness: "How do you feel today?"
+        case .progression: "Load up, add a rep, repeat"
+        case .deload: "Deload"
+        case .rest: "Rest times"
+        case .sessionLength: "Session length"
+        case .whyThisExercise: "Why this exercise"
+        case .muscleFatigue: "Muscle fatigue and recovery"
+        case .systemicFatigue: "Systemic fatigue"
+        case .jointStress: "Joint stress"
+        case .sessionRPE: "Session RPE and recovery scale"
+        case .effectiveSets: "Effective sets"
+        case .volumeLandmarks: "MEV, MAV and MRV"
+        case .rir: "Reps in reserve (RIR)"
+        case .estimatedMax: "Estimated 1RM"
+        case .plates: "Plate loading"
+        case .records: "Personal records"
+        case .goal: "Training goal"
+        case .experience: "Experience level"
+        case .backups: "Backups and your recovery key"
+        case .appLock: "App lock and data protection"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .howPlansWork: "wand.and.stars"
+        case .focus: "scope"
+        case .readiness: "battery.50percent"
+        case .progression: "arrow.up.right"
+        case .deload: "arrow.down.circle"
+        case .rest: "timer"
+        case .sessionLength: "clock"
+        case .whyThisExercise: "text.bubble"
+        case .muscleFatigue: "waveform.path.ecg"
+        case .systemicFatigue: "figure.walk"
+        case .jointStress: "bandage"
+        case .sessionRPE: "slider.horizontal.3"
+        case .effectiveSets: "chart.bar"
+        case .volumeLandmarks: "ruler"
+        case .rir: "gauge"
+        case .estimatedMax: "scalemass"
+        case .plates: "circle.circle"
+        case .records: "trophy"
+        case .goal: "target"
+        case .experience: "chart.line.uptrend.xyaxis"
+        case .backups: "key"
+        case .appLock: "lock"
+        }
+    }
+
+    /// The guide's sections. Every topic appears exactly once — a test holds it to that.
+    public static let groups: [InfoGroup] = [
+        InfoGroup(
+            title: "Your plan",
+            topics: [
+                .howPlansWork, .focus, .readiness, .whyThisExercise, .progression,
+                .deload, .rest, .sessionLength,
+            ]
+        ),
+        InfoGroup(
+            title: "Recovery",
+            topics: [.muscleFatigue, .systemicFatigue, .jointStress, .sessionRPE]
+        ),
+        InfoGroup(title: "Weekly volume", topics: [.effectiveSets, .volumeLandmarks]),
+        InfoGroup(title: "Lifting", topics: [.rir, .estimatedMax, .plates, .records]),
+        InfoGroup(title: "Your profile", topics: [.goal, .experience]),
+        InfoGroup(title: "Privacy and your data", topics: [.backups, .appLock]),
+    ]
+}
+
+public struct InfoGroup: Identifiable, Sendable {
+    public let title: String
+    public let topics: [InfoTopic]
+    public var id: String { title }
+}
+
+/// One labelled fact: a number, a rule, or a step.
+public struct InfoFact: Identifiable, Hashable, Sendable {
+    public let label: String
+    public let value: String
+    public var id: String { label + value }
+
+    public init(label: String, value: String) {
+        self.label = label
+        self.value = value
+    }
+}
+
+public struct InfoSection: Identifiable, Sendable {
+    public let heading: String
+    public var body: String = ""
+    public var facts: [InfoFact] = []
+    public var id: String { heading }
+
+    public init(heading: String, body: String = "", facts: [InfoFact] = []) {
+        self.heading = heading
+        self.body = body
+        self.facts = facts
+    }
+}
+
+public struct InfoContent: Sendable {
+    public let summary: String
+    public let sections: [InfoSection]
+    public let related: [InfoTopic]
+
+    public init(summary: String, sections: [InfoSection], related: [InfoTopic]) {
+        self.summary = summary
+        self.sections = sections
+        self.related = related
+    }
+
+    /// Every piece of text in the explanation, for searching and for tests.
+    public var allText: String {
+        ([summary] + sections.flatMap { section in
+            [section.heading, section.body] + section.facts.flatMap { [$0.label, $0.value] }
+        }).joined(separator: "\n")
+    }
+}
+
+// MARK: - The explanations
+
+public enum InfoLibrary {
+    private static func number(_ value: Double, digits: Int = 1) -> String {
+        value.formatted(.number.precision(.fractionLength(0...digits)))
+    }
+
+    private static func percent(_ fraction: Double) -> String {
+        "\(Int((fraction * 100).rounded()))%"
+    }
+
+    private static func hours(_ value: Double) -> String {
+        "\(Int(value.rounded())) h"
+    }
+
+    private static func landmarks(_ muscle: Muscle, _ experience: ExperienceLevel) -> String {
+        let l = VolumeLandmarks.landmarks(for: muscle, experience: experience)
+        return "MEV \(number(l.mev, digits: 0)) · MAV \(number(l.mav, digits: 0)) · "
+            + "MRV \(number(l.mrv, digits: 0)) sets a week"
+    }
+
+    /// The explanation for `topic`, using this user's own numbers where they differ
+    /// between people — landmarks for their experience, half-lives at their recovery
+    /// scale, the rep range and RIR for their goal.
+    public static func content(
+        for topic: InfoTopic, profile: UserProfile, recovery: RecoveryProfile
+    ) -> InfoContent {
+        let goal = profile.goal
+        let experience = profile.experience
+
+        switch topic {
+        case .howPlansWork:
+            return InfoContent(
+                summary: "Each session is chosen fresh from what you have recovered from "
+                    + "and what this week still needs, then fitted to your session length.",
+                sections: [
+                    InfoSection(
+                        heading: "What each exercise is scored on",
+                        body: "Every exercise you can do with your equipment gets a score "
+                            + "made of six parts, weighted like this:",
+                        facts: [
+                            InfoFact(label: "Volume still owed this week",
+                                     value: percent(CandidateScore.volumeDeficitWeight)),
+                            InfoFact(label: "Freshness of its muscles and joints",
+                                     value: percent(CandidateScore.freshnessWeight)),
+                            InfoFact(label: "Push/pull balance and variety",
+                                     value: percent(CandidateScore.patternBalanceWeight)),
+                            InfoFact(label: "Fit with your goal",
+                                     value: percent(CandidateScore.goalFitWeight)),
+                            InfoFact(label: "How recently you did it",
+                                     value: percent(CandidateScore.noveltyWeight)),
+                            InfoFact(label: "Growth for the fatigue it costs",
+                                     value: percent(CandidateScore.efficiencyWeight)),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "One pick at a time",
+                        body: "The best-scoring exercise goes in, then everything is scored "
+                            + "again as if you had already done it. That is what stops five "
+                            + "exercises in a row for the same muscle: once a muscle's work is "
+                            + "covered, other muscles move up. Repeating a movement pattern "
+                            + "halves its score each time."
+                    ),
+                    InfoSection(
+                        heading: "Fitted to your time",
+                        body: "Picks stop when the session fills your "
+                            + "\(profile.sessionMinutes) minutes, with between "
+                            + "\(WorkoutGenerator.minimumExercises) and "
+                            + "\(WorkoutGenerator.maximumExercises) exercises."
+                    ),
+                    InfoSection(
+                        heading: "Rules, not scores",
+                        body: "Equipment you do not have, exercises or muscles you have "
+                            + "excluded, lifts more than one level beyond your experience, and "
+                            + "a declared rest day are never weighed up — they are simply out."
+                    ),
+                    InfoSection(
+                        heading: "What it cannot know",
+                        body: "BodVod reads no health data: not your sleep, illness, or "
+                            + "medical history. Everything comes from what you log, plus the "
+                            + "daily \"How do you feel?\" answer. It is not medical advice."
+                    ),
+                ],
+                related: [.focus, .whyThisExercise, .readiness, .sessionLength, .progression]
+            )
+
+        case .focus:
+            return InfoContent(
+                summary: "Narrows today's plan to a split or a body part. Auto leaves the "
+                    + "choice to recovery and this week's volume.",
+                sections: [
+                    InfoSection(
+                        heading: "What counts as in the focus",
+                        body: "An exercise is included only when all of its main (primary) "
+                            + "muscles belong to the focus. Bench press is Push and Chest; "
+                            + "close-grip bench is Push, but not Chest or Arms; deadlifts go on "
+                            + "Legs and rack pulls on Pull."
+                    ),
+                    InfoSection(
+                        heading: "What still decides",
+                        body: "Inside the focus, the usual scoring picks the exercises, and "
+                            + "progression sets the weights."
+                    ),
+                    InfoSection(
+                        heading: "Limits",
+                        facts: [
+                            InfoFact(
+                                label: "Single area (Chest, Arms…)",
+                                value: "at most \(Int(WorkoutGenerator.focusedSessionSetCap)) "
+                                    + "direct sets per muscle in one session — past that, extra "
+                                    + "sets mostly add fatigue"
+                            ),
+                            InfoFact(
+                                label: "Full Body",
+                                value: "always includes at least one upper-body and one "
+                                    + "lower-body exercise"
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "The suggestion",
+                        body: "On Auto, BodVod suggests Push, Pull, or Legs: whichever group's "
+                            + "muscles are the most recovered and the furthest under this "
+                            + "week's minimum. Tapping it is optional. It rotates naturally — "
+                            + "yesterday's pull day leaves your back tired, so today it points "
+                            + "elsewhere."
+                    ),
+                    InfoSection(
+                        heading: "Not saved",
+                        body: "The focus applies to today's plan and goes back to Auto when "
+                            + "the app restarts."
+                    ),
+                ],
+                related: [.howPlansWork, .volumeLandmarks, .muscleFatigue]
+            )
+
+        case .readiness:
+            let reports = (1...5).map { ReadinessReport(day: .now, feeling: $0) }
+            return InfoContent(
+                summary: "The one daily input that is not your training log. It shades the "
+                    + "plan rather than rewriting it.",
+                sections: [
+                    InfoSection(
+                        heading: "What each answer does",
+                        facts: reports.reversed().map { report in
+                            let fatigue = report.fatigueMultiplier == 1
+                                ? "fatigue counted as logged"
+                                : "fatigue counted ×\(number(report.fatigueMultiplier, digits: 2))"
+                            let sets = report.workingSetReduction == 0
+                                ? ""
+                                : ", \(report.workingSetReduction) fewer working "
+                                    + "set\(report.workingSetReduction == 1 ? "" : "s") per exercise"
+                            return InfoFact(label: report.displayName, value: fatigue + sets)
+                        }
+                    ),
+                    InfoSection(
+                        heading: "Rest day",
+                        body: "Marking a rest day means no workout is planned at all. "
+                            + "Recovery keeps ticking over in the background."
+                    ),
+                    InfoSection(
+                        heading: "Not answering is fine",
+                        body: "No answer means no adjustment — it is not read as bad news. "
+                            + "Every exercise always keeps at least one working set."
+                    ),
+                    InfoSection(
+                        heading: "Why only one question",
+                        body: "A questionnaire with eight sliders gets answered honestly for a "
+                            + "week and then ignored, and a model that keeps trusting stale "
+                            + "answers is worse than one that never asked."
+                    ),
+                ],
+                related: [.muscleFatigue, .systemicFatigue, .howPlansWork]
+            )
+
+        case .progression:
+            let rate = percent(experience.progressionRate)
+            return InfoContent(
+                summary: "Double progression: reps climb through a range at the same weight, "
+                    + "and reaching the top with reps to spare earns more weight.",
+                sections: [
+                    InfoSection(
+                        heading: "The label on each exercise, in priority order",
+                        facts: [
+                            InfoFact(label: "Deload",
+                                     value: "lighter and shorter; overrides everything below"),
+                            InfoFact(label: "Back off",
+                                     value: "you fell short of the rep range, so the weight "
+                                        + "comes down"),
+                            InfoFact(label: "Load up",
+                                     value: "top of the range with at least your target RIR "
+                                        + "left: weight up about \(rate), reps back to the bottom"),
+                            InfoFact(label: "Repeat",
+                                     value: "top of the range, but it was a grind: do it "
+                                        + "again first"),
+                            InfoFact(label: "Add a rep",
+                                     value: "in the range and it felt easy: one more rep, "
+                                        + "same weight"),
+                            InfoFact(label: "First time",
+                                     value: "no history for this lift, so the weight is "
+                                        + "yours to choose — BodVod will not guess one"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Your weakest set decides",
+                        body: "Finishing 12, 12 and 6 is not finishing the range. The lowest "
+                            + "set is the one that counts, which is what stops you stalling."
+                    ),
+                    InfoSection(
+                        heading: "Only weights you can load",
+                        body: "Every weight is rounded to something your plates, dumbbells, or "
+                            + "stack can make. If the next possible jump is bigger than you "
+                            + "have earned, you get Add a rep instead; if nothing heavier "
+                            + "exists, it says Equipment limit."
+                    ),
+                ],
+                related: [.rir, .deload, .plates, .estimatedMax, .rest, .whyThisExercise]
+            )
+
+        case .deload:
+            return InfoContent(
+                summary: "The one rule that can say no. Every other rule points upward.",
+                sections: [
+                    InfoSection(
+                        heading: "Two triggers",
+                        facts: [
+                            InfoFact(
+                                label: "Systemic fatigue over "
+                                    + percent(Deload.systemicFatigueThreshold),
+                                value: "weights ×\(number(Deload.fatigueLoadMultiplier)), "
+                                    + "sets ×\(number(Deload.fatigueVolumeMultiplier))"
+                            ),
+                            InfoFact(
+                                label: "A main muscle past its MRV this week",
+                                value: "weights ×\(number(Deload.volumeLoadMultiplier)), "
+                                    + "sets ×\(number(Deload.volumeVolumeMultiplier))"
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Why sets take the cut",
+                        body: "Keeping the weight roughly the same holds on to your strength "
+                            + "and technique; volume is what drives fatigue, so volume is what "
+                            + "comes down."
+                    ),
+                    InfoSection(
+                        heading: "Main muscles only",
+                        body: "A bench press burying your front delts is not a reason to stop "
+                            + "benching. It is a reason to skip the lateral raises."
+                    ),
+                ],
+                related: [.systemicFatigue, .volumeLandmarks, .progression]
+            )
+
+        case .rest:
+            return InfoContent(
+                summary: "How long to rest between sets: set per exercise, then adjusted "
+                    + "for your goal.",
+                sections: [
+                    InfoSection(
+                        heading: "How it is set",
+                        body: "Each exercise has a starting rest, longer for lifts that tax "
+                            + "your whole body — heavy squats need more than curls. Your goal "
+                            + "then stretches or shortens it."
+                    ),
+                    InfoSection(
+                        heading: "Your goal",
+                        facts: [
+                            InfoFact(
+                                label: goal.displayName,
+                                value: "rest ×\(number(goal.restMultiplier, digits: 2))"
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "The timer",
+                        body: "Starts when you tick off a set. It is a guide: start the next "
+                            + "set when you are ready."
+                    ),
+                ],
+                related: [.sessionLength, .goal]
+            )
+
+        case .sessionLength:
+            return InfoContent(
+                summary: "A real budget. The plan is sized to fit it instead of handing you "
+                    + "90 minutes when you said 45.",
+                sections: [
+                    InfoSection(
+                        heading: "What is counted",
+                        facts: [
+                            InfoFact(label: "Each rep",
+                                     value: "\(number(TimeBudget.secondsPerRep, digits: 0)) s"),
+                            InfoFact(label: "Rest",
+                                     value: "between sets, not after the last one"),
+                            InfoFact(label: "Setup",
+                                     value: "a fixed allowance per exercise for loading and "
+                                        + "warm-ups — longest for barbell lifts"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "A little slack",
+                        body: "The last exercise may run up to "
+                            + "\(percent(WorkoutGenerator.budgetTolerance)) over, rather than "
+                            + "dropping a whole exercise to save a minute."
+                    ),
+                    InfoSection(
+                        heading: "Yours",
+                        body: "\(profile.sessionMinutes) minutes. Change it in Settings → "
+                            + "Training → Session length."
+                    ),
+                ],
+                related: [.howPlansWork, .rest]
+            )
+
+        case .whyThisExercise:
+            return InfoContent(
+                summary: "The line under each exercise names what actually drove the pick, "
+                    + "not everything it considered.",
+                sections: [
+                    InfoSection(
+                        heading: "What the phrases mean",
+                        facts: [
+                            InfoFact(label: "“Quads 6 sets under the weekly minimum”",
+                                     value: "this week still owes that muscle work"),
+                            InfoFact(label: "“92% recovered”",
+                                     value: "the muscles it trains are fresh"),
+                            InfoFact(label: "“only 40% recovered”",
+                                     value: "picked anyway, because little else was fresher"),
+                            InfoFact(label: "“you are short on pulling”",
+                                     value: "your week leans towards pushing, or the reverse"),
+                            InfoFact(label: "“not done in a fortnight”",
+                                     value: "a lift you have not done for two weeks"),
+                            InfoFact(label: "“never logged”",
+                                     value: "your first time, so choose your own weight"),
+                            InfoFact(label: "“Rounds out the session”",
+                                     value: "nothing stood out; it fills the time well"),
+                        ]
+                    ),
+                ],
+                related: [.howPlansWork, .volumeLandmarks, .muscleFatigue]
+            )
+
+        case .muscleFatigue:
+            return InfoContent(
+                summary: "How tired each muscle is right now, worked out from the sets you "
+                    + "have logged. 0% is fresh.",
+                sections: [
+                    InfoSection(
+                        heading: "How it builds",
+                        body: "Each set adds fatigue to the muscles it works, weighted by how "
+                            + "close to failure it was (from your RIR) and how heavy it was "
+                            + "(from the rep count). Muscles that only stabilise get tired too, "
+                            + "even though they earn no volume. It levels off: about "
+                            + "\(number(FatigueModel.saturationSets, digits: 0)) hard sets reads "
+                            + "as roughly 63%, so one big session does not peg everything at 100%."
+                    ),
+                    InfoSection(
+                        heading: "How it fades",
+                        body: "Fatigue halves on a timer rather than vanishing after a fixed "
+                            + "48 hours. At your recovery scale of "
+                            + "\(number(recovery.scale, digits: 2)):",
+                        facts: [
+                            InfoFact(label: "Large (quads, glutes, hamstrings, lats, chest)",
+                                     value: hours(recovery.halfLifeHours(for: .quads))),
+                            InfoFact(label: "Medium (upper back, traps, front delts…)",
+                                     value: hours(recovery.halfLifeHours(for: .upperBack))),
+                            InfoFact(label: "Small (arms, side and rear delts, calves, abs…)",
+                                     value: hours(recovery.halfLifeHours(for: .biceps))),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "How it is used",
+                        body: "Freshness is \(percent(CandidateScore.freshnessWeight)) of each "
+                            + "exercise's score, so tired muscles are steered away from rather "
+                            + "than banned. Your \"How do you feel?\" answer scales it for the day."
+                    ),
+                    InfoSection(
+                        heading: "Looking ahead",
+                        body: "On the Recovery tab, +12h, +1d and so on show when a muscle "
+                            + "comes back."
+                    ),
+                ],
+                related: [.systemicFatigue, .jointStress, .sessionRPE, .readiness]
+            )
+
+        case .systemicFatigue:
+            return InfoContent(
+                summary: "Whole-body fatigue, separate from any one muscle — why a heavy day "
+                    + "of squats and deadlifts leaves you flat for everything.",
+                sections: [
+                    InfoSection(
+                        heading: "How it builds",
+                        body: "Every set adds to it in proportion to how taxing the exercise is "
+                            + "overall: heavy barbell lifts far more than machine or cable work."
+                    ),
+                    InfoSection(
+                        heading: "How it fades",
+                        body: "It halves every \(hours(recovery.systemicHalfLife)) at your "
+                            + "recovery scale."
+                    ),
+                    InfoSection(
+                        heading: "What it triggers",
+                        body: "Above \(percent(Deload.systemicFatigueThreshold)), BodVod advises "
+                            + "a deload until it comes back down."
+                    ),
+                ],
+                related: [.deload, .muscleFatigue, .sessionRPE]
+            )
+
+        case .jointStress:
+            return InfoContent(
+                summary: "Load on your shoulders, elbows, wrists, spine, hips, knees, and "
+                    + "ankles — the part you cannot feel until it is a problem.",
+                sections: [
+                    InfoSection(
+                        heading: "How it builds",
+                        body: "Each movement stresses particular joints, scaled by how it is "
+                            + "loaded: pressing loads shoulders and elbows, squatting loads "
+                            + "knees and hips."
+                    ),
+                    InfoSection(
+                        heading: "How it fades",
+                        body: "Connective tissue recovers far more slowly than muscle: joint "
+                            + "stress halves every \(hours(recovery.halfLifeHours(for: .shoulder))) "
+                            + "at your recovery scale. It is the same for every joint, because "
+                            + "the research does not support finer numbers."
+                    ),
+                    InfoSection(
+                        heading: "How it is used",
+                        body: "An exercise's freshness is marked down by its most stressed "
+                            + "joint, so a shoulder that has been pressed for weeks steers you "
+                            + "away from more pressing even when your chest feels fine."
+                    ),
+                ],
+                related: [.muscleFatigue, .systemicFatigue]
+            )
+
+        case .sessionRPE:
+            return InfoContent(
+                summary: "One number after each workout — how hard it felt, 1 to 10 — that "
+                    + "BodVod checks its recovery model against.",
+                sections: [
+                    InfoSection(
+                        heading: "The recovery scale",
+                        body: "Yours is \(number(recovery.scale, digits: 2)). Above 1.0 means "
+                            + "you recover faster than the population default, below 1.0 "
+                            + "slower. It stretches or shrinks every recovery time in the app."
+                    ),
+                    InfoSection(
+                        heading: "How it retunes",
+                        body: "BodVod predicts how hard each session should feel. If you keep "
+                            + "rating sessions harder than predicted, you are recovering more "
+                            + "slowly than it thinks. After at least "
+                            + "\(RecoveryProfile.minimumRecalibrationSamples) rated sessions it "
+                            + "suggests a new scale — the \"RPE suggests\" figure. It moves "
+                            + "gradually and stays between 0.5 and 2.0, so one bad week cannot "
+                            + "wreck it."
+                    ),
+                    InfoSection(
+                        heading: "Nothing changes on its own",
+                        body: "Settings → Recovery → Apply the RPE-recalibrated value. Until "
+                            + "then, the suggestion is only shown."
+                    ),
+                ],
+                related: [.muscleFatigue, .systemicFatigue]
+            )
+
+        case .effectiveSets:
+            return InfoContent(
+                summary: "Weekly volume per muscle, counted the way the research quotes it: "
+                    + "in direct sets.",
+                sections: [
+                    InfoSection(
+                        heading: "How a set counts",
+                        body: "A set gives its main muscles a full set and its helpers a "
+                            + "fraction: a bench press counts 1.0 for chest and about 0.5 for "
+                            + "triceps and front delts. Muscles that only stabilise — abs "
+                            + "under a heavy squat — get tired but earn no volume."
+                    ),
+                    InfoSection(
+                        heading: "Which week",
+                        body: "The last 7 days, rolling, so there is no Monday reset. Only "
+                            + "sets you have ticked off count."
+                    ),
+                ],
+                related: [.volumeLandmarks, .muscleFatigue]
+            )
+
+        case .volumeLandmarks:
+            return InfoContent(
+                summary: "Three weekly set counts per muscle that tell BodVod when volume is "
+                    + "too little, about right, or too much.",
+                sections: [
+                    InfoSection(
+                        heading: "The three landmarks",
+                        facts: [
+                            InfoFact(label: "MEV — minimum effective volume",
+                                     value: "below this, a muscle is not getting enough "
+                                        + "to grow"),
+                            InfoFact(label: "MAV — maximum adaptive volume",
+                                     value: "the top of the productive range"),
+                            InfoFact(label: "MRV — maximum recoverable volume",
+                                     value: "past this, you cannot recover from what you "
+                                        + "are doing"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Yours, as \(experience.displayName.lowercased())",
+                        facts: [
+                            InfoFact(label: "Large muscles", value: landmarks(.quads, experience)),
+                            InfoFact(label: "Medium muscles",
+                                     value: landmarks(.upperBack, experience)),
+                            InfoFact(label: "Small muscles", value: landmarks(.biceps, experience)),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "What the colours mean",
+                        facts: [
+                            InfoFact(label: VolumeStatus.underMinimum.displayName,
+                                     value: "below MEV — what the plan tries to fix first"),
+                            InfoFact(label: VolumeStatus.productive.displayName,
+                                     value: "between MEV and MAV"),
+                            InfoFact(label: VolumeStatus.diminishing.displayName,
+                                     value: "between MAV and MRV: more sets buy less"),
+                            InfoFact(label: VolumeStatus.overreaching.displayName,
+                                     value: "past MRV: lifts where it is a main muscle deload"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Where the numbers come from",
+                        body: "Population estimates from hypertrophy research, scaled by "
+                            + "experience. They describe people in general, not you."
+                    ),
+                ],
+                related: [.effectiveSets, .deload, .experience]
+            )
+
+        case .rir:
+            return InfoContent(
+                summary: "How many more reps you could have done. 0 means none — you were at "
+                    + "your limit; 2 means two left in the tank.",
+                sections: [
+                    InfoSection(
+                        heading: "Your target",
+                        body: "For \(goal.displayName.lowercased()), about "
+                            + "\(number(goal.targetRIR)) reps in reserve on each working set."
+                    ),
+                    InfoSection(
+                        heading: "Why it is worth logging",
+                        body: "It is what makes progression fair: 12 reps with 3 left earns "
+                            + "more weight, 12 reps with nothing left means repeat it. It also "
+                            + "tells the recovery model how hard the set really was."
+                    ),
+                    InfoSection(
+                        heading: "If you do not log it",
+                        body: "You are assumed to have hit your target: enough to earn weight "
+                            + "at the top of the range, but not an early extra rep."
+                    ),
+                    InfoSection(
+                        heading: "Rough is fine",
+                        body: "An honest guess within a rep is plenty. Guessing low to look "
+                            + "tough only makes the plan too easy."
+                    ),
+                ],
+                related: [.progression, .muscleFatigue]
+            )
+
+        case .estimatedMax:
+            return InfoContent(
+                summary: "The most you could lift once, estimated from an ordinary set — "
+                    + "shown as a range, because the formulas disagree.",
+                sections: [
+                    InfoSection(
+                        heading: "How it is worked out",
+                        body: "Three published formulas — Epley, Brzycki, and Lombardi — each "
+                            + "estimate it from your weight and reps, counting the reps you left "
+                            + "in reserve. BodVod shows their average and the spread between "
+                            + "them."
+                    ),
+                    InfoSection(
+                        heading: "How far to trust it",
+                        body: "Below about 6 reps the formulas agree within a percent or two; "
+                            + "by 15 reps they can differ by 10% or more. Heavier, lower-rep "
+                            + "sets give the tightest estimate."
+                    ),
+                    InfoSection(
+                        heading: "What it is used for",
+                        body: "Reference and personal records. Your prescribed weights come "
+                            + "from progression, not from this number."
+                    ),
+                ],
+                related: [.records, .progression]
+            )
+
+        case .plates:
+            return InfoContent(
+                summary: "Every weight BodVod gives you is one you can actually load.",
+                sections: [
+                    InfoSection(
+                        heading: "How",
+                        body: "Weights are rounded to what your bar and plates, dumbbells, or "
+                            + "cable stack can make, and the card shows what goes on each side "
+                            + "of the bar."
+                    ),
+                    InfoSection(
+                        heading: "When it cannot step up",
+                        body: "If the smallest possible jump is bigger than you have earned, "
+                            + "you get Add a rep instead. If nothing heavier exists, the label "
+                            + "says Equipment limit."
+                    ),
+                ],
+                related: [.progression]
+            )
+
+        case .records:
+            return InfoContent(
+                summary: "Your all-time bests, worked out from your log rather than stored — "
+                    + "so fixing a mis-logged set fixes the record too.",
+                sections: [
+                    InfoSection(
+                        heading: "Four kinds",
+                        facts: [
+                            InfoFact(label: "Heaviest weight",
+                                     value: "the most weight on any completed set"),
+                            InfoFact(label: "Estimated 1RM",
+                                     value: "the best estimated one-rep max"),
+                            InfoFact(label: "Reps at a weight",
+                                     value: "the most reps at each weight"),
+                            InfoFact(label: "Set volume",
+                                     value: "reps × weight in a single set"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Spotted as you go",
+                        body: "Tick off a set that beats one, and it is flagged straight away."
+                    ),
+                ],
+                related: [.estimatedMax]
+            )
+
+        case .goal:
+            let leaning = goal.compoundPreference >= 0.7
+                ? "mostly multi-joint compound lifts"
+                : goal.compoundPreference <= 0.4
+                    ? "more isolation and machine work"
+                    : "a mix of compound and isolation work"
+            return InfoContent(
+                summary: "Colours the plan rather than driving it: most of every decision "
+                    + "still comes from your log.",
+                sections: [
+                    InfoSection(
+                        heading: goal.displayName,
+                        facts: [
+                            InfoFact(label: "Rep range", value: goal.preferredRepRange.description),
+                            InfoFact(label: "Target RIR", value: number(goal.targetRIR)),
+                            InfoFact(label: "Rest",
+                                     value: "×\(number(goal.restMultiplier, digits: 2))"),
+                            InfoFact(label: "Leans towards", value: leaning),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "How much it matters",
+                        body: "Goal fit is \(percent(CandidateScore.goalFitWeight)) of each "
+                            + "exercise's score. An exercise's own safe rep range always wins "
+                            + "over the goal's: you will never be handed 20-rep deadlifts."
+                    ),
+                ],
+                related: [.rir, .rest, .howPlansWork]
+            )
+
+        case .experience:
+            return InfoContent(
+                summary: "Scales how much weekly volume you need and how fast weights go up.",
+                sections: [
+                    InfoSection(
+                        heading: experience.displayName,
+                        facts: [
+                            InfoFact(label: "Weekly volume",
+                                     value: "×\(number(experience.volumeScale, digits: 2)) the "
+                                        + "standard landmarks"),
+                            InfoFact(label: "Weight increase when earned",
+                                     value: percent(experience.progressionRate)),
+                            InfoFact(label: "Exercises offered",
+                                     value: "up to one skill level beyond yours — that is how "
+                                        + "you learn a lift"),
+                        ]
+                    ),
+                ],
+                related: [.volumeLandmarks, .progression]
+            )
+
+        case .backups:
+            return InfoContent(
+                summary: "Your history lives only on this phone. A backup is a file you make "
+                    + "and keep; the recovery key is what opens it anywhere else.",
+                sections: [
+                    InfoSection(
+                        heading: "Two kinds of export",
+                        facts: [
+                            InfoFact(label: "Export JSON",
+                                     value: "readable in any text editor — and by anyone "
+                                        + "who has the file"),
+                            InfoFact(label: "Encrypted backup (.bodvod)",
+                                     value: "sealed so only your recovery key opens it; the "
+                                        + "one to keep in iCloud Drive or email to yourself"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "The recovery key",
+                        body: "55 characters in groups of five, shown in Settings → Your data → "
+                            + "Show recovery key after Face ID. Write it on paper and keep it "
+                            + "somewhere safe. It never leaves this phone on its own — not even "
+                            + "in an iCloud backup of the phone."
+                    ),
+                    InfoSection(
+                        heading: "Moving to a new phone",
+                        facts: [
+                            InfoFact(label: "1", value: "On the old phone, make an encrypted "
+                                + "backup and save it where the new phone can reach it: iCloud "
+                                + "Drive, Files, or AirDrop."),
+                            InfoFact(label: "2", value: "On the new phone, open BodVod → "
+                                + "Settings → Your data → Import, and pick the file."),
+                            InfoFact(label: "3", value: "Enter the recovery key, then tap Open "
+                                + "backup."),
+                            InfoFact(label: "4", value: "Check what will be added, and tap "
+                                + "Import. The new phone keeps the same recovery key."),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Typing it in",
+                        body: "Capitals, spaces, and hyphens do not matter; O reads as zero and "
+                            + "I or L as one; a mistyped character is caught and flagged."
+                    ),
+                    InfoSection(
+                        heading: "If you lose it",
+                        body: "Nobody can open an encrypted backup without its recovery key — "
+                            + "including you. Lose both the phone and the key, and those "
+                            + "backups are gone for good. A plain JSON export is always "
+                            + "there as a readable fallback."
+                    ),
+                ],
+                related: [.appLock]
+            )
+
+        case .appLock:
+            return InfoContent(
+                summary: "Two separate protections: iOS encrypts your history whenever the "
+                    + "phone is locked, and the optional app lock asks for Face ID when you "
+                    + "open BodVod.",
+                sections: [
+                    InfoSection(
+                        heading: "Always on",
+                        body: "Your workout database is stored with iOS Data Protection, so it "
+                            + "is unreadable while the phone is locked — even to someone "
+                            + "holding it."
+                    ),
+                    InfoSection(
+                        heading: "The app lock (optional)",
+                        body: "Settings → Privacy. Asks for Face ID, or your passcode, when you "
+                            + "open BodVod — immediately, or after 1, 5, or 15 minutes away — "
+                            + "and hides your log in the app switcher."
+                    ),
+                    InfoSection(
+                        heading: "What it does not do",
+                        body: "It encrypts nothing extra. It keeps someone with your unlocked "
+                            + "phone out of your log."
+                    ),
+                ],
+                related: [.backups]
+            )
+        }
+    }
+}
+

@@ -45,7 +45,8 @@ public struct VolumeView: View {
             SectionHeader(
                 title: "Effective sets, trailing 7 days",
                 subtitle: "Landmarks scaled for a \(model.profile.experience.displayName.lowercased())"
-                    + " lifter"
+                    + " lifter",
+                info: .volumeLandmarks
             )
             if !model.overreaching.isEmpty {
                 StatusChip(

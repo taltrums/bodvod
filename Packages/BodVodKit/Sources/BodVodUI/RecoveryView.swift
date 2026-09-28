@@ -72,9 +72,12 @@ public struct RecoveryView: View {
             }
             if !model.joints.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Joint stress")
-                        .font(.caption)
-                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    HStack(spacing: 2) {
+                        Text("Joint stress")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        InfoButton(topic: .jointStress)
+                    }
                     Text(
                         "Connective tissue clears far slower than muscle. This is the "
                             + "axis you cannot feel until it is a problem."
@@ -127,18 +130,21 @@ public struct RecoveryView: View {
             accent: systemic >= Deload.systemicFatigueThreshold
                 ? Theme.statusCritical : Theme.statusGood,
             symbolName: systemic >= Deload.systemicFatigueThreshold
-                ? "exclamationmark.triangle" : "checkmark.circle"
+                ? "exclamationmark.triangle" : "checkmark.circle",
+            info: .systemicFatigue
         )
         StatTile(
             label: "Recovery scale",
             value: model.recovery.scale.formatted(.number.precision(.fractionLength(2))),
             caption: "RPE suggests "
-                + model.recalibrated.scale.formatted(.number.precision(.fractionLength(2)))
+                + model.recalibrated.scale.formatted(.number.precision(.fractionLength(2))),
+            info: .sessionRPE
         )
         StatTile(
             label: "Most fatigued",
             value: mostFatigued?.muscle.displayName ?? "—",
-            caption: mostFatigued.map { "\(Int(($0.fatigue * 100).rounded()))% fatigued" }
+            caption: mostFatigued.map { "\(Int(($0.fatigue * 100).rounded()))% fatigued" },
+            info: .muscleFatigue
         )
     }
 
@@ -153,7 +159,8 @@ public struct RecoveryView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(
                     title: "Per-muscle fatigue",
-                    subtitle: "Tap a muscle for its numbers"
+                    subtitle: "Tap a muscle for its numbers",
+                    info: .muscleFatigue
                 )
                 Spacer(minLength: 8)
                 FatigueLegend()

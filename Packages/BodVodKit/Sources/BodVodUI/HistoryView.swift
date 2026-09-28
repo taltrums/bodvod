@@ -399,7 +399,7 @@ struct SessionDetailView: View {
             Button {
                 showsShare = true
             } label: {
-                Label("Share as a picture", systemImage: "square.and.arrow.up")
+                Label("Share", systemImage: "square.and.arrow.up")
                     .font(.caption)
             }
             .buttonStyle(.bordered)

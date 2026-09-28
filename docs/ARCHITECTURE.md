@@ -576,9 +576,40 @@ Strength is small multiples — one card per lift, the lifts logged most in the 
 first — rather than one chart with a lift picker: a picker would be a filter inside a chart,
 and the one range control above everything is the only filter the screen has.
 
-**Sharing** renders `WorkoutShareCard` with `ImageRenderer` at 3×, 1080 × 1920 — a story —
-and hands the image to the system share sheet. It is made on the phone and goes only
-where it is sent. It shows the workout, never bodyweight.
+### Finishing and sharing a workout
+
+Saving a workout opens `WorkoutCompleteView`: the time, volume, sets, and records count
+up, the records earned are listed, and the share looks are one tap away. It reads the
+saved session `AppModel.finishWorkout` now returns, so what it shows is what History
+will show.
+
+What a share says is decided once, in `BodVodCore/Sharing/ShareSummary.swift` — working
+sets only, the first five lifts with each one's best set and share of the volume, the
+three most-worked muscles, the records — so every look, and the video made from one,
+tells the same story, and `ShareSuite` checks it. It carries workout facts only: no
+bodyweight, readiness, or notes, because a share leaves the phone.
+
+`WorkoutShareCard` draws four looks at story size, 360 × 640 points, always in the dark
+palette so a card looks the same wherever it lands. Every look takes a `progress`, 0 to
+1: `ShareAnimation` eases it out over 1.4 s, and the numbers count up and the volume
+bars grow with it. The preview drives it from a `TimelineView`; the video drives it
+frame by frame. One curve for both, so the video moves exactly as the preview did.
+
+`ShareExport` turns a card into what gets sent. A still is `ImageRenderer` at 3×, 1080 ×
+1920. The story video (`StoryVideo`: four seconds at 30 fps — the count-up, then a hold
+long enough to read) renders each frame and writes H.264 with `AVAssetWriter`; frames
+after the count-up are identical, so the last is drawn once and reused. The sticker keeps
+its transparency and goes on the clipboard, to paste onto an Instagram story; there is
+no direct Instagram hand-off, because that needs an app registered with Meta. Your own
+video — filmed with `CameraPicker` or picked with `PhotosPicker` — gets the sticker laid
+over its lower part with `AVVideoCompositionCoreAnimationTool`, sound kept, capped at a
+minute; the clip's rotation is recomputed from its frame rather than trusted, and the
+output is standard dynamic range. Every file gets a folder of its own under one
+temporary folder, so a file already handed to the share sheet is never overwritten;
+the folder is emptied when a new share begins, and leaves only through the share sheet.
+An export still running when the screen closes is cancelled: its task lives in a
+reference held in the screen's state, released only when the screen goes for good —
+not when the camera covers it.
 
 ## Persistence
 

@@ -236,6 +236,18 @@ who a disclaimer needs to reach.
 `Apps/BodVodIOS/PrivacyInfo.xcprivacy` declares no tracking, no tracking domains, no
 collected data, and no required-reason API use.
 
+### Sharing a workout ✅
+
+A share card or video is drawn and encoded on the device from `ShareSummary`, which
+carries workout facts only — exercises, sets, volume, time, records — and never
+bodyweight, readiness, or notes. Nothing is uploaded; it goes only where the person
+sends it through the share sheet. The camera and microphone are asked for only when
+someone chooses to take a photo or film a clip, and picked photos and videos come
+through the system picker, so the app never reads the library. Working copies are
+written to one temporary folder with the store's `completeUnlessOpen` class, never into
+the database or a backup; the folder is emptied when a new share begins and by "Delete
+everything", and a picked or filmed clip is deleted as soon as the overlay is made.
+
 ## Planned controls
 
 ### HealthKit ⬜

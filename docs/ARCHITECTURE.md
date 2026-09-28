@@ -556,6 +556,30 @@ Status colour never carries meaning alone: every status mark ships with a symbol
 *and* a word. The heatmap also has a table view, since a colour-encoded chart must
 be readable without colour.
 
+### Progress over time
+
+`BodVodUI/ProgressScreen.swift`, fed by `BodVodCore/Trends/Trends.swift`. Like records,
+nothing is stored: the strength lines, weekly counts, and bodyweight are worked out from
+the log each time, so a corrected set corrects them — `ProgressSuite` checks it.
+
+The forms follow the same rule as the rest of the app. Four headline numbers are stat
+tiles; strength and bodyweight change over time, so each is a line; training per week is a
+count per period, so columns, capped in width and rounded only at the data end. Every
+chart is one series in `Theme.series` — a step of the fatigue ramp, validated against the
+card surface in both modes and distinct from the accent, so a line never reads as a
+control — which is why none has a legend: the heading names it. The latest value is
+labelled at the end of each line and on the latest column, and a crosshair
+(`chartXSelection`) reads out the rest. Each chart has a table view, so no value is only
+reachable by hovering.
+
+Strength is small multiples — one card per lift, the lifts logged most in the period
+first — rather than one chart with a lift picker: a picker would be a filter inside a chart,
+and the one range control above everything is the only filter the screen has.
+
+**Sharing** renders `WorkoutShareCard` with `ImageRenderer` at 3×, 1080 × 1920 — a story —
+and hands the image to the system share sheet. It is made on the phone and goes only
+where it is sent. It shows the workout, never bodyweight.
+
 ## Persistence
 
 `WorkoutStore` is a protocol in `BodVodCore`, with `InMemoryWorkoutStore` beside it

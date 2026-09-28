@@ -21,7 +21,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Volume
     case effectiveSets, volumeLandmarks
     // Strength
-    case rir, estimatedMax, plates, records, history
+    case rir, estimatedMax, plates, records, history, progress
     // Profile
     case goal, experience, bodyweight, equipment, exclusions, priorityMuscles
     // Privacy and data
@@ -53,6 +53,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .plates: "Plate loading"
         case .records: "Personal records"
         case .history: "Editing your history"
+        case .progress: "Progress over time"
         case .goal: "Training goal"
         case .experience: "Experience level"
         case .bodyweight: "Bodyweight"
@@ -88,6 +89,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .plates: "circle.circle"
         case .records: "trophy"
         case .history: "clock.arrow.circlepath"
+        case .progress: "chart.line.uptrend.xyaxis"
         case .goal: "target"
         case .experience: "chart.line.uptrend.xyaxis"
         case .bodyweight: "figure.stand"
@@ -113,7 +115,10 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
             topics: [.muscleFatigue, .systemicFatigue, .jointStress, .sessionRPE]
         ),
         InfoGroup(title: "Weekly volume", topics: [.effectiveSets, .volumeLandmarks]),
-        InfoGroup(title: "Lifting", topics: [.rir, .estimatedMax, .plates, .records, .history]),
+        InfoGroup(
+            title: "Lifting",
+            topics: [.rir, .estimatedMax, .plates, .records, .history, .progress]
+        ),
         InfoGroup(
             title: "Your profile",
             topics: [.goal, .experience, .bodyweight, .equipment, .exclusions, .priorityMuscles]
@@ -1267,6 +1272,49 @@ public enum InfoLibrary {
                     ),
                 ],
                 related: [.volumeLandmarks, .howPlansWork, .exclusions]
+            )
+
+        case .progress:
+            return InfoContent(
+                summary: "How training is going over weeks and months, worked out from your "
+                    + "log each time — so a corrected set corrects these too.",
+                sections: [
+                    InfoSection(
+                        heading: "Strength",
+                        body: "Each line is one lift's best estimated one-rep max in each "
+                            + "workout it was done in, worked out the way the plan's Est. 1RM "
+                            + "is — with each workout's own bodyweight for bodyweight lifts. A "
+                            + "lift needs \(Trends.minimumPoints) workouts in the period to get "
+                            + "a line, and the ones you log most come first."
+                    ),
+                    InfoSection(
+                        heading: "Each week",
+                        body: "Effective sets across every muscle — the count weekly volume "
+                            + "uses — for each calendar week, and how many workouts. Weeks "
+                            + "without training stay in as gaps: they are part of the story."
+                    ),
+                    InfoSection(
+                        heading: "Records and bodyweight",
+                        facts: [
+                            InfoFact(
+                                label: "Records",
+                                value: "all-time bests set in the period that still stand"
+                            ),
+                            InfoFact(
+                                label: "Bodyweight",
+                                value: "as each workout recorded it, the last of each day"
+                            ),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Sharing a workout",
+                        body: "Open a workout in History and choose Share as a picture for a "
+                            + "story-sized image of it: the exercises, sets, volume, and "
+                            + "records. It is made on the phone, goes only where you send it, "
+                            + "and never shows your bodyweight."
+                    ),
+                ],
+                related: [.estimatedMax, .effectiveSets, .records, .history]
             )
 
         case .backups:

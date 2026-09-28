@@ -75,6 +75,17 @@ enum Theme {
     /// Brighter step, for the one element on a screen that should catch the eye.
     static let accentBright = ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC)
 
+    // MARK: A single data series
+    //
+    // The mark colour for a chart of one series — a line over time, a column per
+    // week. A step of the same blue ramp that carries fatigue, so blue on a chart still
+    // only ever means "the thing measured", and a different step from the accent in
+    // each mode so a line is never mistaken for a control. Validated against the card
+    // surface it sits on, in each mode: inside the lightness band, above the chroma
+    // floor, and over 3:1 contrast.
+
+    static let series = ModeColor(light: 0x1C5CAB, dark: 0x256ABF)
+
     // MARK: Status
     //
     // Reserved roles, never reused as "series 4". Mode-invariant: the same four

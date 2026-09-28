@@ -33,6 +33,14 @@ public struct VolumeView: View {
                     }
                 }
                 footnote
+                NavigationLink {
+                    ProgressScreen(model: model)
+                } label: {
+                    Label("Weeks and months: Progress", systemImage: "chart.line.uptrend.xyaxis")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             .padding(Theme.gutter)
         }

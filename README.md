@@ -55,6 +55,9 @@ What's here:
   controls exercise eligibility, recovery, time, and every prescription
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set
+- A Progress screen — estimated 1RM over time on the lifts you log most, effective
+  sets and workouts each week, and bodyweight — with a table behind every chart, and
+  any workout shareable as a story-sized picture made on the phone
 - Workout history you can correct — fix a mis-logged set, remove one that never
   happened, re-rate or delete a session, or save it as a routine — and records,
   recovery, volume, and the next plan follow, because none of them is stored

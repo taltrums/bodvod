@@ -20,4 +20,5 @@ let allSuites: [TestSuite] = [
     hardeningSuite,
     securitySuite,
     transferSuite,
+    progressSuite,
 ]

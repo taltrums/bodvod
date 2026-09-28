@@ -85,6 +85,7 @@ public struct RootView: View {
             case .background:
                 lock.sceneDidEnterBackground()
             case .active:
+                model.syncClock()
                 Task { await lock.sceneDidBecomeActive() }
             default:
                 break
@@ -238,6 +239,7 @@ public struct SettingsView: View {
                 EquipmentSettings(model: model)
                 ExclusionSettings(model: model)
                 PrioritySettings(model: model)
+                WorkoutSettings(model: model)
 
                 group("Recovery", info: .sessionRPE) {
                     HStack {

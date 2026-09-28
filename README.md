@@ -29,6 +29,12 @@ What's here:
   your reported session RPE
 - Saved routines that keep the exercises and sets but not the weights, so the same
   routine gets harder as you do
+- In the gym: swap an exercise for the closest stand-in your equipment allows (sets
+  already logged stay put), supersets that send you straight to the partner exercise
+  and rest after the round, warm-up sets that build up to heavy lifts in weights you
+  can load, and a rest alert when the phone is locked
+- Log a past workout for the day you trained without your phone — suggested from what
+  you had logged before then, and dated when it happened
 - A daily "how do you feel" report and rest-day override — the one input that is not
   your training log, since the app reads no health data
 - Double progression autoregulated by reps in reserve, which explains every

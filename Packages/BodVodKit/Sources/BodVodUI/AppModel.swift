@@ -94,6 +94,13 @@ public final class AppModel {
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
 
+    /// How long the workout in progress lasted, when it is one that already happened
+    /// and is being logged after the fact. `nil` for a workout happening now.
+    public private(set) var pastWorkoutMinutes: Int?
+
+    /// Whether the workout in progress is being logged after the fact.
+    public var isLoggingPastWorkout: Bool { pastWorkoutMinutes != nil }
+
     // MARK: Derived
 
     public private(set) var fatigue: FatigueState
@@ -136,11 +143,16 @@ public final class AppModel {
         LocalWorkoutAI.unavailableReason
     }
 
+    /// Whether ``asOf`` keeps up with the real clock. The phone app's does; the
+    /// macOS demo's stays at the sample data's fixed instant.
+    public let followsWallClock: Bool
+
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
                                            bodyweightKg: 78),
         asOf: Date = SampleData.reference,
+        followsWallClock: Bool = false,
         storageUnavailableReason: String? = nil
     ) {
         let result = ExerciseCatalog.bundledResult
@@ -148,6 +160,7 @@ public final class AppModel {
         catalogError = result.error
         self.store = store
         self.storageUnavailableReason = storageUnavailableReason
+        self.followsWallClock = followsWallClock
 
         self.profile = profile
         self.asOf = asOf
@@ -232,8 +245,8 @@ public final class AppModel {
             )
         }
 
-        activeSession = WorkoutSession(
-            startedAt: asOf,
+        var session = WorkoutSession(
+            startedAt: now,
             // Named after the focus when one was chosen, otherwise from what it
             // trains, which the generator works out.
             title: generated?.title ?? "Workout",
@@ -241,6 +254,10 @@ public final class AppModel {
             bodyweightKg: profile.bodyweightKg,
             origin: .generated
         )
+        if profile.warmUpSets {
+            session.addWarmUps(catalog: catalog, equipment: profile.equipment)
+        }
+        activeSession = session
     }
 
     // MARK: Templates
@@ -302,10 +319,14 @@ public final class AppModel {
     public func startWorkout(from template: WorkoutTemplate) async {
         guard activeSession == nil else { return }
 
-        let session = template.instantiate(
+        var session = template.instantiate(
             profile: profile, history: sessions, catalog: catalog,
             recovery: recovery, asOf: asOf
         )
+        session.startedAt = now
+        if profile.warmUpSets {
+            session.addWarmUps(catalog: catalog, equipment: profile.equipment)
+        }
         guard !session.entries.isEmpty else {
             storeError = "Nothing in \"\(template.name)\" is available with your current "
                 + "equipment and exclusions."
@@ -339,12 +360,54 @@ public final class AppModel {
     public func startFreestyleWorkout() {
         guard activeSession == nil else { return }
         activeSession = WorkoutSession(
-            startedAt: asOf,
+            startedAt: now,
             title: "My workout",
             entries: [],
             bodyweightKg: profile.bodyweightKg,
             origin: .freestyle
         )
+    }
+
+    /// How long, in minutes, a logged past workout can be said to have lasted.
+    public static let pastWorkoutMinutesRange = 5...300
+
+    /// Start logging a workout that already happened — for the day you trained
+    /// without your phone.
+    ///
+    /// Built by hand like Build my own, but dated when it happened: suggested loads
+    /// come from what you had logged before then, every set is stamped then, and it is
+    /// saved as lasting `minutes`. No rest timer and no warm-ups are added — this is
+    /// writing down what you did, not doing it.
+    public func startPastWorkout(at startedAt: Date, minutes: Int, title: String) {
+        guard activeSession == nil else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        activeSession = WorkoutSession(
+            // Never in the future: that is not a past workout.
+            startedAt: min(startedAt, now),
+            title: trimmed.isEmpty ? "Past workout" : trimmed,
+            entries: [],
+            bodyweightKg: profile.bodyweightKg,
+            origin: .freestyle
+        )
+        let range = Self.pastWorkoutMinutesRange
+        pastWorkoutMinutes = min(max(minutes, range.lowerBound), range.upperBound)
+    }
+
+    /// Now, for anything that happens now — starting a workout, ticking off a set,
+    /// finishing. On the phone that is the real time, so a workout is dated when it
+    /// happened and lasts as long as it took; in the demo it is the fixed instant the
+    /// sample history is laid out around. Never behind `asOf`, so looking ahead on the
+    /// Recovery screen and then training stays consistent.
+    private var now: Date {
+        followsWallClock ? max(Date(), asOf) : asOf
+    }
+
+    /// The instant the workout in progress is happening at: now, or when a past
+    /// workout started. Prescriptions and set timestamps use it, so a past workout is
+    /// planned from what came before it and recorded when it happened.
+    private var workoutClock: Date {
+        guard isLoggingPastWorkout, let started = activeSession?.startedAt else { return now }
+        return started
     }
 
     /// Add an exercise to the workout in progress.
@@ -358,26 +421,87 @@ public final class AppModel {
         guard var session = activeSession else { return }
         guard !session.entries.contains(where: { $0.exerciseID == exercise.id }) else { return }
 
+        let entry = prescribedEntry(
+            for: exercise, order: (session.entries.map(\.order).max() ?? -1) + 1
+        )
+        session.entries.append(entry)
+        if profile.warmUpSets, !isLoggingPastWorkout {
+            session.addWarmUps(toEntry: entry.id, catalog: catalog, equipment: profile.equipment)
+        }
+        activeSession = session
+    }
+
+    /// A new exercise for the workout in progress, with sets, reps, and load from
+    /// ``ProgressionEngine`` as of the workout's own clock. `sets` overrides how many.
+    private func prescribedEntry(for exercise: Exercise, order: Int, sets: Int? = nil) -> ExerciseEntry {
         let prescription = ProgressionEngine.prescribe(
             exercise: exercise, history: sessions, profile: profile,
-            catalog: catalog, recovery: recovery, asOf: asOf
+            catalog: catalog, recovery: recovery, asOf: workoutClock
         )
+        return ExerciseEntry(
+            exerciseID: exercise.id,
+            order: order,
+            sets: (0..<max(1, sets ?? prescription.sets)).map { _ in
+                SetRecord(
+                    kind: .working,
+                    reps: prescription.reps,
+                    weightKg: prescription.weightKg ?? 0,
+                    isCompleted: false
+                )
+            },
+            targetRestSeconds: prescription.restSeconds
+        )
+    }
 
-        session.entries.append(
-            ExerciseEntry(
-                exerciseID: exercise.id,
-                order: (session.entries.map(\.order).max() ?? -1) + 1,
-                sets: (0..<prescription.sets).map { _ in
-                    SetRecord(
-                        kind: .working,
-                        reps: prescription.reps,
-                        weightKg: prescription.weightKg ?? 0,
-                        isCompleted: false
-                    )
-                },
-                targetRestSeconds: prescription.restSeconds
-            )
+    // MARK: Swapping an exercise
+
+    /// The closest stand-ins for an exercise in the workout — same main muscles, your
+    /// equipment and exclusions — leaving out what is already in the workout.
+    public func alternatives(forEntry entryID: UUID) -> [Exercise] {
+        guard let session = activeSession,
+              let entry = session.entries.first(where: { $0.id == entryID }),
+              let exercise = catalog.exercise(id: entry.exerciseID)
+        else { return [] }
+        return ExerciseAlternatives.alternatives(
+            to: exercise, profile: profile, catalog: catalog,
+            excluding: Set(session.entries.map(\.exerciseID))
         )
+    }
+
+    /// Swap an exercise in the workout for another — the rack is taken, or it does not
+    /// feel right today.
+    ///
+    /// Sets already logged stay where they are; the sets still to do move to the new
+    /// exercise, prescribed from your history of it, with warm-ups if it needs them.
+    public func swapExercise(entryID: UUID, to exercise: Exercise) {
+        guard var session = activeSession,
+              let entry = session.entries.first(where: { $0.id == entryID })
+        else { return }
+
+        let remaining = entry.sets.count { !$0.isCompleted && $0.kind != .warmup }
+        let replacement = prescribedEntry(for: exercise, order: entry.order, sets: remaining)
+        guard session.swapEntry(id: entryID, with: replacement) else { return }
+        if profile.warmUpSets, !isLoggingPastWorkout {
+            session.addWarmUps(
+                toEntry: replacement.id, catalog: catalog, equipment: profile.equipment
+            )
+        }
+        activeSession = session
+    }
+
+    // MARK: Supersets
+
+    /// Pair an exercise with the one after it, to do back to back.
+    public func linkWithNext(entryID: UUID) {
+        guard var session = activeSession else { return }
+        guard session.linkWithNext(entryID) else { return }
+        activeSession = session
+    }
+
+    /// Take an exercise out of its superset.
+    public func unlinkSuperset(entryID: UUID) {
+        guard var session = activeSession else { return }
+        session.unlinkSuperset(entryID)
         activeSession = session
     }
 
@@ -398,6 +522,8 @@ public final class AppModel {
         for position in session.entries.indices {
             session.entries[position].order = position
         }
+        // Its superset partner, if it had one, is on its own now.
+        session.dissolveLoneSupersets()
         activeSession = session
         return true
     }
@@ -431,15 +557,15 @@ public final class AppModel {
         }
     }
 
-    /// Mark a set done, stamping when it happened.
-    ///
-    /// `asOf` is used as "now" rather than `Date()` so the demo stays coherent — the
-    /// sample history is laid out relative to a fixed reference instant, and mixing
-    /// in the real wall clock would put today's sets years after it.
+    /// Mark a set done, stamping when it happened: the real time on the phone, the
+    /// demo's fixed instant — its sample history is laid out around one, and the wall
+    /// clock would put today's sets years after it — or, for a past workout, when that
+    /// workout was.
     public func completeSet(setID: UUID, inEntry entryID: UUID) {
+        let stamp = workoutClock
         mutate(setID: setID, inEntry: entryID) { record in
             record.isCompleted = true
-            record.completedAt = self.asOf
+            record.completedAt = stamp
         }
     }
 
@@ -488,12 +614,19 @@ public final class AppModel {
     public func finishWorkout(sessionRPE: Double?) async {
         guard var session = activeSession else { return }
 
-        guard session.completedSetCount > 0 else {
+        // Warm-ups alone are not a workout: without a working set it is discarded,
+        // the same as a session with nothing logged.
+        guard !session.completedSets.isEmpty else {
             activeSession = nil
+            pastWorkoutMinutes = nil
             return
         }
 
-        session.endedAt = asOf
+        if let minutes = pastWorkoutMinutes {
+            session.endedAt = session.startedAt.addingTimeInterval(TimeInterval(minutes * 60))
+        } else {
+            session.endedAt = now
+        }
         session.sessionRPE = sessionRPE
         // Prescribed-but-never-logged sets are dropped: keeping them would leave
         // uncompleted sets in history, and every engine accessor filters on
@@ -511,12 +644,19 @@ public final class AppModel {
         }
 
         activeSession = nil
+        pastWorkoutMinutes = nil
+        // The clock catches up first, so recovery and volume count the workout just
+        // finished rather than treating it as still to come.
+        if followsWallClock, let ended = session.endedAt, ended > asOf {
+            asOf = ended
+        }
         sessions.append(session)
     }
 
     /// Throw the workout away without saving.
     public func cancelWorkout() {
         activeSession = nil
+        pastWorkoutMinutes = nil
     }
 
     // MARK: History
@@ -543,12 +683,12 @@ public final class AppModel {
     /// cancelled edit leaves nothing behind. Everything derived — records, recovery,
     /// volume, the next plan — recomputes from the corrected log.
     ///
-    /// A workout left with nothing logged is deleted instead, the same rule finishing
-    /// one applies: an empty session is not training history.
+    /// A workout left with no working set is deleted instead, the same rule finishing
+    /// one applies: warm-ups alone, or nothing at all, is not training history.
     @discardableResult
     public func saveEdits(to edited: WorkoutSession) async -> Bool {
         guard sessions.contains(where: { $0.id == edited.id }) else { return false }
-        guard edited.completedSetCount > 0 else {
+        guard !edited.completedSets.isEmpty else {
             return await deleteSession(id: edited.id)
         }
 
@@ -665,6 +805,14 @@ public final class AppModel {
         return true
     }
 
+    /// Start heavy lifts with warm-up sets, or not. Applies to workouts started from
+    /// now on.
+    public func setWarmUpSets(_ enabled: Bool) {
+        var updated = profile
+        updated.warmUpSets = enabled
+        apply(updated)
+    }
+
     /// Adopt an edited profile, if anything changed, and save it.
     private func apply(_ updated: UserProfile) {
         guard updated != profile else { return }
@@ -728,6 +876,7 @@ public final class AppModel {
             try await store.save(profile: profile)
             try await store.save(recovery: recovery)
             activeSession = nil
+            pastWorkoutMinutes = nil
             asOf = resetAt
             sessions = seed
             storeError = nil
@@ -1014,6 +1163,24 @@ public final class AppModel {
     }
 
     public func resetClock() {
-        asOf = SampleData.reference
+        asOf = followsWallClock ? Date() : SampleData.reference
+    }
+
+    /// How long the app can be away before coming back moves the clock — unless the
+    /// day has changed, which always does, since today's readiness belongs to today.
+    public static let clockSyncInterval: TimeInterval = 3600
+
+    /// Bring the clock up to now, when coming back to the app.
+    ///
+    /// A phone app can sit suspended for days without being relaunched, and without
+    /// this, recovery and today's plan thought no time had passed. Not on every return:
+    /// moving the clock rebuilds the plan, which would throw away on-device
+    /// personalization after a glance at another app. Only ever forward, so looking
+    /// ahead on the Recovery screen is not undone by switching apps.
+    public func syncClock(to now: Date = Date()) {
+        guard followsWallClock, now > asOf else { return }
+        let isNewDay = !Calendar.current.isDate(now, inSameDayAs: asOf)
+        guard isNewDay || now.timeIntervalSince(asOf) >= Self.clockSyncInterval else { return }
+        asOf = now
     }
 }

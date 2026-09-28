@@ -15,7 +15,7 @@ import Foundation
 public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Your plan
     case howPlansWork, focus, readiness, progression, deload, rest, sessionLength,
-         trainingDays, whyThisExercise
+         trainingDays, whyThisExercise, warmUps, supersets
     // Recovery
     case muscleFatigue, systemicFatigue, jointStress, sessionRPE
     // Volume
@@ -37,6 +37,8 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progression: "Load up, add a rep, repeat"
         case .deload: "Deload"
         case .rest: "Rest times"
+        case .warmUps: "Warm-up sets"
+        case .supersets: "Supersets"
         case .sessionLength: "Session length"
         case .trainingDays: "Sessions per week"
         case .whyThisExercise: "Why this exercise"
@@ -70,6 +72,8 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progression: "arrow.up.right"
         case .deload: "arrow.down.circle"
         case .rest: "timer"
+        case .warmUps: "flame"
+        case .supersets: "link"
         case .sessionLength: "clock"
         case .trainingDays: "calendar"
         case .whyThisExercise: "text.bubble"
@@ -101,7 +105,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
             title: "Your plan",
             topics: [
                 .howPlansWork, .focus, .readiness, .whyThisExercise, .progression,
-                .deload, .rest, .sessionLength, .trainingDays,
+                .deload, .rest, .warmUps, .supersets, .sessionLength, .trainingDays,
             ]
         ),
         InfoGroup(
@@ -471,8 +475,95 @@ public enum InfoLibrary {
                             + "never runs shorter. It is a guide: start the next set when you "
                             + "are ready."
                     ),
+                    InfoSection(
+                        heading: "After a warm-up, and in a superset",
+                        body: "A warm-up set gets \(WarmUp.restSeconds) seconds. Inside a "
+                            + "superset there is no rest between the exercises — the timer "
+                            + "starts once the round is done."
+                    ),
+                    InfoSection(
+                        heading: "With the phone locked",
+                        body: "A notification tells you when rest is up, if BodVod is not on "
+                            + "screen. It is scheduled on the phone itself and can be switched "
+                            + "off in Settings → During a workout."
+                    ),
                 ],
-                related: [.rir, .sessionLength, .goal]
+                related: [.rir, .sessionLength, .goal, .warmUps, .supersets]
+            )
+
+        case .warmUps:
+            func percents(_ steps: [WarmUp.Step]) -> String {
+                steps.map { "\(percent($0.fraction)) × \($0.reps)" }.joined(separator: ", ")
+            }
+            let units = profile.units
+            return InfoContent(
+                summary: "A few lighter sets that build up to a heavy lift, so the first "
+                    + "hard set of the day is not also the first set.",
+                sections: [
+                    InfoSection(
+                        heading: "The build-up",
+                        facts: [
+                            InfoFact(
+                                label: "Barbell lifts",
+                                value: "the empty bar × \(WarmUp.emptyBarReps), then "
+                                    + percents(WarmUp.barbellSteps) + " of the working weight"
+                            ),
+                            InfoFact(
+                                label: "Dumbbells and machines",
+                                value: percents(WarmUp.shortSteps) + " of the working weight"
+                            ),
+                            InfoFact(label: "Rest after each", value: "\(WarmUp.restSeconds) s"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Which lifts get them",
+                        body: "Compound lifts heavy enough that starting cold means starting at "
+                            + "the hardest set: "
+                            + Mass.formatted(WarmUp.barbellThresholdKg, in: units)
+                            + " or more over the bar, "
+                            + Mass.formatted(WarmUp.machineThresholdKg, in: units)
+                            + " on a machine, "
+                            + Mass.formatted(WarmUp.dumbbellThresholdKg, in: units)
+                            + " per dumbbell. And only when nothing earlier in the session has "
+                            + "worked its main muscles — after benching, an incline press is "
+                            + "already warm."
+                    ),
+                    InfoSection(
+                        heading: "What they count for",
+                        body: "Nothing: warm-ups never count toward weekly volume, fatigue, or "
+                            + "records, so they cannot make a week look bigger than it was. Every "
+                            + "weight is one your plates or dumbbells can make. Switch them off in "
+                            + "Settings → During a workout."
+                    ),
+                ],
+                related: [.rest, .effectiveSets, .plates]
+            )
+
+        case .supersets:
+            return InfoContent(
+                summary: "Two or more exercises done back to back, resting after the round "
+                    + "instead of after every set.",
+                sections: [
+                    InfoSection(
+                        heading: "Making one",
+                        body: "In a workout, open ⋯ on an exercise and choose Superset with the "
+                            + "next exercise. Do it again to add a third. Take one out the same "
+                            + "way."
+                    ),
+                    InfoSection(
+                        heading: "How the timer follows it",
+                        body: "Log a set and you are sent straight to the next exercise in the "
+                            + "superset that is behind; when every exercise has done its set, "
+                            + "the round is over and the rest starts. If one exercise has more "
+                            + "sets than the others, it carries on with normal rests."
+                    ),
+                    InfoSection(
+                        heading: "What it changes",
+                        body: "Only the order and the rests. Every set counts toward volume, "
+                            + "fatigue, and records exactly as it would on its own."
+                    ),
+                ],
+                related: [.rest, .sessionLength]
             )
 
         case .sessionLength:

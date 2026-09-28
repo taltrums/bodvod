@@ -16,6 +16,7 @@ let allSuites: [TestSuite] = [
     infoSuite,
     planningSuite,
     historySuite,
+    workoutSuite,
     hardeningSuite,
     securitySuite,
     transferSuite,

@@ -135,9 +135,12 @@ extension WorkoutTemplate {
         let items = session.orderedEntries.enumerated().compactMap {
             index, entry -> TemplateItem? in
             let performed = entry.completedWorkingSets
-            let sets = performed.isEmpty ? entry.sets.count : performed.count
+            // Warm-ups are not part of the shape: they are added fresh each time, for
+            // whichever lifts need them that day.
+            let planned = entry.sets.filter { $0.kind != .warmup }
+            let sets = performed.isEmpty ? planned.count : performed.count
             guard sets > 0 else { return nil }
-            let reps = performed.map(\.reps).min() ?? entry.sets.first?.reps ?? 8
+            let reps = performed.map(\.reps).min() ?? planned.first?.reps ?? 8
             return TemplateItem(
                 exerciseID: entry.exerciseID,
                 order: index,

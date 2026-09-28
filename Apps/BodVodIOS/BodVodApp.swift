@@ -31,7 +31,10 @@ struct BodVodApp: App {
 
         _model = State(
             initialValue: AppModel(
-                store: store, asOf: .now, storageUnavailableReason: unavailable
+                store: store,
+                asOf: .now,
+                followsWallClock: true,
+                storageUnavailableReason: unavailable
             )
         )
     }

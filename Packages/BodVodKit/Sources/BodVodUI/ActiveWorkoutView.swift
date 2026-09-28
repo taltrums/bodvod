@@ -28,6 +28,10 @@ public struct ActiveWorkoutView: View {
     /// "Straight on to the next exercise" — shown instead of a rest inside a superset.
     @State private var supersetCue: String?
     @State private var showsPastWorkout = false
+    /// The workout just saved, for the finish screen.
+    @State private var finished: WorkoutSession?
+    /// Set while a save is in flight, so a second tap cannot save it twice.
+    @State private var isSaving = false
 
     public init(model: AppModel) {
         self.model = model
@@ -70,6 +74,9 @@ public struct ActiveWorkoutView: View {
         }
         .sheet(isPresented: $showsPastWorkout) {
             PastWorkoutSheet(model: model)
+        }
+        .sheet(item: $finished) { session in
+            WorkoutCompleteView(model: model, session: session)
         }
     }
 
@@ -592,15 +599,20 @@ public struct ActiveWorkoutView: View {
 
                 HStack(spacing: 8) {
                     Button("Save workout") {
+                        guard !isSaving else { return }
+                        isSaving = true
                         Task {
-                            await model.finishWorkout(sessionRPE: reportedRPE)
+                            let saved = await model.finishWorkout(sessionRPE: reportedRPE)
+                            isSaving = false
                             isFinishing = false
                             supersetCue = nil
                             stopRest()
+                            finished = saved
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .disabled(isSaving)
                     Button("Back") { isFinishing = false }
                         .buttonStyle(.bordered)
                         .controlSize(.small)

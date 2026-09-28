@@ -611,15 +611,19 @@ public final class AppModel {
 
     /// Finish and save. Sessions with nothing logged are discarded rather than
     /// saved empty — an abandoned workout is not training history.
-    public func finishWorkout(sessionRPE: Double?) async {
-        guard var session = activeSession else { return }
+    ///
+    /// Returns the workout as saved, for the finish screen to show, or `nil` when
+    /// there was nothing to save.
+    @discardableResult
+    public func finishWorkout(sessionRPE: Double?) async -> WorkoutSession? {
+        guard var session = activeSession else { return nil }
 
         // Warm-ups alone are not a workout: without a working set it is discarded,
         // the same as a session with nothing logged.
         guard !session.completedSets.isEmpty else {
             activeSession = nil
             pastWorkoutMinutes = nil
-            return
+            return nil
         }
 
         if let minutes = pastWorkoutMinutes {
@@ -651,6 +655,7 @@ public final class AppModel {
             asOf = ended
         }
         sessions.append(session)
+        return session
     }
 
     /// Throw the workout away without saving.
@@ -869,6 +874,8 @@ public final class AppModel {
     /// Delete every stored session and start again from sample data.
     public func resetToSampleData() async {
         let resetAt = Date()
+        // Pictures and clips made for sharing go too.
+        ShareFiles.removeAll()
         do {
             try await store.deleteEverything()
             let seed = SampleData.history(catalog: catalog, endingAt: resetAt)

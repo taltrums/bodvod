@@ -179,7 +179,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
+				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "BodVod records sound only while you film a video to share with a workout.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "BodVod saves a workout card or video to your photos only when you choose Save in the share sheet.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -203,7 +206,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
+				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "BodVod records sound only while you film a video to share with a workout.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "BodVod saves a workout card or video to your photos only when you choose Save in the share sheet.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

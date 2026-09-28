@@ -1308,9 +1308,13 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Sharing a workout",
-                        body: "Open a workout in History and choose Share as a picture for a "
-                            + "story-sized image of it: the exercises, sets, volume, and "
-                            + "records. It is made on the phone, goes only where you send it, "
+                        body: "Saving a workout opens its summary, with the way to share "
+                            + "it; any workout in History has Share too. Pick a look — Bold, "
+                            + "Minimal, a see-through Sticker to lay over your own picture, "
+                            + "or Photo, over one you take or choose — and send it as an image "
+                            + "or as a short video where the numbers count up. You can also "
+                            + "film a set or pick a clip and have your numbers put on top. "
+                            + "Everything is made on the phone, goes only where you send it, "
                             + "and never shows your bodyweight."
                     ),
                 ],

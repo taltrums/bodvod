@@ -56,8 +56,12 @@ What's here:
 - Personal records across four kinds, derived from your log rather than stored,
   and detected live as you finish each set
 - A Progress screen — estimated 1RM over time on the lifts you log most, effective
-  sets and workouts each week, and bodyweight — with a table behind every chart, and
-  any workout shareable as a story-sized picture made on the phone
+  sets and workouts each week, and bodyweight — with a table behind every chart
+- A finish screen the moment a workout is saved — the time, volume, sets, and any
+  records counting up — and sharing in four looks (Bold, Minimal, a see-through
+  Sticker for Instagram, or over your own photo), as an image or a story video whose
+  numbers count up; film a set or pick a clip and the numbers go on top of it. All
+  made on the phone, never showing bodyweight
 - Workout history you can correct — fix a mis-logged set, remove one that never
   happened, re-rate or delete a session, or save it as a routine — and records,
   recovery, volume, and the next plan follow, because none of them is stored
@@ -169,6 +173,8 @@ Packages/BodVodKit/
 │   ├── Progression/            what to lift next, and why
 │   ├── Generator/              what to train today, and why
 │   ├── Records/                personal-record detection
+│   ├── Trends/                 progress over weeks and months
+│   ├── Sharing/                what a shared workout shows, and how it animates
 │   └── Persistence/            WorkoutStore protocol + in-memory impl
 ├── Sources/BodVodStore/        hand-rolled SQLite; the only target linking it
 ├── Sources/BodVodUI/           SwiftUI: the only target that imports it

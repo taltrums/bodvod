@@ -44,7 +44,8 @@ struct BodVodDemoApp: App {
             store = InMemoryWorkoutStore()
             unavailable = Self.storageProblem(for: error)
         }
-        model = AppModel(store: store, storageUnavailableReason: unavailable)
+        // Seeded, so the demo has weeks of history to look at from the first run.
+        model = AppModel(store: store, seedsSampleHistory: true, storageUnavailableReason: unavailable)
     }
 
     /// What to tell the user when the store cannot be opened. Never the raw error,

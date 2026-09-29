@@ -25,7 +25,10 @@ struct WorkoutCompleteView: View {
         ShareSummary(session: session, catalog: model.catalog, records: earned.count)
     }
 
-    private var earned: [PersonalRecord] { model.records(fromSession: session.id) }
+    /// Records that beat something. A lift's first time is a starting point, shown on
+    /// its own rather than as a pile of records.
+    private var earned: [PersonalRecord] { model.celebratedRecords(fromSession: session.id) }
+    private var firstTimes: Int { model.firstTimeExerciseIDs(inSession: session.id).count }
     private var units: UnitSystem { model.profile.units }
 
     /// Why this workout will not outlast the app, if it will not: the save failed, or
@@ -54,6 +57,9 @@ struct WorkoutCompleteView: View {
                     stats
                     if !earned.isEmpty {
                         recordsCard
+                    }
+                    if firstTimes > 0 {
+                        firstTimeCard
                     }
                     shareCard
                 }
@@ -251,6 +257,27 @@ struct WorkoutCompleteView: View {
             }
         }
         .card(padding: 12)
+    }
+
+    private var firstTimeCard: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "flag.checkered")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.accent.resolve(scheme))
+            Text(
+                firstTimes == 1
+                    ? "First time for one lift. Today's numbers are its starting point — "
+                        + "beat them next time for a record."
+                    : "First time for \(firstTimes) lifts. Today's numbers are their starting "
+                        + "points — beat them next time for a record."
+            )
+            .font(.caption)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .card(padding: 12)
+        .opacity(appeared ? 1 : 0)
+        .animation(motion(.easeOut(duration: 0.4).delay(0.9)), value: appeared)
     }
 
     // MARK: Share

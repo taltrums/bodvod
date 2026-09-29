@@ -445,8 +445,9 @@ struct PrioritySettings: View {
         VStack(alignment: .leading, spacing: 8) {
             SettingsGroupTitle(title: "Priority muscles", info: .priorityMuscles)
             SettingsNote(
-                "Muscles you want more of. While one is short of its weekly minimum, the "
-                    + "plan leans toward it. One or two works best."
+                "Muscles you want more of. Past its weekly minimum, each keeps getting "
+                    + "work up to MAV when it has recovered, taking some time from the other "
+                    + "muscles. One or two works best."
             )
             MuscleChips(
                 isOn: { profile.priorityMuscles.contains($0) },

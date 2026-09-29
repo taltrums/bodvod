@@ -91,14 +91,29 @@ public struct RootView: View {
                 break
             }
         }
-        // Over everything, including sheets' parent, while locked — and whenever the
-        // app is not in the foreground with the lock on, which is what keeps the
-        // app-switcher snapshot from showing your log.
+        // The cover, while locked — and whenever the app is not in the foreground with
+        // the lock on, which is what keeps the app-switcher snapshot from showing your
+        // log. The overlay is in this view's own frame, so the very first frame of a
+        // locked launch is covered.
         .overlay {
-            if lock.isLocked || (lock.policy.isEnabled && scenePhase != .active) {
+            if isCovered {
                 PrivacyCover(lock: lock, showsUnlock: lock.isLocked && scenePhase == .active)
             }
         }
+        // An overlay sits underneath anything presented over this view — a sheet, the
+        // share sheet, the camera — so on the phone the cover is also a window of its
+        // own, above the app's, that covers all of them.
+        #if os(iOS)
+        .background {
+            PrivacyCoverHost(
+                lock: lock,
+                isCovering: isCovered,
+                showsUnlock: lock.isLocked && scenePhase == .active
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        #endif
         #if os(iOS)
         .fullScreenCover(isPresented: introductionBinding) {
             OnboardingView(lock: lock) { finishIntroduction() }
@@ -112,6 +127,12 @@ public struct RootView: View {
         // So every ⓘ explanation can use your numbers — your landmarks, your recovery
         // scale — rather than the defaults.
         .environment(model)
+    }
+
+    /// Whether the privacy cover is up.
+    private var isCovered: Bool {
+        lock.isLocked
+            || (lock.policy.isEnabled && (scenePhase != .active || lock.isDecidingWhetherToLock))
     }
 
     private var introductionBinding: Binding<Bool> {
@@ -149,6 +170,8 @@ public struct SettingsView: View {
     @Bindable var model: AppModel
     @State private var showsGuide = false
     @State private var showsIntroduction = false
+    /// Deleting every workout asks first: it cannot be undone.
+    @State private var confirmsDeletion = false
 
     public init(model: AppModel) {
         self.model = model
@@ -291,9 +314,12 @@ public struct SettingsView: View {
                     detail("Exercises", "\(model.catalog.count)")
                     detail("Sessions loaded", "\(model.sessions.count)")
                     Text(
-                        "History starts as generated sample data, but it is written to "
-                            + "the store on first launch — anything you log from here is "
-                            + "really saved and survives quitting."
+                        model.seedsSampleHistory
+                            ? "History starts as generated sample data, but it is written to "
+                                + "the store on first launch — anything you log from here is "
+                                + "really saved and survives quitting."
+                            : "Every workout you save is kept on this phone and survives "
+                                + "quitting."
                     )
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -307,11 +333,34 @@ public struct SettingsView: View {
                             symbolName: "exclamationmark.triangle"
                         )
                     }
-                    Button("Delete everything and reseed sample data") {
-                        Task { await model.resetToSampleData() }
+                    Button(role: .destructive) {
+                        confirmsDeletion = true
+                    } label: {
+                        Text(
+                            model.seedsSampleHistory
+                                ? "Delete all workouts and reseed sample data"
+                                : "Delete all workouts and routines"
+                        )
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
+                    .confirmationDialog(
+                        "Delete every workout and routine?",
+                        isPresented: $confirmsDeletion,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Delete all workouts", role: .destructive) {
+                            Task { await model.deleteAllWorkouts() }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(
+                            "Your records, recovery, and progress go with them, and this "
+                                + "cannot be undone. Your settings stay. A backup keeps your "
+                                + "workouts but not your routines, so make one first if you "
+                                + "might want them back."
+                        )
+                    }
                 }
 
                 LimitationsNotice()

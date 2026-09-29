@@ -147,12 +147,20 @@ public final class AppModel {
     /// macOS demo's stays at the sample data's fixed instant.
     public let followsWallClock: Bool
 
+    /// Whether an empty log is filled with sample history. The macOS demo's is, so
+    /// there is something to look at; the phone app's never is. Someone new starts
+    /// with nothing, because every number the app shows — records, recovery, weekly
+    /// volume, the loads it suggests — is worked out from the log, and six weeks of
+    /// workouts they never did would make all of it wrong.
+    public let seedsSampleHistory: Bool
+
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
         profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
                                            bodyweightKg: 78),
         asOf: Date = SampleData.reference,
         followsWallClock: Bool = false,
+        seedsSampleHistory: Bool = false,
         storageUnavailableReason: String? = nil
     ) {
         let result = ExerciseCatalog.bundledResult
@@ -161,6 +169,7 @@ public final class AppModel {
         self.store = store
         self.storageUnavailableReason = storageUnavailableReason
         self.followsWallClock = followsWallClock
+        self.seedsSampleHistory = seedsSampleHistory
 
         self.profile = profile
         self.asOf = asOf
@@ -174,7 +183,8 @@ public final class AppModel {
 
     // MARK: Loading
 
-    /// Load everything from the store, seeding sample history the first time.
+    /// Load everything from the store — and, in the demo, seed sample history the
+    /// first time.
     ///
     /// Seeding writes the sample sessions to the store rather than holding them in
     /// memory, so persistence is genuinely exercised from the first launch: quit,
@@ -183,7 +193,7 @@ public final class AppModel {
         do {
             var stored = try await store.loadSessions()
 
-            if stored.isEmpty {
+            if stored.isEmpty, seedsSampleHistory {
                 let seed = SampleData.history(catalog: catalog, endingAt: asOf)
                 try await store.save(sessions: seed)
                 stored = seed
@@ -681,6 +691,32 @@ public final class AppModel {
         records.filter { $0.sessionID == sessionID }
     }
 
+    /// Records from a workout worth celebrating: the ones that beat something.
+    ///
+    /// A lift's first session sets every kind of record at once, with nothing before
+    /// it to beat, so a new person's first workout would announce dozens of "personal
+    /// records". Those stay all-time bests, listed in History; the finish screen, the
+    /// share card, and the badges while you log leave them out.
+    public func celebratedRecords(fromSession sessionID: UUID) -> [PersonalRecord] {
+        guard let session = session(id: sessionID) else { return [] }
+        let known = RecordDetector.exercisesWithHistory(
+            in: sessions, before: session.startedAt, excluding: sessionID
+        )
+        return records(fromSession: sessionID).filter { known.contains($0.exerciseID) }
+    }
+
+    /// The exercises a workout did for the first time.
+    public func firstTimeExerciseIDs(inSession sessionID: UUID) -> Set<String> {
+        guard let session = session(id: sessionID) else { return [] }
+        let known = RecordDetector.exercisesWithHistory(
+            in: sessions, before: session.startedAt, excluding: sessionID
+        )
+        let done = session.entries
+            .filter { !$0.completedWorkingSets.isEmpty }
+            .map(\.exerciseID)
+        return Set(done).subtracting(known)
+    }
+
     /// Replace a logged workout with a corrected copy, and persist it.
     ///
     /// The whole corrected session is saved at once rather than set by set: the
@@ -871,19 +907,31 @@ public final class AppModel {
         return plan.changeCount
     }
 
-    /// Delete every stored session and start again from sample data.
-    public func resetToSampleData() async {
-        let resetAt = Date()
-        // Pictures and clips made for sharing go too.
+    /// Delete every workout and routine and start again: empty on the phone, from
+    /// sample history in the demo. Settings stay — equipment, priorities, the lock —
+    /// since they describe you, not your training so far.
+    public func deleteAllWorkouts() async {
+        // The demo's history is laid out around its fixed instant, and the phone's
+        // around now.
+        let resetAt = followsWallClock ? Date() : SampleData.reference
+        // Pictures and clips made for sharing go too, and so does a rest alert for a
+        // workout that is about to stop existing.
         ShareFiles.removeAll()
+        RestAlerts.cancel()
         do {
             try await store.deleteEverything()
-            let seed = SampleData.history(catalog: catalog, endingAt: resetAt)
-            try await store.save(sessions: seed)
+            let seed = seedsSampleHistory
+                ? SampleData.history(catalog: catalog, endingAt: resetAt)
+                : []
+            if !seed.isEmpty {
+                try await store.save(sessions: seed)
+            }
             try await store.save(profile: profile)
             try await store.save(recovery: recovery)
             activeSession = nil
             pastWorkoutMinutes = nil
+            // The store dropped the routines with everything else.
+            templates = []
             asOf = resetAt
             sessions = seed
             storeError = nil
@@ -1138,14 +1186,21 @@ public final class AppModel {
     ///
     /// Computed live rather than at the end, so a PR is visible the moment the set
     /// is logged — which is the only moment it actually feels like one.
+    ///
+    /// Only for lifts done before: a first time sets every record at once, which is a
+    /// starting point, not something to celebrate set by set.
     public var activeRecords: [PersonalRecord] {
         guard let activeSession else { return [] }
+        let known = RecordDetector.exercisesWithHistory(
+            in: sessions, before: activeSession.startedAt, excluding: activeSession.id
+        )
         return RecordDetector.newRecords(
             in: activeSession,
             history: sessions + [activeSession],
             catalog: catalog,
             bodyweightKg: profile.bodyweightKg
         )
+        .filter { known.contains($0.exerciseID) }
     }
 
     /// Records earned so far by one exercise in the current workout.

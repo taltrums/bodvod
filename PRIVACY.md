@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective September 28, 2026
+Effective September 29, 2026
 
 BodVod is a personal workout tracker. It does not require an account and does not
 send workout history, profile settings, or readiness reports to BodVod or another
@@ -45,8 +45,9 @@ as soon as your numbers have been put on it.
 ## Retention and deletion
 
 Your data stays on the device until you delete it or remove BodVod. The Settings
-screen can delete saved history and reseed the sample history. Export a JSON
-archive first if you want to keep a copy. Data included in a device backup may
+screen can delete every saved workout and routine; it asks first, and your settings
+stay. Export a JSON archive or make an encrypted backup first if you want to keep a
+copy of your workouts; routines are not included in either. Data included in a device backup may
 remain in that backup according to your backup provider's retention settings.
 
 ## Contact

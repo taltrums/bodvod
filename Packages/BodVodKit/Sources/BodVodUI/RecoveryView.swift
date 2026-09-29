@@ -143,13 +143,18 @@ public struct RecoveryView: View {
         StatTile(
             label: "Most fatigued",
             value: mostFatigued?.muscle.displayName ?? "—",
-            caption: mostFatigued.map { "\(Int(($0.fatigue * 100).rounded()))% fatigued" },
+            caption: mostFatigued.map { "\(Int(($0.fatigue * 100).rounded()))% fatigued" }
+                ?? "Nothing is fatigued",
             info: .muscleFatigue
         )
     }
 
+    /// The most fatigued muscle, if any is fatigued at all: with nothing logged, the
+    /// first muscle in the list at 0% is not a finding.
     private var mostFatigued: MuscleReadout? {
-        model.readouts.max { $0.fatigue < $1.fatigue }
+        model.readouts
+            .filter { Int(($0.fatigue * 100).rounded()) > 0 }
+            .max { $0.fatigue < $1.fatigue }
     }
 
     // MARK: Heatmap

@@ -102,6 +102,29 @@ public enum RecordDetector {
             .filter { $0.exerciseID == exerciseID }
     }
 
+    // MARK: First times
+
+    /// The exercises with at least one set that could set a record, in a session that
+    /// started before `date` — other than `sessionID`, when given.
+    ///
+    /// A lift's first session sets every kind of record at once, because there is
+    /// nothing before it to beat. They are still all-time bests and listed as such,
+    /// but the places that celebrate records leave them out: a first workout that
+    /// announces thirty personal records celebrates nothing.
+    public static func exercisesWithHistory(
+        in sessions: [WorkoutSession],
+        before date: Date,
+        excluding sessionID: UUID? = nil
+    ) -> Set<String> {
+        var done = Set<String>()
+        for session in sessions where session.id != sessionID && session.startedAt < date {
+            for (entry, _) in eligibleSets(in: session) {
+                done.insert(entry.exerciseID)
+            }
+        }
+        return done
+    }
+
     // MARK: New records
 
     /// Records that `session` sets, measured against everything logged before it.

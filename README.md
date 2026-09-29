@@ -67,8 +67,9 @@ What's here:
   recovery, volume, and the next plan follow, because none of them is stored
 - Settings for what the log cannot tell the engine: bodyweight, equipment (full gym,
   home gym, bodyweight only, or item by item, with bar, plate, and dumbbell loading),
-  muscles and exercises ruled out for an injury, and priority muscles — plus "never
-  suggest this" on any exercise in the plan or its form guide
+  muscles and exercises ruled out for an injury, and priority muscles, which are
+  worked past their weekly minimum up to MAV — plus "never suggest this" on any
+  exercise in the plan or its form guide
 - Hand-rolled SQLite persistence behind a `WorkoutStore` protocol, so logged
   work survives quitting
 - Export and import as readable JSON, so you can move your history to another
@@ -142,14 +143,16 @@ prescription respond. Change the goal, experience level, or equipment in Setting
 and every tab recomputes; scrub the clock forward on Recovery to watch fatigue
 decay on its half-life.
 
-History is seeded from sample data on first launch but **written to SQLite**, so
-anything you log is really saved. The file lives at
+The macOS demo seeds its history from sample data on first launch but **writes it
+to SQLite**, so anything you log is really saved. The iPhone app never seeds: a new
+person starts with an empty log, since records, recovery, volume, and the loads it
+suggests are all worked out from what is in it. The file lives at
 `~/Library/Application Support/BodVod/bodvod.sqlite` on macOS and in the app's
 sandboxed Application Support directory on iOS.
 
 `BodVodUI` is shared by the macOS demo and the iOS app. The iOS app entry point
 opens the same views with SQLite persistence in the app's sandbox. The iOS target
-is configured for iOS 17 and later, and supports iPhone and iPad.
+is configured for iOS 17 and later, on iPhone, in portrait.
 
 ### The watchOS app
 

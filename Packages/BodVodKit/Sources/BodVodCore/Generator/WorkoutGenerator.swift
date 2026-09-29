@@ -117,6 +117,37 @@ public enum WorkoutGenerator {
     /// prescription or bypass any of the generator's constraints.
     private static let localAIPreferenceBonus = 0.08
 
+    /// How many logged workouts it takes to settle into a set of lifts.
+    ///
+    /// Until then a lift you have never done scores lower on novelty, so plans come
+    /// back to lifts you have done. See ``neverDoneNovelty(loggedWorkouts:)``.
+    public static let settlingInWorkouts = 8
+
+    /// Novelty for a lift never done, given how many workouts are logged: nothing at
+    /// first, rising to neutral — 0.5, the same as a lift done a week ago — at
+    /// ``settlingInWorkouts``.
+    ///
+    /// With a never-done lift always neutral, a new person's plans kept reaching for
+    /// lifts they had never done, because anything done a few days earlier scores
+    /// below neutral. Their first fortnight was mostly "First time": a new lift to
+    /// learn and a weight to guess, over and over, and nothing repeated often enough
+    /// to progress on. Early on the point is a small set of lifts done again and
+    /// again; variety can wait until there is something to vary from.
+    public static func neverDoneNovelty(loggedWorkouts: Int) -> Double {
+        let settled = min(max(Double(loggedWorkouts), 0) / Double(settlingInWorkouts), 1)
+        return 0.5 * settled
+    }
+
+    /// Workouts logged before `date`, counting no further than ``settlingInWorkouts``.
+    static func loggedWorkouts(in history: [WorkoutSession], before date: Date) -> Int {
+        var count = 0
+        for session in history where session.startedAt < date && !session.completedSets.isEmpty {
+            count += 1
+            if count >= settlingInWorkouts { break }
+        }
+        return count
+    }
+
     /// Most direct sets one muscle gets in a single focused session.
     ///
     /// Only applies when a focus narrows the pool. An unfocused session spreads
@@ -803,14 +834,18 @@ public enum WorkoutGenerator {
             // Saturating at a fortnight: past that it is simply "not recently".
             novelty = min(max(days / 14, 0), 1)
         } else {
-            // Never done reads as *neutral*, not as a reward.
+            // Never done is never a reward: at most *neutral*, and less than that for
+            // someone still settling in.
             //
             // Two reasons it must not score highly. Progressive overload needs lifts
             // repeated, so systematically favouring the unfamiliar means never
             // progressing on anything. And the progression engine refuses to guess a
             // starting load, so a never-done exercise yields a prescription with a
-            // blank weight — less actionable than one carrying a real number.
-            novelty = 0.5
+            // blank weight — less actionable than one carrying a real number. Both
+            // matter most at the start, when nearly everything is never done.
+            novelty = neverDoneNovelty(
+                loggedWorkouts: loggedWorkouts(in: history, before: date)
+            )
         }
 
         // MARK: Goal fit

@@ -753,9 +753,17 @@ amount of urgency made isolation competitive, and "prioritise my calves" measura
 bought zero extra calf work. Doubling inside the *sum* works where an earlier attempt
 failed for the opposite reason: a multiplier inside a weighted *average* cancelled out.
 
-Never-done exercises score 0.5 on novelty — neutral, not a reward. Favouring the
-unfamiliar fights progressive overload, which needs lifts repeated, and a never-done
-exercise yields a prescription with a blank weight.
+Never-done exercises score at most 0.5 on novelty — neutral, not a reward. Favouring
+the unfamiliar fights progressive overload, which needs lifts repeated, and a never-done
+exercise yields a prescription with a blank weight. For someone new it scores less
+(`WorkoutGenerator.neverDoneNovelty`): nothing at first, rising to 0.5 over the first
+eight logged workouts. At a flat 0.5 a new person's plans kept choosing lifts they had
+never done — anything done a few days earlier scores below neutral — so their first
+fortnight was mostly "First time", a new lift and a guessed weight each time, with
+nothing repeated often enough to progress on. In simulated first fortnights this cut
+"First time" prescriptions from about two in three to about half; novelty is 8% of the
+score, so it tips close calls rather than overriding the rest. From the eighth workout
+on, nothing changes.
 
 **With no history at all** the generator still produces a full-body session of
 compounds — deficits are uniformly maximal, so coverage decides — but every

@@ -612,7 +612,7 @@ public enum InfoLibrary {
             func share(_ muscle: Muscle) -> String {
                 let mev = VolumeLandmarks.landmarks(for: muscle, experience: experience).mev
                 let sets = WorkoutGenerator.sessionShare(
-                    deficit: mev, minimum: mev, daysPerWeek: days
+                    deficit: mev, weeklyTarget: mev, daysPerWeek: days
                 )
                 return "about \(number(sets, digits: 0)) sets a session"
             }
@@ -662,6 +662,8 @@ public enum InfoLibrary {
                         facts: [
                             InfoFact(label: "“Quads 6 sets under the weekly minimum”",
                                      value: "this week still owes that muscle work"),
+                            InfoFact(label: "“Chest 4 sets short of MAV (a priority)”",
+                                     value: "past its minimum, a priority is worked up to MAV"),
                             InfoFact(label: "“92% recovered”",
                                      value: "the muscles it trains are fresh"),
                             InfoFact(label: "“only 40% recovered”",
@@ -975,6 +977,12 @@ public enum InfoLibrary {
                         heading: "Spotted as you go",
                         body: "Tick off a set that beats one, and it is flagged straight away."
                     ),
+                    InfoSection(
+                        heading: "Your first time",
+                        body: "The first time you do a lift, its numbers become its bests — "
+                            + "there is nothing yet to beat. They are listed with your records, "
+                            + "but not flagged or celebrated as new ones: beat them next time."
+                    ),
                 ],
                 related: [.estimatedMax, .history]
             )
@@ -1226,13 +1234,15 @@ public enum InfoLibrary {
         case .priorityMuscles:
             let chosen = Muscle.displayOrdered.filter { profile.priorityMuscles.contains($0) }
             return InfoContent(
-                summary: "Muscles you want more of — a lagging area. While one is short of its "
-                    + "weekly minimum, the plan gives it more weight.",
+                summary: "Muscles you want more of — a lagging area. The plan gets each one to "
+                    + "its weekly minimum first, then keeps adding work up to MAV, the top of "
+                    + "its productive range.",
                 sections: [
                     InfoSection(
                         heading: "What it changes",
-                        body: "When a priority muscle is below its minimum for the week, its "
-                            + "shortfall counts for more when exercises are scored:",
+                        body: "A priority aims for MAV each week instead of stopping at its "
+                            + "minimum. Under the minimum its shortfall is more urgent than an "
+                            + "ordinary one; past it, it keeps a pull of its own:",
                         facts: [
                             InfoFact(
                                 label: "Full urgency",
@@ -1248,6 +1258,22 @@ public enum InfoLibrary {
                                     + " the weight of an ordinary shortfall"
                             ),
                             InfoFact(
+                                label: "Past the minimum",
+                                value: "pulls like an ordinary muscle "
+                                    + number(
+                                        WorkoutGenerator.priorityTargetWeight
+                                            * WorkoutGenerator.deficitSaturationSets,
+                                        digits: 0
+                                    )
+                                    + " sets short — half that until the session has covered "
+                                    + "its share of every minimum — easing off to nothing at MAV"
+                            ),
+                            InfoFact(
+                                label: "The cost",
+                                value: "some time from the other muscles, mostly ones close to "
+                                    + "their minimum — what specialising in one means"
+                            ),
+                            InfoFact(
                                 label: "Marked",
                                 value: "with a star on the recovery grid and the volume list"
                             ),
@@ -1255,10 +1281,11 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "What it does not change",
-                        body: "Once a priority muscle reaches its minimum for the week it is "
-                            + "treated like any other — priority never adds volume past that "
-                            + "point. It changes which exercises are chosen, not how many sets "
-                            + "each one gets."
+                        body: "Recovery still decides the day: a tired priority waits. The extra "
+                            + "is spread across the week's sessions like the rest, and it stops "
+                            + "at MAV, so it never pushes a muscle into diminishing returns. It "
+                            + "changes which exercises are chosen, not how many sets each one "
+                            + "gets."
                     ),
                     InfoSection(
                         heading: chosen.isEmpty ? "None chosen yet" : "Yours",

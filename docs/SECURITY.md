@@ -148,7 +148,14 @@ rather than locking you out. Ask again immediately, or after 1, 5, or 15 minutes
 the background (`AppLockPolicy`, tested without a device). A clock moved backwards
 locks rather than dodging the timeout. While the lock is on, an opaque cover replaces
 the app whenever it is not in the foreground, so the app-switcher snapshot shows the
-cover instead of your log. Turning the lock on or off asks first.
+cover instead of your log. On the phone the cover is a window of its own
+(`PrivacyCoverWindow.swift`) above the app's, so it also hides whatever is presented
+over the main screen — a workout opened from History, the share screen, the share
+sheet, the camera — and nothing under it can be used while Face ID asks; the
+keyboard is dismissed and keys and VoiceOver move to the cover as it goes up. Coming
+back from the background, it stays up until the timeout has been checked, so an app
+that is about to lock never shows for a frame first. Turning the lock on or off asks
+first.
 
 The setting lives in `UserDefaults`, not the profile: it is a fact about this device,
 not your training, and has no business travelling inside an export.

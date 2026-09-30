@@ -128,6 +128,9 @@ struct VolumeRow: View {
         let deficit = readout.landmarks
             .deficit(sets: readout.weeklySets)
             .formatted(.number.precision(.fractionLength(0...1)))
+        // A priority is worked past its minimum, up to MAV, so it has further to go.
+        let toMAV = max(0, readout.landmarks.mav - readout.weeklySets)
+            .formatted(.number.precision(.fractionLength(0...1)))
 
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -171,6 +174,9 @@ struct VolumeRow: View {
                 Text("MRV \(readout.landmarks.mrv.formatted(.number.precision(.fractionLength(0))))")
                 if readout.status == .underMinimum, !readout.isExcluded {
                     Text("· \(deficit) short")
+                } else if readout.isPriority, !readout.isExcluded,
+                          readout.weeklySets < readout.landmarks.mav {
+                    Text("· \(toMAV) to MAV")
                 }
             }
             .font(.caption2)

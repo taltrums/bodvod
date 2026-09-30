@@ -450,6 +450,14 @@ hour has passed or the day has changed — not on every return, since moving it 
 the plan and would throw away on-device personalization after a glance at another app.
 The macOS demo keeps the fixed instant its sample history is laid out around.
 
+**An empty log to start.** Only the demo seeds sample history (`seedsSampleHistory`).
+On the phone a new person starts with nothing: records, recovery, weekly volume, the
+Progress charts, and the loads the plan suggests are all worked out from the log, and
+six weeks of workouts nobody did would make every one of them wrong. The engine was
+built for the cold start — a never-logged lift is marked "First time" and calibrated
+from the first set — so there is nothing to fake. Deleting every workout from Settings
+asks first, and on the phone starts empty again rather than reseeding.
+
 ### Saved routines
 
 `WorkoutTemplate` — "my push day", reusable. `SessionOrigin.template(templateID:)` had
@@ -519,9 +527,12 @@ screens ask for it. "Never suggest this" is on every plan card and form guide as
 in Settings; those edits apply synchronously and save on their own, since no Settings
 screen is there to save them.
 
-Priority muscles change scoring only while a muscle is short of its weekly minimum
-(`WorkoutGenerator.priorityDeficitSaturationSets`, `priorityDeficitMultiplier`). The
-explanation says so rather than promising more.
+Priority muscles aim for MAV where every other muscle aims for its minimum
+(`VolumeAccounting.targetSets`). Under the minimum a priority's shortfall is more urgent
+(`WorkoutGenerator.priorityDeficitSaturationSets`, `priorityDeficitMultiplier`); past
+it, it keeps a pull of its own, `priorityTargetWeight`, that eases to nothing at MAV.
+The explanation quotes those numbers, and the Volume screen shows how far a priority
+still is from MAV.
 
 ### Charts
 
@@ -582,6 +593,13 @@ Saving a workout opens `WorkoutCompleteView`: the time, volume, sets, and record
 up, the records earned are listed, and the share looks are one tap away. It reads the
 saved session `AppModel.finishWorkout` now returns, so what it shows is what History
 will show.
+
+Records there are the ones that beat something (`AppModel.celebratedRecords`). A lift's
+first session sets every kind of record at once — nothing came before it — so a new
+person's first workout would otherwise announce dozens; those stay all-time bests,
+listed in History and on Today, but the finish screen, the share card, and the badges
+while you log leave them out (`RecordDetector.exercisesWithHistory`), and the finish
+screen says how many lifts were done for the first time instead.
 
 What a share says is decided once, in `BodVodCore/Sharing/ShareSummary.swift` — working
 sets only, the first five lifts with each one's best set and share of the volume, the
@@ -720,7 +738,7 @@ session tried to pay off the whole weekly minimum at once: a muscle got a week's
 in one session and was then covered for seven days, so it was effectively trained once
 a week — and `daysPerWeek` was stored but never read.
 
-Three things the tests forced, each a real design error caught by running it:
+Four things the tests forced, each a real design error caught by running it:
 
 - **The deficit axis sums across muscles rather than averaging.** An average scores
   how *urgent* an exercise's muscles are; a sum scores how much owed volume it
@@ -737,6 +755,30 @@ Three things the tests forced, each a real design error caught by running it:
   average.** As a weight it landed in both numerator and denominator and cancelled —
   entirely for a single-muscle isolation exercise, which is precisely what trains a
   lagging small muscle.
+- **A priority is chased to MAV, not only to its minimum.** Stopping at the minimum,
+  like every other muscle, meant the setting did nothing at all for anyone who
+  trains regularly: every muscle reaches its minimum and the deficit axis falls
+  silent. `WorkoutGenerator.weeklyShortfalls` measures each muscle against its target
+  and keeps the band between MEV and MAV beside it, so the part under the minimum is
+  still what the notes and `unmetDeficits` report, and a priority short only of MAV is
+  noted separately. A session is scored in two steps (`scoringShortfalls`): first
+  today's share of every reachable muscle's minimum, and then, once every such share is
+  covered, the time left, where the week's full shortfalls count. Above its minimum a
+  priority pulls (`deficitPull`) at half a saturated shortfall in the time left — like
+  an ordinary muscle five sets short — and at half that in the first step, falling to
+  zero at MAV, capped at its share of MAV for the day. The first step was once closed
+  to it, which sounded safer and made the setting a no-op: on Auto a session almost
+  never covers all twenty-one muscles' shares within eight exercises, so the time left
+  never came. At a quarter of a saturated shortfall it loses to any muscle more than 2.5
+  sets under its minimum that is still owed part of today's share, so it mostly takes
+  time from muscles close to theirs — what specialising in one muscle means. A muscle
+  whose share is done has no pull until the time left, where a priority competes like
+  one five sets short, so there it can cost that muscle a whole exercise. In simulated
+  weeks of four Auto sessions, two priorities in three gained work in the first week
+  and about half in the second — usually one extra exercise of three to four sets,
+  averaging about 1.6 and 0.8 sets a week — while the other muscles' combined shortfall
+  moved by under half a set a week. The two parts of the pull add, so it never drops
+  as a priority crosses its minimum.
 
 `goalFit` compares `Exercise.compoundness` against
 `TrainingGoal.compoundPreference` — how far the exercise's character sits from what

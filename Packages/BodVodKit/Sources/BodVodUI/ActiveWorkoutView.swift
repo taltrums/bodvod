@@ -66,8 +66,16 @@ public struct ActiveWorkoutView: View {
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Workout")
         .onAppear(perform: syncExercisePickerWithSession)
-        .onChange(of: model.activeSession?.id) { _, _ in
+        .onChange(of: model.activeSession?.id) { _, id in
             syncExercisePickerWithSession()
+            // Gone — saved, discarded, or deleted with everything else from Settings —
+            // so nothing of it should be waiting when the next one starts.
+            if id == nil {
+                stopRest()
+                isFinishing = false
+                isConfirmingDiscard = false
+                supersetCue = nil
+            }
         }
         .sheet(item: $selectedGuide) { exercise in
             ExerciseGuideSheet(exercise: exercise)

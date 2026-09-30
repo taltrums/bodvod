@@ -145,7 +145,7 @@ let infoSuite = TestSuite(
                 let text = explanation(.trainingDays, profile: profile).allText
                 let mev = VolumeLandmarks.landmarks(for: .quads, experience: .intermediate).mev
                 let share = WorkoutGenerator.sessionShare(
-                    deficit: mev, minimum: mev, daysPerWeek: days
+                    deficit: mev, weeklyTarget: mev, daysPerWeek: days
                 )
                 t.expect(
                     text.contains(
@@ -173,6 +173,12 @@ let infoSuite = TestSuite(
                     "×\(WorkoutGenerator.priorityDeficitMultiplier.formatted(.number.precision(.fractionLength(0...1))))"
                 ),
                 "and so is the multiplier"
+            )
+            let equivalent = (WorkoutGenerator.priorityTargetWeight * WorkoutGenerator.deficitSaturationSets)
+                .formatted(.number.precision(.fractionLength(0)))
+            t.expect(
+                priority.contains("pulls like an ordinary muscle \(equivalent) sets short"),
+                "and so is the pull past the minimum"
             )
 
             let calves = UserProfile(priorityMuscles: [.calves])

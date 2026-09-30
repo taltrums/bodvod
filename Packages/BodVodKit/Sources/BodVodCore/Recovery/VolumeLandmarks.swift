@@ -200,16 +200,16 @@ public enum VolumeAccounting {
         return result
     }
 
-    /// Sets to aim for this week, per muscle.
+    /// Sets the generator aims for this week, per muscle.
     ///
-    /// Mid-productive-band by default; at MAV for muscles the user has flagged as
-    /// priorities, since that is what "prioritise this" has to mean if it is to
-    /// mean anything. Excluded muscles target zero.
+    /// The minimum — MEV — for most muscles. MAV, the top of the productive band, for
+    /// a muscle the user has flagged as a priority, since that is what "prioritise
+    /// this" has to mean if it is to mean anything: the same minimum, only sooner,
+    /// does nothing once you train regularly and every muscle reaches it. Excluded
+    /// muscles target zero.
     public static func targetSets(for muscle: Muscle, profile: UserProfile) -> Double {
         guard !profile.excludedMuscles.contains(muscle) else { return 0 }
         let landmarks = VolumeLandmarks.landmarks(for: muscle, experience: profile.experience)
-        return profile.priorityMuscles.contains(muscle)
-            ? landmarks.mav
-            : (landmarks.mev + landmarks.mav) / 2
+        return profile.priorityMuscles.contains(muscle) ? landmarks.mav : landmarks.mev
     }
 }

@@ -347,6 +347,16 @@ let historySuite = TestSuite(
                 "a priority reaches full urgency sooner"
             )
             t.expectGreater(WorkoutGenerator.priorityDeficitMultiplier, 1, "and counts for more")
+            t.expect(
+                WorkoutGenerator.priorityTargetWeight > 0 && WorkoutGenerator.priorityTargetWeight < 1,
+                "and keeps a gentler pull of its own past the minimum"
+            )
+            t.expect(
+                WorkoutGenerator.priorityTargetWeightBeforeMinimums > 0
+                    && WorkoutGenerator.priorityTargetWeightBeforeMinimums
+                        < WorkoutGenerator.priorityTargetWeight,
+                "gentler still while other minimums are being covered"
+            )
         },
 
         // MARK: - Bodyweight and typed numbers

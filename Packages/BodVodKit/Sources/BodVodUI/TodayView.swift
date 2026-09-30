@@ -355,7 +355,11 @@ public struct TodayView: View {
                 info: .progression
             )
             if model.plan.isEmpty {
-                Text("No history yet — log a session and this fills in.")
+                Text(
+                    model.profile.isRestDay(model.asOf)
+                        ? "A rest day — nothing is planned."
+                        : "Nothing to plan right now — the note above says why."
+                )
                     .font(.callout)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .padding(.vertical, 24)

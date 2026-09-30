@@ -296,6 +296,32 @@ let recordsSuite = TestSuite(
             )
         },
 
+        TestCase("a lift's first time is told apart from beating something") { t in
+            let first = recSession("rec-bench", [(8, 100, .working)], at: recDaysAgo(10))
+            let warmUpOnly = recSession("rec-db-curl", [(10, 10, .warmup)], at: recDaysAgo(8))
+            let second = recSession("rec-bench", [(8, 105, .working)], at: recDaysAgo(3))
+            let all = [first, warmUpOnly, second]
+
+            t.expect(
+                RecordDetector.exercisesWithHistory(
+                    in: all, before: first.startedAt, excluding: first.id
+                ).isEmpty,
+                "nothing came before the first session"
+            )
+            let beforeSecond = RecordDetector.exercisesWithHistory(
+                in: all, before: second.startedAt, excluding: second.id
+            )
+            t.expect(beforeSecond.contains("rec-bench"), "by the second, the bench has history")
+            t.expect(!beforeSecond.contains("rec-db-curl"), "warm-ups alone are not history")
+            t.expect(
+                RecordDetector.exercisesWithHistory(
+                    in: [second], before: second.startedAt.addingTimeInterval(60),
+                    excluding: second.id
+                ).isEmpty,
+                "and a session is never its own history"
+            )
+        },
+
         TestCase("a session is not compared against itself") { t in
             // The naive bug: include the session in its own baseline and every set
             // ties with itself, so nothing is ever a record.

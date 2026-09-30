@@ -32,8 +32,12 @@ struct BodVodApp: App {
         _model = State(
             initialValue: AppModel(
                 store: store,
+                // A blank profile, not the demo's: no bodyweight until you give one.
+                profile: UserProfile(),
                 asOf: .now,
                 followsWallClock: true,
+                // A new person starts with an empty log, never sample workouts.
+                seedsSampleHistory: false,
                 storageUnavailableReason: unavailable
             )
         )

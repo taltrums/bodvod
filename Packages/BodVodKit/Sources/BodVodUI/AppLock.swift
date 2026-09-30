@@ -78,6 +78,12 @@ public final class AppLock {
         if policy.isEnabled { backgroundedAt = date }
     }
 
+    /// Back from the background with the lock on, and not yet decided whether it has
+    /// been away long enough to lock. The cover stays up meanwhile: the decision runs
+    /// a moment after the app is active again, and dropping the cover for that moment
+    /// would show the app for a frame before locking it.
+    var isDecidingWhetherToLock: Bool { backgroundedAt != nil }
+
     func sceneDidBecomeActive(at now: Date = .now) async {
         if policy.shouldLock(backgroundedAt: backgroundedAt, now: now) {
             isLocked = true

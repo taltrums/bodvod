@@ -140,6 +140,28 @@ public enum WorkoutGenerator {
     public static let priorityDeficitSaturationSets = 6.0
     /// How much more a priority muscle's shortfall counts toward an exercise's score.
     public static let priorityDeficitMultiplier = 2.0
+    /// A priority's pull once it has reached its weekly minimum, per effective set,
+    /// easing to nothing at MAV.
+    ///
+    /// Half a saturated shortfall: once a session has covered its share of every
+    /// minimum, a priority that has just reached its own pulls like an ordinary muscle
+    /// five sets under its minimum. Before that it pulls at half this
+    /// (``priorityTargetWeightBeforeMinimums``).
+    public static let priorityTargetWeight = 0.5
+
+    /// A priority's pull above its minimum while the session is still covering its
+    /// share of other muscles' minimums: half of ``priorityTargetWeight``.
+    ///
+    /// On Auto a session rarely covers every muscle's share — twenty-one muscles, at
+    /// most eight exercises — so a priority kept out until then almost never got its
+    /// extra work, and priority went back to meaning nothing for anyone who trains
+    /// regularly. At half strength it competes: it loses to any muscle more than 2.5
+    /// sets under its minimum that is still owed part of today's share, so it mostly
+    /// takes time from muscles close to their minimum — the way specialising in one
+    /// muscle does. A muscle whose share is done for today has no pull until the time
+    /// left, where a priority competes like a muscle five sets short, so there it can
+    /// cost another muscle a whole exercise.
+    public static let priorityTargetWeightBeforeMinimums = priorityTargetWeight / 2
 
     /// Most sessions a week each muscle's minimum is spread across.
     ///
@@ -152,18 +174,151 @@ public enum WorkoutGenerator {
     /// How much of a muscle's weekly shortfall one session should cover before the
     /// generator moves on to other muscles.
     ///
-    /// The weekly minimum divided by how many sessions it is spread across —
-    /// `daysPerWeek`, up to ``maximumSpread`` — in whole sets, at least one, and never
-    /// more than is actually owed. Once a session has covered every share it can
-    /// reach, it goes back for more of the week's minimum with whatever time is left.
+    /// The weekly target — the minimum, or MAV for a priority — divided by how many
+    /// sessions it is spread across — `daysPerWeek`, up to ``maximumSpread`` — in whole
+    /// sets, at least one, and never more than is actually owed. Once a session has
+    /// covered every share it can reach, it goes back for more of the week's target
+    /// with whatever time is left.
     public static func sessionShare(
-        deficit: Double, minimum: Double, daysPerWeek: Int
+        deficit: Double, weeklyTarget: Double, daysPerWeek: Int
     ) -> Double {
         guard deficit.isFinite, deficit > 0 else { return 0 }
         let spread = min(max(daysPerWeek, 1), maximumSpread)
-        guard spread > 1, minimum.isFinite, minimum > 0 else { return deficit }
-        let dose = max(1, (minimum / Double(spread)).rounded())
+        guard spread > 1, weeklyTarget.isFinite, weeklyTarget > 0 else { return deficit }
+        let dose = max(1, (weeklyTarget / Double(spread)).rounded())
         return min(deficit, dose)
+    }
+
+    /// Each muscle's shortfall against its weekly target, and how much of that target
+    /// sits above its minimum.
+    ///
+    /// The target is the minimum — MEV — for most muscles and MAV for a priority
+    /// (``VolumeAccounting/targetSets(for:profile:)``): a priority is chased to its
+    /// minimum first, like everything else, and then on up the productive band where
+    /// an ordinary muscle stops. `band` is zero for everything but a priority, and is
+    /// what splits a shortfall back into the part under the minimum and the part only
+    /// a priority has, wherever the two are reported differently.
+    public static func weeklyShortfalls(
+        profile: UserProfile,
+        weeklyVolume: [Muscle: Double]
+    ) -> (owed: [Muscle: Double], band: [Muscle: Double]) {
+        var owed: [Muscle: Double] = [:]
+        var band: [Muscle: Double] = [:]
+        for muscle in Muscle.allCases where !profile.excludedMuscles.contains(muscle) {
+            let landmarks = VolumeLandmarks.landmarks(
+                for: muscle, experience: profile.experience
+            )
+            let target = VolumeAccounting.targetSets(for: muscle, profile: profile)
+            let sets = weeklyVolume[muscle] ?? 0
+            owed[muscle] = sets.isFinite ? max(0, target - sets) : target
+            band[muscle] = max(0, target - landmarks.mev)
+        }
+        return (owed, band)
+    }
+
+    /// How hard one muscle's shortfall pulls an exercise toward it, per effective set
+    /// the exercise gives that muscle. Zero when nothing is owed.
+    ///
+    /// Under the weekly minimum the pull grows with the shortfall until it saturates,
+    /// at ``deficitSaturationSets`` sets short — or ``priorityDeficitSaturationSets``
+    /// for a priority, whose shortfall also counts ``priorityDeficitMultiplier`` times.
+    /// A priority keeps a pull of its own above its minimum: `targetWeight` —
+    /// ``priorityTargetWeight`` unless the session is still covering other muscles'
+    /// minimums — while the whole band to MAV is still owed, easing to nothing at
+    /// MAV. The two parts add, so the pull never drops as a priority crosses its
+    /// minimum.
+    public static func deficitPull(
+        owed: Double,
+        band: Double,
+        isPriority: Bool,
+        targetWeight: Double = priorityTargetWeight
+    ) -> Double {
+        guard owed.isFinite, owed > 0 else { return 0 }
+        let band = isPriority && band.isFinite ? max(0, band) : 0
+        let above = min(owed, band)
+        let below = owed - above
+        let saturation = isPriority ? priorityDeficitSaturationSets : deficitSaturationSets
+        var pull = min(below / saturation, 1) * (isPriority ? priorityDeficitMultiplier : 1)
+        if band > 0, targetWeight.isFinite {
+            pull += (above / band) * max(0, targetWeight)
+        }
+        return pull
+    }
+
+    /// Today's share of each muscle's weekly target, and of its minimum.
+    ///
+    /// The two are the same for every muscle but a priority, whose target is MAV.
+    /// Scoring works through today's share of every minimum before the time left (see
+    /// ``scoringShortfalls(owed:band:targetShareLeft:minimumShareLeft:reachable:)``),
+    /// and a priority's larger share of MAV caps how much of its way up there one
+    /// session takes, so that is spread across the week too.
+    public static func sessionShares(
+        owed: [Muscle: Double],
+        band: [Muscle: Double],
+        profile: UserProfile
+    ) -> (target: [Muscle: Double], minimum: [Muscle: Double]) {
+        var target: [Muscle: Double] = [:]
+        var minimum: [Muscle: Double] = [:]
+        for (muscle, deficit) in owed {
+            target[muscle] = sessionShare(
+                deficit: deficit,
+                weeklyTarget: VolumeAccounting.targetSets(for: muscle, profile: profile),
+                daysPerWeek: profile.daysPerWeek
+            )
+            minimum[muscle] = sessionShare(
+                deficit: max(0, deficit - (band[muscle] ?? 0)),
+                weeklyTarget: VolumeLandmarks.landmarks(
+                    for: muscle, experience: profile.experience
+                ).mev,
+                daysPerWeek: profile.daysPerWeek
+            )
+        }
+        return (target, minimum)
+    }
+
+    /// What the next pick is scored against: the shortfalls that count, the band
+    /// above a minimum that counts, and how hard each band pulls.
+    ///
+    /// Two steps. While any muscle in `reachable` still has today's share of its
+    /// minimum outstanding, those muscles count with their shortfall under the
+    /// minimum — urgency ranking by the whole week, a muscle dropping out once today
+    /// has done its part — and a priority already at its weekly minimum keeps a pull
+    /// at ``priorityTargetWeightBeforeMinimums`` while its share of MAV lasts. Once
+    /// every such share is covered, the time left scores what the week still owes:
+    /// more of the minimums, and each priority on up to MAV at full strength while its
+    /// share of MAV lasts.
+    public static func scoringShortfalls(
+        owed: [Muscle: Double],
+        band: [Muscle: Double],
+        targetShareLeft: [Muscle: Double],
+        minimumShareLeft: [Muscle: Double],
+        reachable: Set<Muscle>
+    ) -> (owed: [Muscle: Double], band: [Muscle: Double], bandWeight: [Muscle: Double]) {
+        let minimumSharesOutstanding = reachable.contains { (minimumShareLeft[$0] ?? 0) > 0 }
+        var scoringOwed: [Muscle: Double] = [:]
+        var scoringBand: [Muscle: Double] = [:]
+        var bandWeight: [Muscle: Double] = [:]
+        for (muscle, short) in owed {
+            let aboveMinimum = band[muscle] ?? 0
+            let underMinimum = max(0, short - aboveMinimum)
+            let targetShareOutstanding = (targetShareLeft[muscle] ?? 0) > 0
+            if minimumSharesOutstanding {
+                if (minimumShareLeft[muscle] ?? 0) > 0 {
+                    scoringOwed[muscle] = underMinimum
+                } else if aboveMinimum > 0, underMinimum == 0, targetShareOutstanding {
+                    scoringOwed[muscle] = short
+                    scoringBand[muscle] = aboveMinimum
+                    bandWeight[muscle] = priorityTargetWeightBeforeMinimums
+                }
+            } else if aboveMinimum > 0, targetShareOutstanding {
+                scoringOwed[muscle] = short
+                scoringBand[muscle] = aboveMinimum
+                bandWeight[muscle] = priorityTargetWeight
+            } else {
+                scoringOwed[muscle] = underMinimum
+            }
+        }
+        return (scoringOwed, scoringBand, bandWeight)
     }
 
     /// The split days ``suggestedFocus(profile:history:catalog:recovery:asOf:)``
@@ -221,26 +376,20 @@ public enum WorkoutGenerator {
             sessions: history, catalog: catalog, endingAt: date
         )
 
-        // Volume still owed per muscle, mutated as picks are made.
-        var owed: [Muscle: Double] = [:]
-        for muscle in Muscle.allCases where !profile.excludedMuscles.contains(muscle) {
-            let landmarks = VolumeLandmarks.landmarks(
-                for: muscle, experience: profile.experience
-            )
-            owed[muscle] = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
-        }
+        // Volume still owed per muscle against its weekly target, mutated as picks are
+        // made. `band` does not change: it is how much of each target is above the
+        // minimum, which only a priority has.
+        let shortfalls = weeklyShortfalls(profile: profile, weeklyVolume: weeklyVolume)
+        var owed = shortfalls.owed
+        let band = shortfalls.band
 
         // This session's share of each shortfall, mutated as picks are made. `owed`
         // stays the whole week's shortfall — it is what the notes report — while the
-        // share decides when a muscle has had enough for today.
-        var shareLeft: [Muscle: Double] = [:]
-        for (muscle, deficit) in owed {
-            shareLeft[muscle] = Self.sessionShare(
-                deficit: deficit,
-                minimum: VolumeLandmarks.landmarks(for: muscle, experience: profile.experience).mev,
-                daysPerWeek: profile.daysPerWeek
-            )
-        }
+        // shares decide when a muscle has had enough for today: `minimumShareLeft` of
+        // its minimum, and `shareLeft` of its target, which differ only for a priority.
+        let shares = sessionShares(owed: owed, band: band, profile: profile)
+        var shareLeft = shares.target
+        var minimumShareLeft = shares.minimum
         // The muscles today's candidates can train at all, for deciding when every
         // reachable share has been covered.
         let shareMuscles = focus.muscles ?? Set(owed.keys)
@@ -266,7 +415,7 @@ public enum WorkoutGenerator {
             return GeneratedWorkout(
                 generatedAt: date, picks: [], estimatedMinutes: 0,
                 budgetMinutes: profile.sessionMinutes,
-                unmetDeficits: sortedDeficits(owed, within: focus), notes: notes,
+                unmetDeficits: sortedDeficits(owed, band: band, within: focus), notes: notes,
                 focus: focus
             )
         }
@@ -291,14 +440,16 @@ public enum WorkoutGenerator {
             var best: (pick: WorkoutPick, seconds: Double, selectionScore: Double)?
             var skippedForTime = false
 
-            // Scored against the week's shortfall, but only for muscles still short of
-            // today's share. Urgency still ranks by the whole week; a muscle simply
-            // stops attracting picks once today has done its part. When every share
-            // the candidates can reach is covered, the rest of the week is fair game.
-            let sharesOutstanding = shareMuscles.contains { (shareLeft[$0] ?? 0) > 0 }
-            let scoringOwed = sharesOutstanding
-                ? owed.filter { (shareLeft[$0.key] ?? 0) > 0 }
-                : owed
+            // Today's share of every minimum first, with a priority at its minimum
+            // already pulling at half strength toward MAV; then the time left, with
+            // priorities at full strength. See `scoringShortfalls`.
+            let scoring = scoringShortfalls(
+                owed: owed,
+                band: band,
+                targetShareLeft: shareLeft,
+                minimumShareLeft: minimumShareLeft,
+                reachable: shareMuscles
+            )
 
             // Full body is a promise, so once the session has started, a half of the
             // body with nothing in it yet takes the next pick outright whenever
@@ -312,7 +463,9 @@ public enum WorkoutGenerator {
             for exercise in candidates where !chosen.contains(exercise.id) {
                 let score = score(
                     exercise,
-                    owed: scoringOwed,
+                    owed: scoring.owed,
+                    band: scoring.band,
+                    bandWeight: scoring.bandWeight,
                     fatigue: fatigue,
                     axisCounts: axisCounts,
                     chosenPatterns: chosenPatterns,
@@ -404,6 +557,9 @@ public enum WorkoutGenerator {
                 shareLeft[contribution.muscle] = max(
                     0, (shareLeft[contribution.muscle] ?? 0) - credit
                 )
+                minimumShareLeft[contribution.muscle] = max(
+                    0, (minimumShareLeft[contribution.muscle] ?? 0) - credit
+                )
             }
             axisCounts[winner.pick.exercise.pattern.axis, default: 0] += credited
             chosenPatterns[winner.pick.exercise.pattern, default: 0] += 1
@@ -468,12 +624,22 @@ public enum WorkoutGenerator {
             )
         }
 
-        let remaining = sortedDeficits(owed, within: focus)
+        let remaining = sortedDeficits(owed, band: band, within: focus)
         if !remaining.isEmpty {
             let worst = remaining.prefix(3)
                 .map { "\($0.muscle.displayName) (\($0.setsShort.rounded(.up).formatted(.number.precision(.fractionLength(0)))) short)" }
                 .joined(separator: ", ")
             notes.append("Still under the weekly minimum after this session: \(worst).")
+        }
+
+        // Priorities past their minimum but short of MAV, so it is visible that the
+        // setting is still doing something. One under its minimum is in the note above.
+        let priorityGaps = sortedPriorityGaps(owed, band: band, within: focus)
+        if !priorityGaps.isEmpty {
+            let gaps = priorityGaps.prefix(3)
+                .map { "\($0.muscle.displayName) (\($0.setsShort.rounded(.up).formatted(.number.precision(.fractionLength(0)))) to go)" }
+                .joined(separator: ", ")
+            notes.append("Priorities still short of MAV after this session: \(gaps).")
         }
 
         return GeneratedWorkout(
@@ -513,13 +679,17 @@ public enum WorkoutGenerator {
             sessions: history, catalog: catalog, endingAt: date
         )
 
-        var owed: [Muscle: Double] = [:]
-        for muscle in Muscle.allCases where !profile.excludedMuscles.contains(muscle) {
-            let landmarks = VolumeLandmarks.landmarks(
-                for: muscle, experience: profile.experience
-            )
-            owed[muscle] = landmarks.deficit(sets: weeklyVolume[muscle] ?? 0)
-        }
+        // Scored exactly as the generator scores its first pick, so the shortlist
+        // wants what the plan wants.
+        let shortfalls = weeklyShortfalls(profile: profile, weeklyVolume: weeklyVolume)
+        let shares = sessionShares(owed: shortfalls.owed, band: shortfalls.band, profile: profile)
+        let scoring = scoringShortfalls(
+            owed: shortfalls.owed,
+            band: shortfalls.band,
+            targetShareLeft: shares.target,
+            minimumShareLeft: shares.minimum,
+            reachable: focus.muscles ?? Set(shortfalls.owed.keys)
+        )
 
         let axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
         let candidates = catalog.exercises.filter {
@@ -531,7 +701,9 @@ public enum WorkoutGenerator {
                 exercise: exercise,
                 score: score(
                     exercise,
-                    owed: owed,
+                    owed: scoring.owed,
+                    band: scoring.band,
+                    bandWeight: scoring.bandWeight,
                     fatigue: fatigue,
                     axisCounts: axisCounts,
                     chosenPatterns: [:],
@@ -676,6 +848,8 @@ public enum WorkoutGenerator {
     static func score(
         _ exercise: Exercise,
         owed: [Muscle: Double],
+        band: [Muscle: Double],
+        bandWeight: [Muscle: Double],
         fatigue: FatigueState,
         axisCounts: [PushPullAxis: Double],
         chosenPatterns: [MovementPattern: Int],
@@ -688,12 +862,17 @@ public enum WorkoutGenerator {
         // Weighted by set credit, so an exercise that trains a starved muscle
         // *directly* outscores one that brushes it as a secondary.
         var deficitScore: Double = 0
+        // The muscle furthest under its minimum, and the priority furthest short of
+        // MAV, for the rationale.
         var hungriest: (muscle: Muscle, short: Double)?
+        var priorityGap: (muscle: Muscle, short: Double)?
 
         for contribution in exercise.contributions where contribution.role != .stabiliser {
             let credit = exercise.setCredit(for: contribution.muscle)
             guard credit > 0 else { continue }
             let short = owed[contribution.muscle] ?? 0
+            let extra = min(short, band[contribution.muscle] ?? 0)
+            let isPriority = profile.priorityMuscles.contains(contribution.muscle)
             // Normalised against a 10-set shortfall, which is a badly neglected
             // muscle; beyond that the axis saturates rather than running away.
             //
@@ -703,27 +882,33 @@ public enum WorkoutGenerator {
             // the weighted average below and cancel out — entirely, for a
             // single-muscle isolation exercise, which is precisely the kind that
             // trains a lagging small muscle.
-            let isPriority = profile.priorityMuscles.contains(contribution.muscle)
-            let saturation = isPriority
-                ? Self.priorityDeficitSaturationSets
-                : Self.deficitSaturationSets
-            let normalised = min(short / saturation, 1)
+            //
+            // A priority muscle's shortfall also counts double, on top of saturating
+            // sooner. Saturating alone was not enough once the deficit axis started
+            // summing for coverage: a calf raise trains one muscle, a squat trains
+            // four, so no amount of urgency on a single muscle made an isolation
+            // exercise competitive. "Prioritise my calves" measurably bought zero
+            // extra calf work — which is worse than not offering the setting. Doubling
+            // inside the *sum* works where the earlier attempt failed for the opposite
+            // reason: a multiplier inside a weighted average cancelled out, whereas
+            // here it genuinely raises the total.
+            //
+            // And past its minimum a priority keeps pulling, up to MAV. Without that
+            // the setting did nothing at all for anyone who trains regularly, since
+            // every muscle reaches its minimum and the deficit axis falls silent.
+            deficitScore += Self.deficitPull(
+                owed: short,
+                band: band[contribution.muscle] ?? 0,
+                isPriority: isPriority,
+                targetWeight: bandWeight[contribution.muscle] ?? Self.priorityTargetWeight
+            ) * credit
 
-            // A priority muscle's shortfall counts double, on top of saturating sooner.
-            //
-            // Saturating alone was not enough once the deficit axis started summing for
-            // coverage: a calf raise trains one muscle, a squat trains four, so no
-            // amount of urgency on a single muscle made an isolation exercise
-            // competitive. "Prioritise my calves" measurably bought zero extra calf
-            // work — which is worse than not offering the setting.
-            //
-            // Doubling inside the *sum* works where the earlier attempt failed for the
-            // opposite reason: a multiplier inside a weighted average cancelled out,
-            // whereas here it genuinely raises the total.
-            deficitScore += normalised * credit
-                * (isPriority ? Self.priorityDeficitMultiplier : 1.0)
-            if short > (hungriest?.short ?? 0) {
-                hungriest = (muscle: contribution.muscle, short: short)
+            let underMinimum = short - extra
+            if underMinimum > (hungriest?.short ?? 0) {
+                hungriest = (muscle: contribution.muscle, short: underMinimum)
+            }
+            if extra > 0, short > (priorityGap?.short ?? 0) {
+                priorityGap = (muscle: contribution.muscle, short: short)
             }
         }
 
@@ -833,6 +1018,7 @@ public enum WorkoutGenerator {
             rationale: rationale(
                 exercise: exercise,
                 hungriest: hungriest,
+                priorityGap: priorityGap,
                 freshness: freshness,
                 axis: axis,
                 patternBalance: patternBalance,
@@ -850,6 +1036,7 @@ public enum WorkoutGenerator {
     private static func rationale(
         exercise: Exercise,
         hungriest: (muscle: Muscle, short: Double)?,
+        priorityGap: (muscle: Muscle, short: Double)?,
         freshness: Double,
         axis: PushPullAxis,
         patternBalance: Double,
@@ -864,6 +1051,12 @@ public enum WorkoutGenerator {
                 .formatted(.number.precision(.fractionLength(0)))
             clauses.append(
                 "\(hungriest.muscle.displayName) \(short) sets under the weekly minimum"
+            )
+        } else if let priorityGap, priorityGap.short >= 1 {
+            let short = priorityGap.short.rounded(.up)
+                .formatted(.number.precision(.fractionLength(0)))
+            clauses.append(
+                "\(priorityGap.muscle.displayName) \(short) sets short of MAV (a priority)"
             )
         }
 
@@ -928,15 +1121,36 @@ public enum WorkoutGenerator {
         return mine < other ? fullBodyTrailingHalfBonus : 0
     }
 
-    /// Muscles still owed at least a set, worst first. A narrowing focus reports
-    /// only its own muscles: legs going untrained on a push day is the plan, not a
-    /// shortfall of this session.
+    /// Muscles still at least a set under their weekly minimum, worst first. A
+    /// narrowing focus reports only its own muscles: legs going untrained on a push
+    /// day is the plan, not a shortfall of this session. A priority short only of MAV
+    /// is not under its minimum, and is not listed.
     private static func sortedDeficits(
         _ owed: [Muscle: Double],
+        band: [Muscle: Double],
         within focus: WorkoutFocus = .auto
     ) -> [(muscle: Muscle, setsShort: Double)] {
         owed
-            .filter { $0.value >= 1 && (focus.muscles?.contains($0.key) ?? true) }
+            .map { (muscle: $0.key, setsShort: max(0, $0.value - (band[$0.key] ?? 0))) }
+            .filter { $0.setsShort >= 1 && (focus.muscles?.contains($0.muscle) ?? true) }
+            .sorted { ($0.setsShort, $0.muscle.rawValue) > ($1.setsShort, $1.muscle.rawValue) }
+    }
+
+    /// Priorities at or past their minimum but still at least a set short of MAV,
+    /// furthest first, within the focus as above.
+    private static func sortedPriorityGaps(
+        _ owed: [Muscle: Double],
+        band: [Muscle: Double],
+        within focus: WorkoutFocus = .auto
+    ) -> [(muscle: Muscle, setsShort: Double)] {
+        owed
+            .filter { entry in
+                let aboveMinimum = band[entry.key] ?? 0
+                return aboveMinimum > 0
+                    && entry.value - aboveMinimum < 1
+                    && entry.value >= 1
+                    && (focus.muscles?.contains(entry.key) ?? true)
+            }
             .map { (muscle: $0.key, setsShort: $0.value) }
             .sorted { ($0.setsShort, $0.muscle.rawValue) > ($1.setsShort, $1.muscle.rawValue) }
     }

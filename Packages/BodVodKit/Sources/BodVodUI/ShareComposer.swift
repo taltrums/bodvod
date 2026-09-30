@@ -88,7 +88,8 @@ struct ShareComposer: View {
         ShareSummary(
             session: session,
             catalog: model.catalog,
-            records: model.records(fromSession: session.id).count
+            // Records that beat something; a lift's first time is not one to announce.
+            records: model.celebratedRecords(fromSession: session.id).count
         )
     }
 

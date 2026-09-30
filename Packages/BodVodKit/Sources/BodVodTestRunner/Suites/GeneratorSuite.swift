@@ -12,6 +12,41 @@ private func genDaysAgo(_ days: Double) -> Date {
     genEpoch.addingTimeInterval(-days * 24 * 3600)
 }
 
+/// A week in which every muscle has met its minimum, six days ago so it has all been
+/// recovered from: each muscle, in turn, gets sets of the exercise that trains it
+/// hardest until it reaches its minimum.
+private func minimumsMet(profile: UserProfile) -> [WorkoutSession] {
+    var history: [WorkoutSession] = []
+    for (index, muscle) in Muscle.allCases.enumerated() {
+        let marks = VolumeLandmarks.landmarks(for: muscle, experience: profile.experience)
+        let volume = VolumeAccounting.trailingWeek(
+            sessions: history, catalog: genCatalog, endingAt: genEpoch
+        )
+        let short = marks.mev - (volume[muscle] ?? 0)
+        guard short > 0,
+              let exercise = genCatalog.exercises.max(by: {
+                  $0.setCredit(for: muscle) < $1.setCredit(for: muscle)
+              }),
+              exercise.setCredit(for: muscle) > 0
+        else { continue }
+        let sets = Int((short / exercise.setCredit(for: muscle)).rounded(.up))
+        history.append(
+            genSession(
+                [exercise.id], sets: sets,
+                at: genDaysAgo(6).addingTimeInterval(Double(index) * 600)
+            )
+        )
+    }
+    return history
+}
+
+/// Effective sets a plan gives one muscle.
+private func credit(for muscle: Muscle, in workout: GeneratedWorkout) -> Double {
+    workout.picks.reduce(0) { total, pick in
+        total + pick.exercise.setCredit(for: muscle) * Double(pick.prescription.sets)
+    }
+}
+
 /// A session of hard working sets, for burying a muscle or a pattern.
 private func genSession(
     _ exerciseIDs: [String],
@@ -403,6 +438,239 @@ let generatorSuite = TestSuite(
                     + "\(prioritisedCredit) vs \(plainCredit)"
             )
             t.note("calf set credit — plain: \(plainCredit), prioritised: \(prioritisedCredit)")
+        },
+
+        TestCase("a priority aims for MAV, everything else for its minimum") { t in
+            let plain = UserProfile()
+            let chest = UserProfile(priorityMuscles: [.chest])
+            let marks = VolumeLandmarks.landmarks(for: .chest, experience: plain.experience)
+            t.expectClose(
+                VolumeAccounting.targetSets(for: .chest, profile: plain), marks.mev,
+                "an ordinary muscle aims for its minimum"
+            )
+            t.expectClose(
+                VolumeAccounting.targetSets(for: .chest, profile: chest), marks.mav,
+                "a priority aims for MAV"
+            )
+
+            let atMinimum: [Muscle: Double] = [.chest: marks.mev]
+            let ordinary = WorkoutGenerator.weeklyShortfalls(profile: plain, weeklyVolume: atMinimum)
+            let prioritised = WorkoutGenerator.weeklyShortfalls(profile: chest, weeklyVolume: atMinimum)
+            t.expectClose(ordinary.owed[.chest] ?? -1, 0, "at its minimum an ordinary muscle is owed nothing")
+            t.expectClose(ordinary.band[.chest] ?? -1, 0, "and has no band above it")
+            t.expectClose(
+                prioritised.owed[.chest] ?? -1, marks.mav - marks.mev,
+                "a priority is still owed the way up to MAV"
+            )
+            t.expectClose(
+                prioritised.band[.chest] ?? -1, marks.mav - marks.mev, "its band is MEV to MAV"
+            )
+
+            let pastMAV = WorkoutGenerator.weeklyShortfalls(
+                profile: chest, weeklyVolume: [.chest: marks.mav + 1]
+            )
+            t.expectClose(pastMAV.owed[.chest] ?? -1, 0, "and nothing once it is past MAV")
+
+            let injured = UserProfile(excludedMuscles: [.chest])
+            t.expect(
+                WorkoutGenerator.weeklyShortfalls(profile: injured, weeklyVolume: [:]).owed[.chest] == nil,
+                "a ruled-out muscle is owed nothing at all"
+            )
+        },
+
+        TestCase("a priority's pull carries on past its minimum and ends at MAV") { t in
+            let band = 6.0
+            func pull(_ owed: Double, priority: Bool = true) -> Double {
+                WorkoutGenerator.deficitPull(owed: owed, band: priority ? band : 0, isPriority: priority)
+            }
+            t.expectClose(pull(0), 0, "nothing owed, no pull")
+            t.expectClose(pull(0, priority: false), 0, "for anyone")
+            t.expectClose(pull(5, priority: false), 0.5, "an ordinary muscle five sets short")
+            t.expectClose(pull(30, priority: false), 1, "saturates")
+
+            let equivalent = WorkoutGenerator.priorityTargetWeight
+                * WorkoutGenerator.deficitSaturationSets
+            t.expectClose(
+                pull(band), pull(equivalent, priority: false),
+                "at its minimum a priority pulls like an ordinary muscle \(equivalent) sets short"
+            )
+            t.expectClose(
+                pull(band / 2), WorkoutGenerator.priorityTargetWeight / 2,
+                "easing off on the way to MAV"
+            )
+            t.expect(
+                pull(band + 0.01) >= pull(band) && pull(band + 0.01) - pull(band) < 0.01,
+                "no step as it crosses its minimum"
+            )
+            t.expectGreater(pull(band + 4), pull(4, priority: false), "under its minimum it is more urgent")
+
+            let samples = stride(from: 0.0, through: 20, by: 0.5).map { pull($0) }
+            t.expect(
+                zip(samples, samples.dropFirst()).allSatisfy { $0 <= $1 },
+                "owing more never pulls less"
+            )
+            t.expectClose(
+                WorkoutGenerator.deficitPull(owed: .nan, band: band, isPriority: true), 0,
+                "a bad number pulls nothing"
+            )
+            t.expectClose(
+                WorkoutGenerator.deficitPull(owed: 5, band: band, isPriority: false), 0.5,
+                "a band counts only for a priority"
+            )
+            t.expectClose(
+                WorkoutGenerator.deficitPull(
+                    owed: band, band: band, isPriority: true,
+                    targetWeight: WorkoutGenerator.priorityTargetWeightBeforeMinimums
+                ),
+                WorkoutGenerator.priorityTargetWeight / 2,
+                "at half strength while other minimums are still being covered"
+            )
+        },
+
+        TestCase("a session covers minimums first, with priorities pulling at half strength") { t in
+            // Chest owes part of its minimum today; calves have done their share; the
+            // biceps are a priority at their minimum, 6 sets short of MAV.
+            let owed: [Muscle: Double] = [.chest: 4, .calves: 2, .biceps: 6]
+            let band: [Muscle: Double] = [.chest: 0, .calves: 0, .biceps: 6]
+            let first = WorkoutGenerator.scoringShortfalls(
+                owed: owed,
+                band: band,
+                targetShareLeft: [.chest: 3, .calves: 0, .biceps: 4],
+                minimumShareLeft: [.chest: 3, .calves: 0, .biceps: 0],
+                reachable: [.chest, .calves, .biceps]
+            )
+            t.expectClose(first.owed[.chest] ?? -1, 4, "a minimum still owed today counts")
+            t.expect(first.owed[.calves] == nil, "one whose share is done waits")
+            t.expectClose(first.owed[.biceps] ?? -1, 6, "a priority at its minimum counts")
+            t.expectClose(
+                first.bandWeight[.biceps] ?? -1, WorkoutGenerator.priorityTargetWeightBeforeMinimums,
+                "at half strength"
+            )
+
+            // A priority still under its own minimum is scored on that alone.
+            let under = WorkoutGenerator.scoringShortfalls(
+                owed: [.chest: 4, .biceps: 8],
+                band: [.chest: 0, .biceps: 6],
+                targetShareLeft: [.chest: 3, .biceps: 4],
+                minimumShareLeft: [.chest: 3, .biceps: 1],
+                reachable: [.chest, .biceps]
+            )
+            t.expectClose(under.owed[.biceps] ?? -1, 2, "its shortfall under the minimum")
+            t.expect(under.band[.biceps] == nil, "with no band yet")
+
+            // Every minimum share covered: the week's full shortfalls, priorities at full
+            // strength while their share of MAV lasts.
+            let left = WorkoutGenerator.scoringShortfalls(
+                owed: owed,
+                band: band,
+                targetShareLeft: [.chest: 0, .calves: 0, .biceps: 4],
+                minimumShareLeft: [.chest: 0, .calves: 0, .biceps: 0],
+                reachable: [.chest, .calves, .biceps]
+            )
+            t.expectClose(left.owed[.calves] ?? -1, 2, "the rest of the week counts again")
+            t.expectClose(
+                left.bandWeight[.biceps] ?? -1, WorkoutGenerator.priorityTargetWeight,
+                "and a priority pulls at full strength"
+            )
+
+            let spent = WorkoutGenerator.scoringShortfalls(
+                owed: owed,
+                band: band,
+                targetShareLeft: [.chest: 0, .calves: 0, .biceps: 0],
+                minimumShareLeft: [.chest: 0, .calves: 0, .biceps: 0],
+                reachable: [.chest, .calves, .biceps]
+            )
+            t.expectClose(spent.owed[.biceps] ?? -1, 0, "until today's share of MAV is done")
+            t.expect(spent.band[.biceps] == nil, "then its band waits for the next session")
+        },
+
+        TestCase("a priority at its minimum is not called short of it") { t in
+            let profile = UserProfile(sessionMinutes: 30, priorityMuscles: [.chest])
+            let marks = VolumeLandmarks.landmarks(for: .chest, experience: profile.experience)
+            // Bench press trains chest at full credit, so this is its minimum exactly.
+            let history = [
+                genSession(
+                    ["barbell-bench-press"], sets: Int(marks.mev.rounded(.up)), at: genDaysAgo(2)
+                ),
+            ]
+            let workout = generate(profile: profile, history: history)
+            t.expect(
+                !workout.unmetDeficits.contains { $0.muscle == .chest },
+                "chest has met its minimum: \(workout.unmetDeficits.map(\.muscle))"
+            )
+            // "Upper Chest (" would also contain "Chest (", so match the list's own
+            // separators.
+            func lists(_ note: String) -> Bool {
+                note.contains(": Chest (") || note.contains(", Chest (")
+            }
+            t.expect(
+                !workout.notes.contains { $0.contains("under the weekly minimum") && lists($0) },
+                "and is not listed under it"
+            )
+
+            // What is left of the way to MAV after this session is reported instead.
+            let left = marks.mav - marks.mev - credit(for: .chest, in: workout)
+            let reported = workout.notes.contains {
+                $0.contains("Priorities still short of MAV") && lists($0)
+            }
+            if abs(left - 1) > 1e-9 {
+                t.expectEqual(
+                    reported, left >= 1,
+                    "the way to MAV is reported while at least a set is left (\(left))"
+                )
+            }
+        },
+
+        TestCase("a priority keeps getting work once every minimum is met") { t in
+            // The case priority used to do nothing for: someone who trains regularly,
+            // with every muscle at its minimum.
+            let plain = UserProfile(sessionMinutes: 60)
+            let week = minimumsMet(profile: plain)
+            let volume = VolumeAccounting.trailingWeek(
+                sessions: week, catalog: genCatalog, endingAt: genEpoch
+            )
+            let unmet = Muscle.allCases.filter { muscle in
+                (volume[muscle] ?? 0)
+                    < VolumeLandmarks.landmarks(for: muscle, experience: plain.experience).mev
+            }
+            t.expect(unmet.isEmpty, "every minimum is met: \(unmet)")
+
+            // The muscle with the most room left between its minimum and MAV, of those
+            // something on offer trains as a main mover.
+            let inBand = Muscle.allCases.compactMap { muscle -> (Muscle, Double)? in
+                let marks = VolumeLandmarks.landmarks(for: muscle, experience: plain.experience)
+                let sets = volume[muscle] ?? 0
+                guard sets >= marks.mev, sets <= marks.mav - 3,
+                      genCatalog.exercises.contains(where: {
+                          plain.permits($0) && $0.primaryMuscles.contains(muscle)
+                      })
+                else { return nil }
+                return (muscle, marks.mav - sets)
+            }
+            guard let muscle = inBand.max(by: { $0.1 < $1.1 })?.0 else {
+                t.fail("some muscle is between its minimum and MAV: \(volume)")
+                return
+            }
+
+            let plainPlan = generate(profile: plain, history: week)
+            t.expect(
+                plainPlan.picks.allSatisfy { $0.score.volumeDeficit == 0 },
+                "with every minimum met, an ordinary plan is owed nothing"
+            )
+
+            var prioritised = plain
+            prioritised.priorityMuscles = [muscle]
+            let prioritisedPlan = generate(profile: prioritised, history: week)
+            t.expect(
+                prioritisedPlan.picks.contains {
+                    $0.exercise.primaryMuscles.contains(muscle) && $0.score.volumeDeficit > 0
+                },
+                "prioritising \(muscle.displayName) past its minimum picks work for it"
+            )
+            let before = credit(for: muscle, in: plainPlan)
+            let after = credit(for: muscle, in: prioritisedPlan)
+            t.expect(after >= before, "and never less of it: \(after) vs \(before)")
+            t.note("\(muscle.displayName) set credit — plain: \(before), prioritised: \(after)")
         },
 
         // MARK: - Constraints are respected

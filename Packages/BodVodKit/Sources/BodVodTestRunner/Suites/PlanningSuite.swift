@@ -70,7 +70,7 @@ let planningSuite = TestSuite(
 
         TestCase("each session covers its share of the week, not the whole week") { t in
             func share(_ deficit: Double, _ minimum: Double, _ days: Int) -> Double {
-                WorkoutGenerator.sessionShare(deficit: deficit, minimum: minimum, daysPerWeek: days)
+                WorkoutGenerator.sessionShare(deficit: deficit, weeklyTarget: minimum, daysPerWeek: days)
             }
             t.expectClose(share(10, 10, 1), 10, "once a week: the whole minimum")
             t.expectClose(share(10, 10, 2), 5, "twice a week: half")

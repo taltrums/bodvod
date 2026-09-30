@@ -91,7 +91,7 @@ struct TransferSection: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(model.sessions.isEmpty)
+                .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
 
                 Button {
                     prepareExport(encrypted: true)
@@ -101,7 +101,7 @@ struct TransferSection: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(model.sessions.isEmpty)
+                .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
 
                 Button {
                     isImporting = true
@@ -111,9 +111,28 @@ struct TransferSection: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                // An import shows what it will change by comparing against the history,
+                // and with none readable it could not tell.
+                .disabled(model.historyLoadError != nil)
             }
 
-            if model.sessions.isEmpty {
+            if model.historyLoadError != nil {
+                Text(
+                    "Export and import are off while your saved workouts cannot be read, "
+                        + "since a backup made now would leave them out."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            } else if model.settingsUnreadable, !model.sessions.isEmpty {
+                Text(
+                    "Some of your saved settings could not be read, so a backup made now "
+                        + "holds the ones in use instead."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            } else if model.sessions.isEmpty {
                 Text("Nothing to export yet.")
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -349,14 +368,7 @@ struct TransferSection: View {
             .fixedSize(horizontal: false, vertical: true)
 
             if let key = shownRecoveryKey {
-                Text(key)
-                    .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Hide") { shownRecoveryKey = nil }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                RecoveryKeyText(key: key) { shownRecoveryKey = nil }
             } else {
                 Button {
                     Task { await revealRecoveryKey() }

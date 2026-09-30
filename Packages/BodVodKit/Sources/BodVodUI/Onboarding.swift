@@ -167,11 +167,7 @@ struct OnboardingView: View {
                     Text("Your recovery key")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    Text(recoveryKey)
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                    RecoveryKeyText(key: recoveryKey) { self.recoveryKey = nil }
                     Text("Write it down now. You can see it again any time in Settings → "
                         + "Your data → Show recovery key.")
                         .font(.caption2)

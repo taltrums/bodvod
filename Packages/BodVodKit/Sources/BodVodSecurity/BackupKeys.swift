@@ -58,17 +58,31 @@ public struct KeychainBackupKeyStore: BackupKeyStore {
         return data
     }
 
+    /// Replace the key in place, or add it if there is none.
+    ///
+    /// An update rather than a delete and an add, so there is never a moment with no
+    /// key in the Keychain: a failed add after a successful delete would lose the key
+    /// that every backup so far was sealed with.
     public func saveKey(_ key: Data) throws {
-        try deleteKey()
-        var item = baseQuery()
-        item[kSecValueData as String] = key
-        item[kSecAttrSynchronizable as String] = false
+        var attributes: [String: Any] = [kSecValueData as String: key]
         #if os(iOS) || os(watchOS)
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         #endif
-        let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw EncryptedArchiveError.keychain(status: status)
+
+        let updated = SecItemUpdate(baseQuery() as CFDictionary, attributes as CFDictionary)
+        if updated == errSecSuccess { return }
+        guard updated == errSecItemNotFound else {
+            throw EncryptedArchiveError.keychain(status: updated)
+        }
+
+        var item = baseQuery()
+        for (name, value) in attributes {
+            item[name] = value
+        }
+        item[kSecAttrSynchronizable as String] = false
+        let added = SecItemAdd(item as CFDictionary, nil)
+        guard added == errSecSuccess else {
+            throw EncryptedArchiveError.keychain(status: added)
         }
     }
 

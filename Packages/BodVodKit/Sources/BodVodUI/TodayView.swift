@@ -24,6 +24,9 @@ public struct TodayView: View {
                 if let problem = model.storageUnavailableReason {
                     NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
                 }
+                if let problem = model.loadProblemSummary {
+                    NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+                }
                 if let error = model.catalogError {
                     NoticeBanner(
                         text: "Catalog failed to load: \(error)",

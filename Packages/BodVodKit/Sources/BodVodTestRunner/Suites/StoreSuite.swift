@@ -392,6 +392,95 @@ let storeSuite = TestSuite(
             try waitFor { await store.close() }
         },
 
+        TestCase("deleting or editing one workout leaves no copy of it on disk") { t in
+            // The single-workout version of the test above. A big session — dozens of
+            // sets, so its payload spills onto overflow pages — carries a marker no
+            // other session has. Without `secure_delete=ON` (off by default, `FAST` in
+            // some builds) those pages were only unlinked, and the workout stayed readable in the file.
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+
+            func bigSession(daysAgo: Double, note: String) -> WorkoutSession {
+                let start = storeEpoch.addingTimeInterval(-daysAgo * 24 * 3600)
+                return WorkoutSession(
+                    startedAt: start,
+                    endedAt: start.addingTimeInterval(3600),
+                    title: "Session",
+                    entries: (0..<8).map { index in
+                        ExerciseEntry(
+                            exerciseID: "barbell-bench-press",
+                            order: index,
+                            sets: (0..<6).map { _ in
+                                SetRecord(
+                                    kind: .working, reps: 8, weightKg: 80, rir: 2,
+                                    isCompleted: true, completedAt: start, notes: note
+                                )
+                            }
+                        )
+                    },
+                    bodyweightKg: 78
+                )
+            }
+
+            let marker = "residue-probe-7Q4"
+            let doomed = bigSession(daysAgo: 3, note: marker)
+            let edited = bigSession(daysAgo: 5, note: marker)
+            let others = (6..<14).map { bigSession(daysAgo: Double($0), note: "ordinary") }
+            try waitFor { try await store.save(sessions: others + [doomed, edited]) }
+            // As the app does on the way to the background.
+            try waitFor { try await store.flush() }
+
+            func residueCount() -> Int {
+                var found = 0
+                for suffix in ["", "-wal", "-shm"] {
+                    guard let data = FileManager.default.contents(atPath: url.path + suffix),
+                          let text = String(data: data, encoding: .isoLatin1)
+                    else { continue }
+                    found += text.components(separatedBy: marker).count - 1
+                }
+                return found
+            }
+            t.expectGreater(residueCount(), 0, "the marker is on disk to begin with")
+
+            try waitFor { try await store.deleteSession(id: doomed.id) }
+            var rewritten = edited
+            for entry in rewritten.entries.indices {
+                for set in rewritten.entries[entry].sets.indices {
+                    rewritten.entries[entry].sets[set].notes = nil
+                }
+            }
+            let saved = rewritten
+            try waitFor { try await store.save(session: saved) }
+            try waitFor { try await store.flush() }
+
+            t.expectEqual(
+                try waitFor { try await store.sessionCount() }, others.count + 1,
+                "one workout deleted, one kept"
+            )
+            let after = residueCount()
+            t.expectEqual(
+                after, 0,
+                "\(after) copies of a deleted or edited-away workout are still on disk"
+            )
+            try waitFor { await store.close() }
+        },
+
+        TestCase("a batch that repeats a saved session updates it") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+
+            let first = sampleSession(daysAgo: 2)
+            try waitFor { try await store.save(sessions: [first]) }
+            try waitFor { try await store.save(sessions: [sampleSession(daysAgo: 1), first]) }
+            t.expectEqual(
+                try waitFor { try await store.sessionCount() }, 2,
+                "a batch that repeats a saved session updates it rather than failing"
+            )
+            try waitFor { await store.close() }
+        },
+
         // MARK: - Templates
 
         TestCase("templates round-trip and survive a reopen") { t in

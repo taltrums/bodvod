@@ -147,6 +147,8 @@ public struct SettingsView: View {
     /// Optional so the view still works outside ``RootView``, which provides it.
     @Environment(AppLock.self) private var lock: AppLock?
     @Bindable var model: AppModel
+    /// Saving over settings that could not be read asks first: it cannot be undone.
+    @State private var confirmsReplacingSettings = false
     @State private var showsGuide = false
     @State private var showsIntroduction = false
 
@@ -300,6 +302,42 @@ public struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     if let problem = model.storageUnavailableReason {
                         NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+                    }
+                    if let error = model.historyLoadError {
+                        NoticeBanner(
+                            text: "Saved workouts could not be read: \(error)",
+                            symbolName: "exclamationmark.triangle"
+                        )
+                    }
+                    if let error = model.settingsLoadError {
+                        NoticeBanner(
+                            text: "Saved settings could not be read: \(error)",
+                            symbolName: "exclamationmark.triangle"
+                        )
+                        if model.settingsUnreadable {
+                            Button("Replace them with the settings in use") {
+                                confirmsReplacingSettings = true
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .confirmationDialog(
+                                "Replace the saved settings?",
+                                isPresented: $confirmsReplacingSettings,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Replace", role: .destructive) {
+                                    Task { await model.replaceUnreadableSettings() }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text(
+                                    "The settings shown here are saved over the ones that "
+                                        + "could not be read, so they are kept from now on. "
+                                        + "An update that could have read the old ones will "
+                                        + "no longer have them."
+                                )
+                            }
+                        }
                     }
                     if let error = model.storeError {
                         NoticeBanner(

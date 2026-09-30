@@ -178,6 +178,8 @@ Settings → Your data → Encrypted backup. `BodVodSecurity/EncryptedArchive.sw
   `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` — never synced to iCloud
   Keychain, never carried to a new phone by a device backup. (The unsigned macOS host
   cannot use the data-protection keychain, so there it lands in the login keychain.)
+  Writing it updates the item in place rather than deleting and re-adding it, so
+  there is never a moment with no key.
 - Archive format version tracked separately from the data schema version, since
   how bytes are sealed can change without the payload shape changing.
 
@@ -222,6 +224,35 @@ same check. The error is `StoreError.corruptDatabase`, the file is left byte-for
 untouched so it can be recovered, and the app says so on the Today screen and in
 Settings — including that nothing logged will be saved until it is fixed — instead of
 quietly running on an in-memory store.
+
+A history that opens but cannot be read — one workout that no longer decodes, say — is
+still refused rather than half-read, and Today says so, with the details in Settings.
+The history and each setting are read on their own (`AppModel.load`), so one that
+cannot be read hides none of the others. Nothing unreadable is written over, either:
+running on defaults was the dangerous part, since the next save from Settings, a
+readiness check-in, or one "never suggest this" would have written the defaults over
+a profile a fixed update could still read. Those saves skip it, and Today says that
+changes are used but not kept, until it is replaced on purpose: from Settings (which
+asks first), by importing a backup, or by deleting everything. Routines are read
+before every change, so one that cannot be read refuses the change. Export and import
+are off while the history cannot be read, since a backup made then would leave it
+out; a backup made while the settings cannot be read says it holds the ones in use.
+
+### Deleting for real ✅
+
+`PRAGMA secure_delete=ON`, set explicitly: SQLite's default is off, and some builds
+use `FAST`, which zeroes deleted content only where that costs nothing extra — so the
+overflow pages of any workout past a few kilobytes were unlinked and left in plain
+text. Measured on this schema, a 7 KB session left 23 readable copies after being
+deleted and checkpointed under `FAST`, and none under `ON`. Deleting a workout or a
+routine also checkpoints straight away, because in WAL mode the main file keeps the
+old pages until then; an edit's old version is cleared by the checkpoint the app does
+whenever it leaves the foreground. `StoreSuite` reads the raw file bytes to check
+both, as it does for deleting everything, which additionally `VACUUM`s.
+
+Store writes inside a transaction never `await`, so nothing else on the store's actor
+can run in the middle of one, and the template list is changed in a single
+read-change-write transaction.
 
 ### What the app does not know — surfaced in the UI
 
@@ -280,8 +311,11 @@ Honest list of what is *not* handled:
   is the price of the key never leaving the device, and it is why the recovery key is
   shown with a warning and why plain JSON export still exists.
 - **The recovery key can be screenshotted** while it is on screen. It is shown only
-  after authenticating and only until you hide it, but the app cannot stop a
-  screenshot.
+  after authenticating, only until you hide it, and never once the app leaves the
+  foreground — so it is not in the app-switcher snapshot even with the lock off — and
+  it is hidden while the screen is recorded or shared. On the phone, copying it puts
+  it on this device's clipboard only, for two minutes (`RecoveryKeyText`). But the app
+  cannot stop a screenshot.
 - **The Keychain store is not exercised by the test runner.** The data-protection
   keychain needs an entitlement the unsigned runner lacks, so tests use an in-memory
   store behind the same protocol. The real one is exercised only by running the app.

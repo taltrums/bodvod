@@ -94,6 +94,66 @@ public final class AppModel {
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
 
+    /// Why the training history could not be read, if it could not. Unlike
+    /// ``storeError`` it stays until a load succeeds: a later save that works does not
+    /// make the history readable, and an app that looks empty needs to say why.
+    public private(set) var historyLoadError: String?
+
+    /// Why some settings or routines could not be read, if any could not.
+    public var settingsLoadError: String? {
+        unreadable.isEmpty ? nil : unreadable.values.sorted().joined(separator: "\n")
+    }
+
+    /// Whether the profile or recovery settings on disk could not be read, so the
+    /// ones in use are stand-ins that are not being saved.
+    public var settingsUnreadable: Bool {
+        unreadable[.profile] != nil || unreadable[.recovery] != nil
+    }
+
+    /// What could not be read at launch, in words for a banner. The details are in
+    /// ``historyLoadError`` and ``settingsLoadError``.
+    public var loadProblemSummary: String? {
+        var parts: [String] = []
+        if historyLoadError != nil {
+            parts.append(
+                "Your saved workouts could not be read, so today's plan is built without "
+                    + "them. BodVod has not changed or deleted them. Workouts you log now "
+                    + "are saved too, but will not show after a restart until this is fixed."
+            )
+        }
+        if settingsUnreadable {
+            parts.append(
+                "Some of your saved settings could not be read, so BodVod is using "
+                    + "defaults for them. The saved ones are untouched and will not be "
+                    + "written over, so changes to them are used now but not kept after a "
+                    + "restart — unless you choose to replace the saved ones in Settings."
+            )
+        }
+        if unreadable[.templates] != nil {
+            parts.append(
+                "Your routines could not be read, so none are shown and new ones cannot "
+                    + "be saved. They are untouched."
+            )
+        }
+        guard !parts.isEmpty else { return nil }
+        return (parts + ["Details are in Settings."]).joined(separator: " ")
+    }
+
+    /// Stored settings that are there but could not be read, with the reason.
+    ///
+    /// None of them is written over from the defaults the app fell back to: the next
+    /// save from Settings, a readiness check-in, or one "never suggest this" would
+    /// otherwise replace a profile that a fixed update could still read. Only a
+    /// deliberate replacement clears one: ``replaceUnreadableSettings()``, an import,
+    /// or deleting everything.
+    /// Routines need no guard here: the store reads them before every change, and
+    /// refuses the change if it cannot.
+    private var unreadable: [StoredSetting: String] = [:]
+
+    private enum StoredSetting {
+        case profile, recovery, templates
+    }
+
     /// How long the workout in progress lasted, when it is one that already happened
     /// and is being logged after the fact. `nil` for a workout happening now.
     public private(set) var pastWorkoutMinutes: Int?
@@ -180,8 +240,12 @@ public final class AppModel {
     /// memory, so persistence is genuinely exercised from the first launch: quit,
     /// reopen, and it is the same data because it was really saved.
     public func load() async {
+        var history: [WorkoutSession] = []
+        var historyRead = false
+        var writeProblem: String?
         do {
             var stored = try await store.loadSessions()
+            historyRead = true
 
             if stored.isEmpty {
                 let seed = SampleData.history(catalog: catalog, endingAt: asOf)
@@ -189,23 +253,80 @@ public final class AppModel {
                 stored = seed
             }
 
-            if let storedProfile = try await store.loadProfile() {
-                profile = storedProfile
+            history = stored
+        } catch {
+            // Only a failed read is the history's fault; a failed first save is a
+            // write problem like any other.
+            if historyRead {
+                writeProblem = String(describing: error)
             } else {
+                historyLoadError = String(describing: error)
+            }
+        }
+        if historyRead {
+            historyLoadError = nil
+        }
+
+        // The settings, each read on its own. They live apart from the history, so an
+        // unreadable workout is no reason to run on defaults, and one setting that
+        // cannot be read neither hides the others nor gets written over.
+        unreadable = [:]
+        var neverSaved: [StoredSetting] = []
+        do {
+            if let stored = try await store.loadProfile() {
+                profile = stored
+            } else {
+                neverSaved.append(.profile)
+            }
+        } catch {
+            unreadable[.profile] = String(describing: error)
+        }
+        do {
+            if let stored = try await store.loadRecoveryProfile() {
+                recovery = stored
+            } else {
+                neverSaved.append(.recovery)
+            }
+        } catch {
+            unreadable[.recovery] = String(describing: error)
+        }
+        do {
+            templates = try await store.loadTemplates()
+        } catch {
+            unreadable[.templates] = String(describing: error)
+        }
+
+        // First launch: save the defaults, so the next launch reads what this one used.
+        do {
+            if neverSaved.contains(.profile) {
                 try await store.save(profile: profile)
             }
-
-            if let storedRecovery = try await store.loadRecoveryProfile() {
-                recovery = storedRecovery
-            } else {
+            if neverSaved.contains(.recovery) {
                 try await store.save(recovery: recovery)
             }
+        } catch {
+            writeProblem = writeProblem ?? String(describing: error)
+        }
 
-            templates = try await store.loadTemplates()
+        // Assigned last: `sessions` has a `didSet` that recomputes everything,
+        // so setting it after the profile avoids computing twice with a stale one.
+        sessions = history
+        storeError = writeProblem
+    }
 
-            // Assigned last: `sessions` has a `didSet` that recomputes everything,
-            // so setting it after the profile avoids computing twice with a stale one.
-            sessions = stored
+    /// Save the settings in use over saved ones that could not be read.
+    ///
+    /// Asked for in Settings, by someone who would rather keep what they have set up
+    /// now than wait for an update that might read the old ones.
+    ///
+    /// Each one counts as readable again only once its own save has worked, so a failed
+    /// write leaves the warning up rather than claiming the change is kept.
+    public func replaceUnreadableSettings() async {
+        do {
+            try await store.save(profile: profile)
+            unreadable[.profile] = nil
+            try await store.save(recovery: recovery)
+            unreadable[.recovery] = nil
             storeError = nil
         } catch {
             storeError = String(describing: error)
@@ -213,10 +334,15 @@ public final class AppModel {
     }
 
     /// Persist the profile and recovery settings. Called from the settings screen.
+    /// A setting that could not be read at launch is skipped — see ``unreadable``.
     public func saveSettings() async {
         do {
-            try await store.save(profile: profile)
-            try await store.save(recovery: recovery)
+            if unreadable[.profile] == nil {
+                try await store.save(profile: profile)
+            }
+            if unreadable[.recovery] == nil {
+                try await store.save(recovery: recovery)
+            }
             storeError = nil
         } catch {
             storeError = String(describing: error)
@@ -724,6 +850,9 @@ public final class AppModel {
             return false
         }
         sessions.removeAll { $0.id == id }
+        // So do any picture or clip made to share it. Every share makes its files
+        // afresh, so nothing else in that folder is worth keeping.
+        ShareFiles.removeAll()
         return true
     }
 
@@ -865,6 +994,9 @@ public final class AppModel {
 
         profile = archive.profile
         recovery = archive.recovery
+        // Both were just written over on purpose, so neither is unreadable any more.
+        unreadable[.profile] = nil
+        unreadable[.recovery] = nil
         // Assigned last: its `didSet` recomputes everything, so the profile is already
         // in place when the engine runs.
         sessions = merged
@@ -887,7 +1019,13 @@ public final class AppModel {
             asOf = resetAt
             sessions = seed
             storeError = nil
+            // Everything that could not be read has just been deleted.
+            historyLoadError = nil
+            unreadable = [:]
         } catch {
+            // Read back what is actually there: the delete may have gone through with
+            // only a later save failing, and then nothing is "untouched" any more.
+            await load()
             storeError = String(describing: error)
         }
     }

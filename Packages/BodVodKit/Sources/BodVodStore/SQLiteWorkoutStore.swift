@@ -174,6 +174,15 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         // Durability over speed. A workout log is written a few times a minute at
         // most; there is nothing to gain by risking the last write.
         try exec(db, "PRAGMA synchronous=FULL;")
+        // Deleted and overwritten content is zeroed, not just unlinked. SQLite's default
+        // is off, and some builds use `FAST`, which only zeroes what costs no extra
+        // I/O, so it is set explicitly. Without it a deleted or edited workout's
+        // overflow pages — any session past a few kilobytes — stayed on disk in plain
+        // text until something happened to reuse them. Measured against a copy of this schema with a 7 KB session: 23
+        // copies of it survived a delete and a checkpoint under `FAST`, none under
+        // `ON`. The cost is a few extra page writes on a store written a few times a
+        // minute.
+        try exec(db, "PRAGMA secure_delete=ON;")
     }
 
     private static func migrate(_ db: OpaquePointer) throws {
@@ -307,6 +316,14 @@ public actor SQLiteWorkoutStore: WorkoutStore {
     }
 
     public func save(session: WorkoutSession) async throws {
+        try write(session: session)
+    }
+
+    /// The upsert itself, synchronous so a batch can run it inside a transaction with
+    /// no suspension point in between: an `await` there would let another call onto
+    /// the actor mid-transaction, and SQLite would reject its `BEGIN` or, worse, fold
+    /// its write into this one's.
+    private func write(session: WorkoutSession) throws {
         let payload = String(decoding: try encoder.encode(session), as: UTF8.self)
         try run(
             """
@@ -339,7 +356,7 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")
         do {
             for session in sessions {
-                try await save(session: session)
+                try write(session: session)
             }
             try Self.exec(db, "COMMIT;")
         } catch {
@@ -348,10 +365,27 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         }
     }
 
+    /// Delete one session for good.
+    ///
+    /// `secure_delete` zeroes the freed space, but in WAL mode it does that in new
+    /// copies of the pages, written to the log. Until a checkpoint copies those back,
+    /// the main file still holds the old pages, and so does any earlier frame in the
+    /// log. So it checkpoints straight away rather than leaving the workout readable
+    /// until the app next leaves the foreground. A failed checkpoint costs nothing but
+    /// that delay — the next `flush` does it — so it does not fail a delete that has
+    /// happened.
     public func deleteSession(id: UUID) async throws {
         try run("DELETE FROM sessions WHERE id = ?1;") { statement in
             Self.bindText(statement, 1, id.uuidString)
         }
+        checkpointAfterDelete()
+    }
+
+    /// Fold the log into the main file now, so what was just deleted is gone from
+    /// both. Best effort, for the reason given on ``deleteSession(id:)``.
+    private func checkpointAfterDelete() {
+        guard let handle, !handle.isClosed else { return }
+        try? Self.exec(handle.pointer, "PRAGMA wal_checkpoint(TRUNCATE);")
     }
 
     /// Sessions overlapping a date range, resolved in SQL rather than by loading
@@ -438,19 +472,43 @@ public actor SQLiteWorkoutStore: WorkoutStore {
     // deadlift" — that is the point to promote them to a table.
 
     public func loadTemplates() async throws -> [WorkoutTemplate] {
+        try readTemplates()
+    }
+
+    public func save(template: WorkoutTemplate) async throws {
+        try updateTemplates { all in
+            all.removeAll { $0.id == template.id }
+            all.append(template)
+        }
+    }
+
+    public func deleteTemplate(id: UUID) async throws {
+        try updateTemplates { all in
+            all.removeAll { $0.id == id }
+        }
+        checkpointAfterDelete()
+    }
+
+    private func readTemplates() throws -> [WorkoutTemplate] {
         let stored = try loadSetting("templates", as: [WorkoutTemplate].self) ?? []
         return stored.sorted { $0.createdAt < $1.createdAt }
     }
 
-    public func save(template: WorkoutTemplate) async throws {
-        var all = try await loadTemplates().filter { $0.id != template.id }
-        all.append(template)
-        try saveSetting("templates", all.sorted { $0.createdAt < $1.createdAt })
-    }
-
-    public func deleteTemplate(id: UUID) async throws {
-        let remaining = try await loadTemplates().filter { $0.id != id }
-        try saveSetting("templates", remaining)
+    /// Read, change, and write the template list as one transaction with no
+    /// suspension point inside it, so two changes can never interleave and one
+    /// quietly undo the other.
+    private func updateTemplates(_ change: (inout [WorkoutTemplate]) -> Void) throws {
+        let db = try db()
+        try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            var all = try readTemplates()
+            change(&all)
+            try saveSetting("templates", all.sorted { $0.createdAt < $1.createdAt })
+            try Self.exec(db, "COMMIT;")
+        } catch {
+            try? Self.exec(db, "ROLLBACK;")
+            throw error
+        }
     }
 
     public func deleteEverything() async throws {
@@ -466,10 +524,11 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         }
 
         // `DELETE` unlinks rows; it does not reclaim their pages. Measured on a real
-        // database, 34 of 36 training records were still recoverable with `strings`
-        // *after* this method returned and while `SELECT count(*)` reported zero.
-        // `PRAGMA secure_delete` is `FAST` by default and only zeroes free space in
-        // pages already being rewritten, so it does not save you here.
+        // database before `secure_delete` was turned on, 34 of 36 training records were
+        // still recoverable with `strings` *after* this method returned and while
+        // `SELECT count(*)` reported zero. `secure_delete=ON` now zeroes the freed
+        // space, and `VACUUM` stays anyway: it also returns the file to its smallest
+        // size, so the length of the file says nothing about how much was deleted.
         //
         // Both statements run outside the transaction because neither is permitted
         // inside one, and **the order matters**: `VACUUM` first, then checkpoint.

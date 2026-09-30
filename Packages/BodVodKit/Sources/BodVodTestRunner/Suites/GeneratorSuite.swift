@@ -1102,5 +1102,57 @@ let generatorSuite = TestSuite(
                 }
             }
         },
+
+        // MARK: - Settling in
+
+        TestCase("a lift never done draws less while someone is settling in") { t in
+            let settled = WorkoutGenerator.settlingInWorkouts
+            t.expectClose(WorkoutGenerator.neverDoneNovelty(loggedWorkouts: 0), 0, "nothing at first")
+            t.expectClose(
+                WorkoutGenerator.neverDoneNovelty(loggedWorkouts: settled / 2), 0.25,
+                "half way there"
+            )
+            t.expectClose(
+                WorkoutGenerator.neverDoneNovelty(loggedWorkouts: settled), 0.5,
+                "then neutral, as it always was"
+            )
+            t.expectClose(WorkoutGenerator.neverDoneNovelty(loggedWorkouts: 500), 0.5, "and stays there")
+            t.expectClose(WorkoutGenerator.neverDoneNovelty(loggedWorkouts: -3), 0, "never below nothing")
+
+            let steps = (0...settled + 2).map { WorkoutGenerator.neverDoneNovelty(loggedWorkouts: $0) }
+            t.expect(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 }, "never falls as workouts are logged")
+
+            // Two workouts in, a lift done three days ago now beats one never done on
+            // recency; with a flat neutral score it lost.
+            t.expectGreater(
+                3.0 / 14, WorkoutGenerator.neverDoneNovelty(loggedWorkouts: 2),
+                "a lift done a few days ago comes back"
+            )
+        },
+
+        TestCase("a new person's plan scores unfamiliar lifts by how settled in they are") { t in
+            let done = ["barbell-back-squat", "barbell-bench-press"]
+            let first = genSession(done, sets: 3, at: genDaysAgo(3))
+            let workout = generate(history: [first])
+            let expected = WorkoutGenerator.neverDoneNovelty(loggedWorkouts: 1)
+
+            let unfamiliar = workout.picks.filter { !done.contains($0.exercise.id) }
+            t.expect(!unfamiliar.isEmpty, "one workout in, most of the plan is still new")
+            for pick in unfamiliar {
+                t.expectClose(
+                    pick.score.novelty, expected,
+                    "\(pick.exercise.id) is new, and one workout does not make it a draw yet"
+                )
+            }
+
+            // A long history is untouched: never done is neutral, as it always was.
+            let longHistory = (1...WorkoutGenerator.settlingInWorkouts).map { index in
+                genSession(done, sets: 3, at: genDaysAgo(Double(index) * 3))
+            }
+            let settledPlan = generate(history: longHistory)
+            for pick in settledPlan.picks where !done.contains(pick.exercise.id) {
+                t.expectClose(pick.score.novelty, 0.5, "\(pick.exercise.id) is neutral once settled in")
+            }
+        },
     ]
 )

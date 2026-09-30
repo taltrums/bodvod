@@ -241,6 +241,14 @@ public enum InfoLibrary {
                             + "halves its score each time."
                     ),
                     InfoSection(
+                        heading: "Your first few weeks",
+                        body: "For your first \(WorkoutGenerator.settlingInWorkouts) workouts, "
+                            + "a lift you have never done counts for less on recency, so plans "
+                            + "come back more often to the lifts you have done — and can suggest "
+                            + "a weight for them. It rises to count the same as a lift you did a "
+                            + "week ago."
+                    ),
+                    InfoSection(
                         heading: "Spread across your week",
                         body: "Each muscle's weekly minimum is shared out over the "
                             + "\(profile.daysPerWeek) session"

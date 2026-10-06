@@ -76,8 +76,7 @@ struct RecoveryKeyText: View {
                 .disabled(isHidden)
                 Button("Hide") { onHide() }
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondary)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { onHide() }

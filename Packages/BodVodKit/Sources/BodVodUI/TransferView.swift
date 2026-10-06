@@ -89,8 +89,7 @@ struct TransferSection: View {
                     Label("Export JSON", systemImage: "square.and.arrow.up")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
 
                 Button {
@@ -99,8 +98,7 @@ struct TransferSection: View {
                     Label("Encrypted backup", systemImage: "lock.doc")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
 
                 Button {
@@ -109,8 +107,7 @@ struct TransferSection: View {
                     Label("Import", systemImage: "square.and.arrow.down")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 // An import shows what it will change by comparing against the history,
                 // and with none readable it could not tell.
                 .disabled(model.historyLoadError != nil)
@@ -333,8 +330,7 @@ struct TransferSection: View {
                         openBackup(data, recoveryKey: recoveryInput)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.primaryCompact)
                 .disabled(recoveryInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                 Button("Cancel") {
@@ -342,8 +338,7 @@ struct TransferSection: View {
                     recoveryInput = ""
                     message = nil
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
         .padding(10)
@@ -376,8 +371,7 @@ struct TransferSection: View {
                     Label("Show recovery key", systemImage: "key")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
         .padding(.top, 4)
@@ -438,16 +432,14 @@ struct TransferSection: View {
                 Button("Import") {
                     Task { await apply(pending.archive) }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.primaryCompact)
                 .disabled(pending.plan.isEmpty)
 
                 Button("Cancel") {
                     pendingImport = nil
                     keyToAdopt = nil
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
         .padding(10)

@@ -90,11 +90,12 @@ struct WorkoutCompleteView: View {
         VStack(spacing: 10) {
             badge
                 .padding(.top, 8)
-            Text("WORKOUT COMPLETE")
-                .font(.system(size: 11, weight: .bold))
-                .tracking(2)
-                .foregroundStyle(Theme.accentBright.resolve(scheme))
-                .padding(.top, 6)
+            // The one System line on this screen: the quest is cleared.
+            SystemLabel(
+                text: earned.isEmpty ? "Quest complete" : "Quest complete · Level up",
+                symbolName: "checkmark.seal.fill"
+            )
+            .padding(.top, 6)
             Text(summary.title)
                 .font(.system(size: 28, weight: .heavy))
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))

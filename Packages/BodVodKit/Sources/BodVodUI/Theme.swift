@@ -4,7 +4,9 @@ import SwiftUI
 // The visual system, in one place.
 //
 // Dark-first: near-black planes, a single blue accent, and one blue ramp carrying
-// every magnitude. Both modes are still *selected* rather than one being an
+// every magnitude. Soft continuous-cornered cards, a rounded face for the big
+// figures, and — for the few panels that hand you a quest — a glowing System window.
+// Both modes are still *selected* rather than one being an
 // automatic flip of the other, because a flipped palette lands its steps in the
 // wrong lightness band for the surface underneath.
 //
@@ -86,6 +88,16 @@ enum Theme {
 
     static let series = ModeColor(light: 0x1C5CAB, dark: 0x256ABF)
 
+    // MARK: The System
+    //
+    // A little Solo Leveling: the glowing blue "System" window that hands out quests.
+    // Used sparingly, on the few panels that speak to you as a quest — today's
+    // workout, the one in progress, the rest between sets, the finish — and nowhere
+    // on the data. A cooler, brighter step than the accent so a quest window never
+    // reads as a button.
+
+    static let system = ModeColor(light: 0x1C7ED6, dark: 0x5CC8FF)
+
     // MARK: Status
     //
     // Reserved roles, never reused as "series 4". Mode-invariant: the same four
@@ -148,8 +160,31 @@ enum Theme {
     /// stroke drawn around a mark.
     static let surfaceGap: CGFloat = 2
     static let cornerRadius: CGFloat = 4
-    static let cardRadius: CGFloat = 10
+    /// Cards are soft and continuous-cornered; the data marks inside them stay at
+    /// `cornerRadius`, so a chart never looks like a pile of pills.
+    static let cardRadius: CGFloat = 16
+    /// Quest windows are squarer than cards, which is half of what makes them read
+    /// as a window rather than as another card.
+    static let systemRadius: CGFloat = 8
+    /// Primary and secondary buttons.
+    static let buttonRadius: CGFloat = 14
     static let gutter: CGFloat = 16
+    /// Between sections of a screen: more air than inside one, so the sections read
+    /// as groups at a glance.
+    static let sectionSpacing: CGFloat = 24
+
+    // MARK: Type
+    //
+    // Rounded for the big figures and screen titles — the one place the app shows a
+    // little personality — and the system face everywhere text has to be read.
+
+    /// The one hero figure on a screen.
+    static let display = Font.system(size: 48, weight: .bold, design: .rounded)
+    /// Section and card titles.
+    static let title = Font.system(size: 20, weight: .bold, design: .rounded)
+    static let headline = Font.system(size: 16, weight: .semibold)
+    static let body = Font.subheadline
+    static let caption = Font.footnote
 }
 
 // MARK: - Card chrome
@@ -160,31 +195,233 @@ enum Theme {
 /// duplicated seven times is a card style that drifts.
 struct CardModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
-    var padding: CGFloat = 12
+    var padding: CGFloat = 16
     /// Selected cards ring in the accent instead of the hairline.
     var isEmphasised = false
 
     func body(content: Content) -> some View {
-        content
-            .padding(padding)
+        let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+        return content
+            .padding(max(padding, 14))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface.resolve(scheme))
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(
-                        isEmphasised
-                            ? Theme.accent.resolve(scheme)
-                            : Theme.gridline.resolve(scheme),
-                        lineWidth: 1
-                    )
+                shape.strokeBorder(
+                    isEmphasised
+                        ? Theme.accent.resolve(scheme)
+                        : Theme.gridline.resolve(scheme).opacity(0.7),
+                    lineWidth: 1
+                )
             )
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
+            .clipShape(shape)
+    }
+}
+
+/// A System window: the quest panel.
+///
+/// A squarer frame than a card, a faint blue wash, a thin glowing edge, and bright
+/// brackets on the corners, with a small spaced-out label on top. Reserved for the
+/// few panels that hand you a quest, so it keeps meaning something.
+struct SystemPanelModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    var label: String?
+    var symbolName = "exclamationmark.square"
+    var padding: CGFloat = 16
+
+    func body(content: Content) -> some View {
+        let glow = Theme.system.resolve(scheme)
+        let shape = RoundedRectangle(cornerRadius: Theme.systemRadius, style: .continuous)
+        return VStack(alignment: .leading, spacing: 12) {
+            if let label {
+                SystemLabel(text: label, symbolName: symbolName)
+            }
+            content
+        }
+        .padding(padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            ZStack {
+                Theme.surface.resolve(scheme)
+                glow.opacity(scheme == .dark ? 0.07 : 0.05)
+            }
+        )
+        .overlay(shape.strokeBorder(glow.opacity(0.45), lineWidth: 1))
+        .clipShape(shape)
+        .overlay(CornerBrackets().stroke(glow, style: StrokeStyle(lineWidth: 2, lineCap: .square)))
+        .shadow(color: glow.opacity(scheme == .dark ? 0.22 : 0.10), radius: 14)
+    }
+}
+
+/// The spaced-out caps label on top of a System window.
+struct SystemLabel: View {
+    @Environment(\.colorScheme) private var scheme
+    let text: String
+    var symbolName = "exclamationmark.square"
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbolName)
+                .font(.system(size: 11, weight: .bold))
+            Text(text.uppercased())
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .tracking(2)
+        }
+        .foregroundStyle(Theme.system.resolve(scheme))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Short bright strokes on a window's four corners.
+struct CornerBrackets: Shape {
+    var length: CGFloat = 14
+
+    func path(in rect: CGRect) -> Path {
+        let l = min(length, rect.width / 4, rect.height / 4)
+        var path = Path()
+        // Top leading.
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + l))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + l, y: rect.minY))
+        // Top trailing.
+        path.move(to: CGPoint(x: rect.maxX - l, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + l))
+        // Bottom trailing.
+        path.move(to: CGPoint(x: rect.maxX, y: rect.maxY - l))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - l, y: rect.maxY))
+        // Bottom leading.
+        path.move(to: CGPoint(x: rect.minX + l, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - l))
+        return path
     }
 }
 
 extension View {
-    func card(padding: CGFloat = 12, isEmphasised: Bool = false) -> some View {
+    func card(padding: CGFloat = 16, isEmphasised: Bool = false) -> some View {
         modifier(CardModifier(padding: padding, isEmphasised: isEmphasised))
+    }
+
+    /// Frames the view as a System window. Use only for quests — see
+    /// ``SystemPanelModifier``.
+    func systemPanel(
+        _ label: String? = nil,
+        symbolName: String = "exclamationmark.square",
+        padding: CGFloat = 16
+    ) -> some View {
+        modifier(SystemPanelModifier(label: label, symbolName: symbolName, padding: padding))
+    }
+}
+
+// MARK: - Buttons
+
+/// The one obvious action on a screen: full width, filled, with a soft press.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
+    /// Off for the filled button inside a row of others, where full width would
+    /// push its neighbours out.
+    var isFullWidth = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: isFullWidth ? 17 : 15, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: isFullWidth ? 52 : 44)
+            .padding(.horizontal, 16)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
+                    .fill(Theme.accent.resolve(scheme))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Everything else you can do: a quiet tinted fill, never competing with the primary.
+struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
+    var isFullWidth = false
+    var tint: Color?
+
+    func makeBody(configuration: Configuration) -> some View {
+        let color = tint
+            ?? (configuration.role == .destructive
+                ? Theme.statusCritical
+                : Theme.accent.resolve(scheme))
+        return configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: 44)
+            .padding(.horizontal, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Theme.surfaceRaised.resolve(scheme))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// A selectable capsule, for one-of-many choices like today's focus.
+struct ChipButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+            .foregroundStyle(isSelected ? Color.white : Theme.inkSecondary.resolve(scheme))
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(
+                Capsule().fill(
+                    isSelected
+                        ? Theme.accent.resolve(scheme)
+                        : Theme.surfaceRaised.resolve(scheme)
+                )
+            )
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .animation(.easeOut(duration: 0.15), value: isSelected)
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static var primaryCompact: PrimaryButtonStyle { PrimaryButtonStyle(isFullWidth: false) }
+}
+
+extension ButtonStyle where Self == SecondaryButtonStyle {
+    static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+    static var secondaryFullWidth: SecondaryButtonStyle { SecondaryButtonStyle(isFullWidth: true) }
+}
+
+/// A thin progress bar, for "how far through" rather than for data.
+struct QuestProgressBar: View {
+    @Environment(\.colorScheme) private var scheme
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.gridline.resolve(scheme))
+                Capsule()
+                    .fill(Theme.system.resolve(scheme))
+                    .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+                    .shadow(color: Theme.system.resolve(scheme).opacity(0.6), radius: 4)
+            }
+        }
+        .frame(height: 6)
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: fraction)
+        .accessibilityElement()
+        .accessibilityValue("\(Int((min(max(fraction, 0), 1) * 100).rounded())) percent")
     }
 }
 

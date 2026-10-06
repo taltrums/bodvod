@@ -18,15 +18,17 @@ public struct RootView: View {
     /// appears on top of the lock screen.
     @State private var showsIntroduction = !Onboarding.isComplete
 
+    /// Five tabs, not six: an iPhone tab bar shows five, and a sixth pushed Settings
+    /// behind a "More" tab. Recovery and Volume are both "how is my body doing", so
+    /// they share one tab with a switch at the top.
     enum Tab: String, Hashable, CaseIterable {
-        case today, workout, recovery, volume, catalog, settings
+        case today, workout, body, catalog, settings
 
         var title: String {
             switch self {
             case .today: "Today"
             case .workout: "Workout"
-            case .recovery: "Recovery"
-            case .volume: "Volume"
+            case .body: "Body"
             case .catalog: "Exercises"
             case .settings: "Settings"
             }
@@ -34,11 +36,10 @@ public struct RootView: View {
 
         var symbolName: String {
             switch self {
-            case .today: "figure.strengthtraining.traditional"
-            case .workout: "checklist"
-            case .recovery: "waveform.path.ecg"
-            case .volume: "chart.bar"
-            case .catalog: "list.bullet"
+            case .today: "sun.max"
+            case .workout: "figure.strengthtraining.traditional"
+            case .body: "waveform.path.ecg"
+            case .catalog: "dumbbell"
             case .settings: "gearshape"
             }
         }
@@ -161,8 +162,7 @@ public struct RootView: View {
         switch tab {
         case .today: TodayView(model: model) { self.tab = .workout }
         case .workout: ActiveWorkoutView(model: model)
-        case .recovery: RecoveryView(model: model)
-        case .volume: VolumeView(model: model)
+        case .body: BodyView(model: model)
         case .catalog: CatalogView(model: model)
         case .settings: SettingsView(model: model)
         }
@@ -191,7 +191,7 @@ public struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
                 SectionHeader(
-                    title: "Profile",
+                    title: "Your profile",
                     subtitle: "These feed the engine directly — change one and the other "
                         + "tabs recompute"
                 )
@@ -310,11 +310,9 @@ public struct SettingsView: View {
                             model.recovery = model.recalibrated
                             Task { await model.saveSettings() }
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                         Button("Save") { Task { await model.saveSettings() } }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.secondary)
                     }
                 }
 
@@ -354,8 +352,7 @@ public struct SettingsView: View {
                             Button("Replace them with the settings in use") {
                                 confirmsReplacingSettings = true
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.secondary)
                             .confirmationDialog(
                                 "Replace the saved settings?",
                                 isPresented: $confirmsReplacingSettings,
@@ -390,8 +387,7 @@ public struct SettingsView: View {
                                 : "Delete all workouts and routines"
                         )
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
                     .confirmationDialog(
                         "Delete every workout and routine?",
                         isPresented: $confirmsDeletion,
@@ -449,8 +445,7 @@ public struct SettingsView: View {
                     Label("Open the guide", systemImage: "book")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
 
                 Button {
                     showsIntroduction = true
@@ -458,8 +453,7 @@ public struct SettingsView: View {
                     Label("Show the introduction", systemImage: "sparkles")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
         .sheet(isPresented: $showsGuide) {
@@ -522,10 +516,10 @@ public struct SettingsView: View {
         info: InfoTopic? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if let info {
                     InfoButton(topic: info)
@@ -572,6 +566,48 @@ public struct SettingsView: View {
                 .font(.caption2)
                 .monospacedDigit()
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+        }
+    }
+}
+
+/// Recovery and Volume, under one tab.
+///
+/// Both answer "how is my body doing" — one by fatigue, one by weekly sets — so they
+/// sit behind a single switch rather than taking two of the five tab slots.
+struct BodyView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    @State private var page: Page = .recovery
+
+    enum Page: String, CaseIterable, Hashable {
+        case recovery, volume
+
+        var title: String {
+            switch self {
+            case .recovery: "Recovery"
+            case .volume: "Volume"
+            }
+        }
+    }
+
+    var body: some View {
+        Group {
+            switch page {
+            case .recovery: RecoveryView(model: model)
+            case .volume: VolumeView(model: model)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Show", selection: $page) {
+                ForEach(Page.allCases, id: \.self) { candidate in
+                    Text(candidate.title).tag(candidate)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, 8)
+            .background(Theme.plane.resolve(scheme))
         }
     }
 }

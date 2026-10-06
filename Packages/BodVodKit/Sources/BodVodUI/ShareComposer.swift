@@ -243,16 +243,14 @@ struct ShareComposer: View {
                     Label("Take photo", systemImage: "camera")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
             #endif
             PhotosPicker(selection: $photoItem, matching: .images) {
                 Label("Choose photo", systemImage: "photo.on.rectangle")
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondary)
             Spacer()
         }
         .disabled(isWorking)
@@ -333,16 +331,14 @@ struct ShareComposer: View {
                         Label("Record", systemImage: "video")
                             .font(.caption)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
                 }
                 #endif
                 PhotosPicker(selection: $videoItem, matching: .videos) {
                     Label("Choose video", systemImage: "film.stack")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 Spacer()
             }
             .disabled(isWorking)

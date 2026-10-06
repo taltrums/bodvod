@@ -60,8 +60,7 @@ struct TemplatesSection: View {
                     Button("Start") {
                         Task { await model.startWorkout(from: template) }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(.primaryCompact)
                     .disabled(unavailable == template.items.count)
                 }
 
@@ -72,12 +71,9 @@ struct TemplatesSection: View {
                             confirmingDeletion = nil
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(Theme.statusCritical)
+                    .buttonStyle(SecondaryButtonStyle(tint: Theme.statusCritical))
                     Button("Keep") { confirmingDeletion = nil }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                 } else {
                     Button {
                         confirmingDeletion = template.id
@@ -172,13 +168,11 @@ struct SaveAsTemplateControl: View {
                             isNaming = false
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(.primaryCompact)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
 
                     Button("Cancel") { isNaming = false }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                 }
             } else {
                 Button {
@@ -188,8 +182,7 @@ struct SaveAsTemplateControl: View {
                     Label("Save as a routine", systemImage: "bookmark")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
     }

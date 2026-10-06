@@ -41,31 +41,44 @@ struct ModeColor {
         self.dark = Color(hex: dark)
     }
 
+    /// One value for both modes, for a theme that only ever runs in one of them.
+    init(_ hex: UInt32) {
+        self.init(light: hex, dark: hex)
+    }
+
     func resolve(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? dark : light
     }
 }
 
 enum Theme {
+    /// The palette every token below reads from: the theme picked in Settings.
+    ///
+    /// Global rather than in the environment because the tokens are read as statics
+    /// from hundreds of call sites, many outside any view. `RootView` sets it before
+    /// drawing and rebuilds the tree when it changes, so nothing reads a stale one;
+    /// it is only ever written there, on the main thread.
+    nonisolated(unsafe) static var palette: Palette = AppTheme.midnight.palette
+
     // MARK: Surfaces and ink
 
     /// The page behind everything. Near-black with a trace of blue so it reads as
     /// deliberate rather than as a switched-off screen.
-    static let plane = ModeColor(light: 0xF9F9F7, dark: 0x06070A)
+    static var plane: ModeColor { palette.plane }
     /// Cards and chart surfaces sit one step up from the plane, which is what
     /// separates them — no drop shadows.
-    static let surface = ModeColor(light: 0xFCFCFB, dark: 0x0E1116)
+    static var surface: ModeColor { palette.surface }
     /// One step further up again, for controls and nested rows.
-    static let surfaceRaised = ModeColor(light: 0xF3F3F0, dark: 0x151A21)
+    static var surfaceRaised: ModeColor { palette.surfaceRaised }
 
-    static let inkPrimary = ModeColor(light: 0x0B0B0B, dark: 0xF3F6FA)
-    static let inkSecondary = ModeColor(light: 0x52514E, dark: 0xA6B0BF)
+    static var inkPrimary: ModeColor { palette.inkPrimary }
+    static var inkSecondary: ModeColor { palette.inkSecondary }
     /// Axis labels and other deliberately recessive text.
-    static let inkMuted = ModeColor(light: 0x898781, dark: 0x6E798A)
+    static var inkMuted: ModeColor { palette.inkMuted }
 
     /// Hairline chrome. Recessive by construction: one step off the surface.
-    static let gridline = ModeColor(light: 0xE1E0D9, dark: 0x1D2430)
-    static let baseline = ModeColor(light: 0xC3C2B7, dark: 0x2A3441)
+    static var gridline: ModeColor { palette.gridline }
+    static var baseline: ModeColor { palette.baseline }
 
     // MARK: Accent
     //
@@ -73,9 +86,12 @@ enum Theme {
     // Keeping the accent off the data channel is what stops "the blue one" meaning
     // two different things on the same screen.
 
-    static let accent = ModeColor(light: 0x2A78D6, dark: 0x3987E5)
+    static var accent: ModeColor { palette.accent }
     /// Brighter step, for the one element on a screen that should catch the eye.
-    static let accentBright = ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC)
+    static var accentBright: ModeColor { palette.accentBright }
+    /// Text and icons on an accent fill. White on the blues and reds; near-black on
+    /// the golds and oranges, where white would not clear contrast.
+    static var onAccent: ModeColor { palette.onAccent }
 
     // MARK: A single data series
     //
@@ -90,13 +106,13 @@ enum Theme {
 
     // MARK: The System
     //
-    // A little Solo Leveling: the glowing blue "System" window that hands out quests.
+    // A little RPG: the glowing "System" window that hands out quests.
     // Used sparingly, on the few panels that speak to you as a quest — today's
     // workout, the one in progress, the rest between sets, the finish — and nowhere
     // on the data. A cooler, brighter step than the accent so a quest window never
     // reads as a button.
 
-    static let system = ModeColor(light: 0x1C7ED6, dark: 0x5CC8FF)
+    static var system: ModeColor { palette.system }
 
     // MARK: Status
     //
@@ -323,16 +339,18 @@ struct PrimaryButtonStyle: ButtonStyle {
     /// Off for the filled button inside a row of others, where full width would
     /// push its neighbours out.
     var isFullWidth = true
+    /// A fill other than the accent, for the rare primary action that is destructive.
+    var fill: Color?
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: isFullWidth ? 17 : 15, weight: .semibold))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(fill == nil ? Theme.onAccent.resolve(scheme) : Color.white)
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: isFullWidth ? 52 : 44)
             .padding(.horizontal, 16)
             .background(
                 RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
-                    .fill(Theme.accent.resolve(scheme))
+                    .fill(fill ?? Theme.accent.resolve(scheme))
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous))
             .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
@@ -377,7 +395,9 @@ struct ChipButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
-            .foregroundStyle(isSelected ? Color.white : Theme.inkSecondary.resolve(scheme))
+            .foregroundStyle(
+                isSelected ? Theme.onAccent.resolve(scheme) : Theme.inkSecondary.resolve(scheme)
+            )
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(

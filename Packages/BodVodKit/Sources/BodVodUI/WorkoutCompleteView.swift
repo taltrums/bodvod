@@ -132,7 +132,7 @@ struct WorkoutCompleteView: View {
                 .shadow(color: accent.opacity(0.45), radius: 14, x: 0, y: 6)
             Image(systemName: earned.isEmpty ? "checkmark" : "trophy.fill")
                 .font(.system(size: 34, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent.resolve(scheme))
         }
         .scaleEffect(appeared ? 1 : 0.3)
         .opacity(appeared ? 1 : 0)
@@ -310,7 +310,7 @@ struct WorkoutCompleteView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
         }
         .card(padding: 12)
         .opacity(appeared ? 1 : 0)

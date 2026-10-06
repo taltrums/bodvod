@@ -557,9 +557,10 @@ struct SessionDetailView: View {
                 Button(draft.completedSets.isEmpty ? "Save and delete" : "Save changes") {
                     Task { await save(draft) }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .tint(draft.completedSets.isEmpty ? Theme.statusCritical : Theme.accent.resolve(scheme))
+                .buttonStyle(PrimaryButtonStyle(
+                    isFullWidth: false,
+                    fill: draft.completedSets.isEmpty ? Theme.statusCritical : nil
+                ))
                 .disabled(isSaving)
 
                 Button("Cancel") {

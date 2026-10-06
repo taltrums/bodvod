@@ -268,7 +268,7 @@ struct OnboardingView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .padding(.horizontal, 12)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primaryCompact)
             }
         }
         .padding(Theme.gutter)

@@ -70,7 +70,7 @@ struct PastWorkoutSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.primary)
                     .disabled(model.activeSession != nil)
 
                     if model.activeSession != nil {

@@ -269,7 +269,7 @@ struct ShareComposer: View {
                 ShareLink(item: still, preview: SharePreview(summary.title, image: still)) {
                     primaryLabel("Share image", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
             }
 
             if style == .sticker {
@@ -346,7 +346,7 @@ struct ShareComposer: View {
                 ShareLink(item: ownVideo) {
                     primaryLabel("Share your video", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primary)
                 .disabled(isWorking)
             }
         }

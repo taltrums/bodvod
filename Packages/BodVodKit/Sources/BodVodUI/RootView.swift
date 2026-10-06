@@ -17,6 +17,8 @@ public struct RootView: View {
     /// The first-launch introduction. Held back while the app is locked, so it never
     /// appears on top of the lock screen.
     @State private var showsIntroduction = !Onboarding.isComplete
+    /// The theme picked in Settings.
+    @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
 
     /// Five tabs, not six: an iPhone tab bar shows five, and a sixth pushed Settings
     /// behind a "More" tab. Recovery and Volume are both "how is my body doing", so
@@ -50,6 +52,8 @@ public struct RootView: View {
     }
 
     public var body: some View {
+        // Set before anything below reads a colour.
+        let theme = Theme.use(AppTheme(stored: storedTheme))
         TabView(selection: $tab) {
             ForEach(Tab.allCases, id: \.self) { candidate in
                 NavigationStack {
@@ -61,14 +65,19 @@ public struct RootView: View {
                 .tag(candidate)
             }
         }
-        // The accent lives on interaction, never on data.
-        .tint(Theme.accent.resolve(scheme))
-        .background(Theme.plane.resolve(scheme))
-        // Dark by default. The light palette is still validated and still works —
-        // drop this line to get it back — but the interface is designed for the
-        // near-black surface, and every status colour clears 3:1 there rather than
-        // two of them needing the icon-and-label fallback to stay readable.
-        .preferredColorScheme(.dark)
+        // The colour tokens are read as statics, not observed, so a new theme
+        // rebuilds the screens to pick it up. The workout itself lives in the model
+        // and survives; only on-screen state like scroll position starts over.
+        .id(theme)
+        // The accent lives on interaction, never on data. Resolved in the theme's own
+        // mode: this view's environment still has the system's until the preference
+        // below takes effect.
+        .tint(Theme.accent.resolve(theme.colorScheme))
+        .background(Theme.plane.resolve(theme.colorScheme))
+        // Each theme runs in one mode. Midnight, the default, is dark: the interface
+        // is designed for the near-black surface, and every status colour clears 3:1
+        // there rather than two of them needing the icon-and-label fallback.
+        .preferredColorScheme(theme.colorScheme)
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
         .task { await model.load() }
@@ -195,6 +204,8 @@ public struct SettingsView: View {
                     subtitle: "These feed the engine directly — change one and the other "
                         + "tabs recompute"
                 )
+
+                AppearanceSettings()
 
                 guideGroup
 

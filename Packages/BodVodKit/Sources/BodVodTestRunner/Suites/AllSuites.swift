@@ -22,4 +22,5 @@ let allSuites: [TestSuite] = [
     transferSuite,
     progressSuite,
     shareSuite,
+    tipPromptSuite,
 ]

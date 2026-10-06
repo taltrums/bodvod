@@ -233,14 +233,15 @@ work at all.
 BodVod is free. No subscription, no account, no ads, no data collection, and nothing
 gated behind payment.
 
-If it is useful to you, you are welcome to
-[buy me a coffee](https://buymeacoffee.com/taltrums) — entirely optional, and the app
-is identical either way.
+If it is useful to you, there is a tip jar near the top of Settings, paid through the
+App Store. It is entirely optional, unlocks nothing, and the app is identical either
+way. The app offers it once, after a finished workout at least two weeks and three
+workouts in, and never again.
 
-The app has two user-initiated external links: the donation link in Settings and the
-exercise-illustration attribution in a form guide. Both open in your browser; the app
-does not fetch media or make network requests. See [docs/SECURITY.md](docs/SECURITY.md)
-for the precise wording of what that does and does not mean.
+Opening the tip jar is the only time the app asks anything of the App Store. The one
+external link is the exercise-illustration attribution in a form guide, which opens
+in your browser; the app does not fetch media or make network requests. See
+[docs/SECURITY.md](docs/SECURITY.md) for the precise wording of what that does and does not mean.
 
 Exercise form guides use offline illustrations from RepDB, under its free-tier
 in-app license. The source credit, [Exercise data by RepDB (repdb.co)](https://repdb.co),

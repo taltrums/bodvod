@@ -13,6 +13,7 @@ public struct RootView: View {
     @State private var model: AppModel
     @State private var tab: Tab = .today
     @State private var lock = AppLock()
+    @State private var tipJar = TipJarStore()
     /// The first-launch introduction. Held back while the app is locked, so it never
     /// appears on top of the lock screen.
     @State private var showsIntroduction = !Onboarding.isComplete
@@ -70,6 +71,12 @@ public struct RootView: View {
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
         .task { await model.load() }
+        // Starts the clock for the one-time tip prompt, and finishes any tip completed
+        // while the app was closed. Neither contacts the App Store.
+        .task {
+            TipPrompt.recordFirstLaunch()
+            tipJar.startListening()
+        }
         // Fold the write-ahead log back into the database on the way out. `scenePhase`
         // rather than an AppKit termination notification, so this stays cross-platform
         // and works the same on iOS.
@@ -124,6 +131,7 @@ public struct RootView: View {
         }
         #endif
         .environment(lock)
+        .environment(tipJar)
         // So every ⓘ explanation can use your numbers — your landmarks, your recovery
         // scale — rather than the defaults.
         .environment(model)
@@ -189,6 +197,8 @@ public struct SettingsView: View {
                 )
 
                 guideGroup
+
+                TipJarRow()
 
                 group("Training") {
                     picker("Goal", info: .goal, selection: Binding(
@@ -404,9 +414,6 @@ public struct SettingsView: View {
                 LimitationsNotice()
 
                 TransferSection(model: model)
-
-                // Last, and quiet. See `Support.swift` for why it is not louder.
-                SupportSection()
             }
             .padding(Theme.gutter)
         }

@@ -21,9 +21,17 @@ JSON archive, you choose where the Files or share interface saves or sends it.
 ## Files and external links
 
 Import and export happen only when you choose a JSON file or destination through
-the system file picker. If you open the optional support link, iOS opens the
-external support website in your browser. The website's privacy policy applies
-there.
+the system file picker.
+
+## Tips
+
+The tip jar in Settings is optional. Opening it asks the App Store for the tips'
+prices, and leaving a tip is a normal App Store purchase made with your Apple
+Account; Apple's privacy policy applies to it. BodVod sees only whether the tip
+went through, and stores nothing about it. Once, after two weeks and a few saved
+workouts, BodVod offers the tip jar after a workout; it never asks again. That
+timing is worked out on your phone from the install date and your workout count,
+and is not sent anywhere.
 
 ## Camera, photos, and sharing a workout
 

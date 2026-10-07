@@ -191,6 +191,25 @@ public struct SettingsView: View {
     @State private var showsIntroduction = false
     /// Deleting every workout asks first: it cannot be undone.
     @State private var confirmsDeletion = false
+    /// Which half of the tab is showing.
+    @State private var page: Page = .profile
+    /// The theme's name, shown on its row.
+    @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
+    /// The tip jar, opened from its row.
+    @State private var showsTipJar = false
+
+    /// Profile and app settings, under one tab — the same split as Body's Recovery
+    /// and Volume — so neither half is a long scroll past the other.
+    enum Page: String, CaseIterable, Hashable {
+        case profile, app
+
+        var title: String {
+            switch self {
+            case .profile: "Profile"
+            case .app: "App"
+            }
+        }
+    }
 
     public init(model: AppModel) {
         self.model = model
@@ -199,228 +218,10 @@ public struct SettingsView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
-                SectionHeader(
-                    title: "Your profile",
-                    subtitle: "These feed the engine directly — change one and the other "
-                        + "tabs recompute"
-                )
-
-                AppearanceSettings()
-
-                guideGroup
-
-                TipJarRow()
-
-                group("Training") {
-                    picker("Goal", info: .goal, selection: Binding(
-                        get: { model.profile.goal },
-                        set: { model.profile.goal = $0 }
-                    ), options: TrainingGoal.allCases) { $0.displayName }
-
-                    if model.profile.goal == .fatLoss {
-                        Text(
-                            "Workouts focus on time-efficient strength training to help "
-                                + "preserve muscle. Nutrition and daily activity also "
-                                + "contribute to fat loss."
-                        )
-                        .font(.caption2)
-                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                    }
-
-                    picker("Experience", info: .experience, selection: Binding(
-                        get: { model.profile.experience },
-                        set: { model.profile.experience = $0 }
-                    ), options: ExperienceLevel.allCases) { $0.displayName }
-
-                    HStack {
-                        Text("Session length")
-                            .font(.caption)
-                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                        InfoButton(topic: .sessionLength)
-                        Spacer()
-                        Stepper(
-                            value: Binding(
-                                get: { model.profile.sessionMinutes },
-                                set: { model.profile.sessionMinutes = min(max($0, 20), 120) }
-                            ),
-                            in: 20...120,
-                            step: 5
-                        ) {
-                            Text("\(model.profile.sessionMinutes) min")
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                        }
-                        .fixedSize()
-                    }
-
-                    HStack {
-                        Text("Sessions per week")
-                            .font(.caption)
-                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                        InfoButton(topic: .trainingDays)
-                        Spacer()
-                        Stepper(
-                            value: Binding(
-                                get: { model.profile.daysPerWeek },
-                                set: { model.profile.daysPerWeek = min(max($0, 1), 7) }
-                            ),
-                            in: 1...7
-                        ) {
-                            Text("\(model.profile.daysPerWeek)")
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                        }
-                        .fixedSize()
-                    }
-
-                    picker("Units", selection: Binding(
-                        get: { model.profile.units },
-                        set: { model.profile.units = $0 }
-                    ), options: UnitSystem.allCases) { $0.displayName }
+                switch page {
+                case .profile: profilePage
+                case .app: appPage
                 }
-
-                BodySettings(model: model)
-                EquipmentSettings(model: model)
-                ExclusionSettings(model: model)
-                PrioritySettings(model: model)
-                WorkoutSettings(model: model)
-
-                group("Recovery", info: .sessionRPE) {
-                    HStack {
-                        Text("Recovery scale")
-                            .font(.caption)
-                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                        Spacer()
-                        Text(model.recovery.scale.formatted(.number.precision(.fractionLength(2))))
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { model.recovery.scale },
-                            set: { model.recovery.scale = min(max($0, 0.5), 2.0) }
-                        ),
-                        in: 0.5...2.0
-                    )
-                    Text(
-                        "Above 1.0 means you recover faster than the population default. "
-                            + "Your logged session RPE suggests "
-                            + model.recalibrated.scale
-                                .formatted(.number.precision(.fractionLength(2)))
-                            + "."
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                    HStack(spacing: 8) {
-                        Button("Apply the RPE-recalibrated value") {
-                            model.recovery = model.recalibrated
-                            Task { await model.saveSettings() }
-                        }
-                        .buttonStyle(.secondary)
-                        Button("Save") { Task { await model.saveSettings() } }
-                            .buttonStyle(.secondary)
-                    }
-                }
-
-                privacyGroup
-
-                group("About this build") {
-                    detail("Schema", "v\(BodVod.schemaVersion)")
-                    detail("Build", BodVod.buildSummary)
-                    detail("Exercises", "\(model.catalog.count)")
-                    detail("Sessions loaded", "\(model.sessions.count)")
-                    Text(
-                        model.seedsSampleHistory
-                            ? "History starts as generated sample data, but it is written to "
-                                + "the store on first launch — anything you log from here is "
-                                + "really saved and survives quitting."
-                            : "Every workout you save is kept on this phone and survives "
-                                + "quitting."
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
-                    if let problem = model.storageUnavailableReason {
-                        NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
-                    }
-                    if let error = model.historyLoadError {
-                        NoticeBanner(
-                            text: "Saved workouts could not be read: \(error)",
-                            symbolName: "exclamationmark.triangle"
-                        )
-                    }
-                    if let error = model.settingsLoadError {
-                        NoticeBanner(
-                            text: "Saved settings could not be read: \(error)",
-                            symbolName: "exclamationmark.triangle"
-                        )
-                        if model.settingsUnreadable {
-                            Button("Replace them with the settings in use") {
-                                confirmsReplacingSettings = true
-                            }
-                            .buttonStyle(.secondary)
-                            .confirmationDialog(
-                                "Replace the saved settings?",
-                                isPresented: $confirmsReplacingSettings,
-                                titleVisibility: .visible
-                            ) {
-                                Button("Replace", role: .destructive) {
-                                    Task { await model.replaceUnreadableSettings() }
-                                }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text(
-                                    "The settings shown here are saved over the ones that "
-                                        + "could not be read, so they are kept from now on. "
-                                        + "An update that could have read the old ones will "
-                                        + "no longer have them."
-                                )
-                            }
-                        }
-                    }
-                    if let error = model.storeError {
-                        NoticeBanner(
-                            text: "Store error: \(error)",
-                            symbolName: "exclamationmark.triangle"
-                        )
-                    }
-                    Button(role: .destructive) {
-                        confirmsDeletion = true
-                    } label: {
-                        Text(
-                            model.seedsSampleHistory
-                                ? "Delete all workouts and reseed sample data"
-                                : "Delete all workouts and routines"
-                        )
-                    }
-                    .buttonStyle(.secondary)
-                    .confirmationDialog(
-                        "Delete every workout and routine?",
-                        isPresented: $confirmsDeletion,
-                        titleVisibility: .visible
-                    ) {
-                        Button("Delete all workouts", role: .destructive) {
-                            Task { await model.deleteAllWorkouts() }
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text(
-                            "Your records, recovery, and progress go with them, and this "
-                                + "cannot be undone. Your settings stay. A backup keeps your "
-                                + "workouts but not your routines, so make one first if you "
-                                + "might want them back."
-                        )
-                    }
-                }
-
-                LimitationsNotice()
-
-                TransferSection(model: model)
             }
             .padding(Theme.gutter)
         }
@@ -429,11 +230,341 @@ public struct SettingsView: View {
         #endif
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Settings")
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Show", selection: $page) {
+                ForEach(Page.allCases, id: \.self) { candidate in
+                    Text(candidate.title).tag(candidate)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, Theme.gutter)
+            .padding(.vertical, 8)
+            .background(Theme.plane.resolve(scheme))
+        }
         // Profile changes are saved as they are made. Until now only the Recovery
         // group's Save button wrote them, so a new goal or experience level quietly
         // reverted on the next launch.
         .onChange(of: model.profile) { _, _ in
             Task { await model.saveSettings() }
+        }
+    }
+
+    // MARK: Pages
+    //
+    // Each half of the tab is a short list of rows, and each row opens its own page.
+    // The groups used to sit one under another, which made both halves a long scroll
+    // where everything competed for attention.
+
+    /// You and your training: everything that feeds the engine.
+    private var profilePage: some View {
+        VStack(alignment: .leading, spacing: Theme.gutter) {
+            profileSummary
+
+            SettingsRowGroup {
+                row("Training", symbolName: "figure.strengthtraining.traditional",
+                    value: model.profile.goal.displayName) { trainingGroup }
+                SettingsRowDivider()
+                row("Body", symbolName: "figure.arms.open") { BodySettings(model: model) }
+                SettingsRowDivider()
+                row("Equipment", symbolName: "dumbbell") { EquipmentSettings(model: model) }
+            }
+
+            SettingsRowGroup {
+                row("Injuries and limits", symbolName: "bandage") {
+                    ExclusionSettings(model: model)
+                }
+                SettingsRowDivider()
+                row("Priority muscles", symbolName: "star") { PrioritySettings(model: model) }
+                SettingsRowDivider()
+                row("During a workout", symbolName: "timer") { WorkoutSettings(model: model) }
+                SettingsRowDivider()
+                row("Recovery", symbolName: "waveform.path.ecg") { recoveryGroup }
+            }
+
+            Text("Everything here feeds the engine directly. Change one and the other tabs recompute.")
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The app itself: how it looks, privacy, your data, and the rest.
+    private var appPage: some View {
+        VStack(alignment: .leading, spacing: Theme.gutter) {
+            SettingsRowGroup {
+                row("Theme", symbolName: "paintpalette", value: AppTheme(stored: storedTheme).name) {
+                    AppearanceSettings()
+                }
+                SettingsRowDivider()
+                // A sheet rather than a pushed page: the tip jar is also the one-time
+                // prompt after a workout, and has its own Close button.
+                Button {
+                    showsTipJar = true
+                } label: {
+                    SettingsRow(title: "Tip jar", symbolName: "heart")
+                }
+                .buttonStyle(.plain)
+                SettingsRowDivider()
+                if lock != nil {
+                    row("Privacy", symbolName: "lock") { privacyGroup }
+                    SettingsRowDivider()
+                }
+                row("Your data", symbolName: "externaldrive") { TransferSection(model: model) }
+            }
+
+            SettingsRowGroup {
+                row("How BodVod works", symbolName: "book") { guideGroup }
+                SettingsRowDivider()
+                row("What BodVod doesn't know", symbolName: "exclamationmark.shield") {
+                    LimitationsNotice()
+                }
+                SettingsRowDivider()
+                row("About this build", symbolName: "info.circle") { aboutGroup }
+            }
+        }
+        .sheet(isPresented: $showsTipJar) {
+            TipJarView(asks: false)
+        }
+    }
+
+    /// Who the plan is for, at a glance, above the rows that change it.
+    private var profileSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(model.profile.goal.displayName)
+                .font(Theme.title)
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text(
+                "\(model.profile.experience.displayName) · "
+                    + "\(model.profile.daysPerWeek)× a week · "
+                    + "\(model.profile.sessionMinutes) min"
+            )
+            .font(Theme.body)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+        }
+        .card()
+        .accessibilityElement(children: .combine)
+    }
+
+    /// A row that opens `content` on a page of its own.
+    private func row<Content: View>(
+        _ title: String,
+        symbolName: String,
+        value: String? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        NavigationLink {
+            SettingsDetailPage(title) { content() }
+        } label: {
+            SettingsRow(title: title, symbolName: symbolName, value: value)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: Groups
+
+    private var trainingGroup: some View {
+        group("Training") {
+            picker("Goal", info: .goal, selection: Binding(
+                get: { model.profile.goal },
+                set: { model.profile.goal = $0 }
+            ), options: TrainingGoal.allCases) { $0.displayName }
+
+            if model.profile.goal == .fatLoss {
+                Text(
+                    "Workouts focus on time-efficient strength training to help "
+                        + "preserve muscle. Nutrition and daily activity also "
+                        + "contribute to fat loss."
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            }
+
+            picker("Experience", info: .experience, selection: Binding(
+                get: { model.profile.experience },
+                set: { model.profile.experience = $0 }
+            ), options: ExperienceLevel.allCases) { $0.displayName }
+
+            HStack {
+                Text("Session length")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                InfoButton(topic: .sessionLength)
+                Spacer()
+                Stepper(
+                    value: Binding(
+                        get: { model.profile.sessionMinutes },
+                        set: { model.profile.sessionMinutes = min(max($0, 20), 120) }
+                    ),
+                    in: 20...120,
+                    step: 5
+                ) {
+                    Text("\(model.profile.sessionMinutes) min")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                }
+                .fixedSize()
+            }
+
+            HStack {
+                Text("Sessions per week")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                InfoButton(topic: .trainingDays)
+                Spacer()
+                Stepper(
+                    value: Binding(
+                        get: { model.profile.daysPerWeek },
+                        set: { model.profile.daysPerWeek = min(max($0, 1), 7) }
+                    ),
+                    in: 1...7
+                ) {
+                    Text("\(model.profile.daysPerWeek)")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                }
+                .fixedSize()
+            }
+
+            picker("Units", selection: Binding(
+                get: { model.profile.units },
+                set: { model.profile.units = $0 }
+            ), options: UnitSystem.allCases) { $0.displayName }
+        }
+    }
+
+    private var recoveryGroup: some View {
+        group("Recovery", info: .sessionRPE) {
+            HStack {
+                Text("Recovery scale")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                Spacer()
+                Text(model.recovery.scale.formatted(.number.precision(.fractionLength(2))))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            }
+            Slider(
+                value: Binding(
+                    get: { model.recovery.scale },
+                    set: { model.recovery.scale = min(max($0, 0.5), 2.0) }
+                ),
+                in: 0.5...2.0
+            )
+            Text(
+                "Above 1.0 means you recover faster than the population default. "
+                    + "Your logged session RPE suggests "
+                    + model.recalibrated.scale
+                        .formatted(.number.precision(.fractionLength(2)))
+                    + "."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button("Apply the RPE-recalibrated value") {
+                    model.recovery = model.recalibrated
+                    Task { await model.saveSettings() }
+                }
+                .buttonStyle(.secondary)
+                Button("Save") { Task { await model.saveSettings() } }
+                    .buttonStyle(.secondary)
+            }
+        }
+    }
+
+    private var aboutGroup: some View {
+        group("About this build") {
+            detail("Schema", "v\(BodVod.schemaVersion)")
+            detail("Build", BodVod.buildSummary)
+            detail("Exercises", "\(model.catalog.count)")
+            detail("Sessions loaded", "\(model.sessions.count)")
+            Text(
+                model.seedsSampleHistory
+                    ? "History starts as generated sample data, but it is written to "
+                        + "the store on first launch — anything you log from here is "
+                        + "really saved and survives quitting."
+                    : "Every workout you save is kept on this phone and survives "
+                        + "quitting."
+            )
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+            if let problem = model.storageUnavailableReason {
+                NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+            }
+            if let error = model.historyLoadError {
+                NoticeBanner(
+                    text: "Saved workouts could not be read: \(error)",
+                    symbolName: "exclamationmark.triangle"
+                )
+            }
+            if let error = model.settingsLoadError {
+                NoticeBanner(
+                    text: "Saved settings could not be read: \(error)",
+                    symbolName: "exclamationmark.triangle"
+                )
+                if model.settingsUnreadable {
+                    Button("Replace them with the settings in use") {
+                        confirmsReplacingSettings = true
+                    }
+                    .buttonStyle(.secondary)
+                    .confirmationDialog(
+                        "Replace the saved settings?",
+                        isPresented: $confirmsReplacingSettings,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Replace", role: .destructive) {
+                            Task { await model.replaceUnreadableSettings() }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(
+                            "The settings shown here are saved over the ones that "
+                                + "could not be read, so they are kept from now on. "
+                                + "An update that could have read the old ones will "
+                                + "no longer have them."
+                        )
+                    }
+                }
+            }
+            if let error = model.storeError {
+                NoticeBanner(
+                    text: "Store error: \(error)",
+                    symbolName: "exclamationmark.triangle"
+                )
+            }
+            Button(role: .destructive) {
+                confirmsDeletion = true
+            } label: {
+                Text(
+                    model.seedsSampleHistory
+                        ? "Delete all workouts and reseed sample data"
+                        : "Delete all workouts and routines"
+                )
+            }
+            .buttonStyle(.secondary)
+            .confirmationDialog(
+                "Delete every workout and routine?",
+                isPresented: $confirmsDeletion,
+                titleVisibility: .visible
+            ) {
+                Button("Delete all workouts", role: .destructive) {
+                    Task { await model.deleteAllWorkouts() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(
+                    "Your records, recovery, and progress go with them, and this "
+                        + "cannot be undone. Your settings stay. A backup keeps your "
+                        + "workouts but not your routines, so make one first if you "
+                        + "might want them back."
+                )
+            }
         }
     }
 

@@ -146,45 +146,6 @@ enum TipPrompt {
     }
 }
 
-/// The tip jar row near the top of Settings.
-///
-/// One line, near the top where it can be found, rather than a card at the bottom
-/// that nobody scrolls to. It opens the tip jar and does nothing on its own.
-struct TipJarRow: View {
-    @Environment(\.colorScheme) private var scheme
-    @State private var isOpen = false
-
-    var body: some View {
-        Button {
-            isOpen = true
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.accent.resolve(scheme))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tip jar")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    Text("BodVod is free. A tip helps keep it that way.")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .card(padding: 12)
-        .sheet(isPresented: $isOpen) {
-            TipJarView(asks: false)
-        }
-    }
-}
-
 /// The tip jar itself, and the one-time prompt.
 ///
 /// `asks` is the prompt: the same tips, under a line saying why it has appeared and

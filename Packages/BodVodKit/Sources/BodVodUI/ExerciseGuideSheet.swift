@@ -225,11 +225,13 @@ struct ExerciseGuideSheet: View {
 
 private struct ExercisePoseImages: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let exercise: Exercise
     @State private var startImage: Image?
     @State private var peakImage: Image?
     @State private var mainImage: Image?
+    private let note: String?
 
     init(exercise: Exercise) {
         self.exercise = exercise
@@ -237,6 +239,7 @@ private struct ExercisePoseImages: View {
         _startImage = State(initialValue: references?.start.flatMap(ExerciseGuideMedia.loadImage))
         _peakImage = State(initialValue: references?.peak.flatMap(ExerciseGuideMedia.loadImage))
         _mainImage = State(initialValue: references?.main.flatMap(ExerciseGuideMedia.loadImage))
+        note = references?.note
     }
 
     var body: some View {
@@ -245,15 +248,21 @@ private struct ExercisePoseImages: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
-            if let startImage {
-                HStack(spacing: 8) {
-                    poseCard(startImage, label: "Start")
-                    if let peakImage {
-                        poseCard(peakImage, label: "Finish the rep")
+            if let startImage, let peakImage {
+                if reduceMotion {
+                    HStack(spacing: 8) {
+                        poseCard(startImage, label: ExercisePoseLoop.startLabel)
+                        poseCard(peakImage, label: ExercisePoseLoop.peakLabel)
                     }
+                } else {
+                    ExercisePoseLoop(
+                        exerciseName: exercise.name,
+                        startImage: startImage,
+                        peakImage: peakImage
+                    )
                 }
-            } else if let mainImage {
-                poseCard(mainImage, label: "Movement")
+            } else if let image = startImage ?? mainImage {
+                poseCard(image, label: "Movement")
             } else {
                 VStack(spacing: 7) {
                     Image(systemName: "figure.strengthtraining.traditional")
@@ -267,6 +276,15 @@ private struct ExercisePoseImages: View {
                 .padding(10)
                 .background(Theme.surfaceRaised.resolve(scheme))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+            }
+
+            // Some exercises borrow the illustration of a close variant (another
+            // implement, or both arms at once). Say so instead of letting it pass.
+            if let note {
+                Label(note, systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Link(
@@ -297,10 +315,110 @@ private struct ExercisePoseImages: View {
     }
 }
 
+/// A short loop between the two bundled stills, so the movement reads at a glance.
+/// It only cross-fades the existing pictures; no new frames are drawn. Tapping the
+/// picture pauses it, and tapping a phase holds that position.
+private struct ExercisePoseLoop: View {
+    static let startLabel = "Start"
+    static let peakLabel = "Mid-rep"
+    private static let holdSeconds = 1.1
+    private static let fadeSeconds = 0.45
+
+    @Environment(\.colorScheme) private var scheme
+
+    let exerciseName: String
+    let startImage: Image
+    let peakImage: Image
+
+    @State private var showsPeak = false
+    @State private var isPlaying = true
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack(alignment: .topTrailing) {
+                ZStack {
+                    startImage
+                        .resizable()
+                        .scaledToFit()
+                        .opacity(showsPeak ? 0 : 1)
+                    peakImage
+                        .resizable()
+                        .scaledToFit()
+                        .opacity(showsPeak ? 1 : 0)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 230)
+
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .padding(8)
+                    .background(Theme.surface.resolve(scheme).opacity(0.85), in: Circle())
+                    .padding(2)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { isPlaying.toggle() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "\(showsPeak ? Self.peakLabel : Self.startLabel) position for \(exerciseName)"
+            )
+            .accessibilityHint(isPlaying ? "Pauses the movement loop" : "Plays the movement loop")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { isPlaying.toggle() }
+
+            HStack(spacing: 6) {
+                phaseChip(Self.startLabel, isCurrent: !showsPeak) { hold(peak: false) }
+                phaseChip(Self.peakLabel, isCurrent: showsPeak) { hold(peak: true) }
+            }
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity)
+        .background(Theme.surfaceRaised.resolve(scheme))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+        .task(id: isPlaying) {
+            guard isPlaying else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.holdSeconds))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: Self.fadeSeconds)) {
+                    showsPeak.toggle()
+                }
+            }
+        }
+    }
+
+    private func hold(peak: Bool) {
+        isPlaying = false
+        withAnimation(.easeInOut(duration: Self.fadeSeconds)) {
+            showsPeak = peak
+        }
+    }
+
+    private func phaseChip(_ title: String, isCurrent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(
+                    isCurrent ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme)
+                )
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    isCurrent ? Theme.accent.resolve(scheme).opacity(0.14) : Color.clear,
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show the \(title.lowercased()) position")
+    }
+}
+
 private struct ExerciseGuideImageReferences: Decodable, Sendable {
     let start: String?
     let peak: String?
     let main: String?
+    /// Shown under the picture when it is a close variant rather than this exact exercise.
+    let note: String?
 }
 
 private enum ExerciseGuideMedia {

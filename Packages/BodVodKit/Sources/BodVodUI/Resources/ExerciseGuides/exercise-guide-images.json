@@ -9,7 +9,8 @@
   },
   "barbell-box-squat": {
     "start": "box-squat-start",
-    "peak": "box-squat-peak"
+    "peak": "box-squat-peak",
+    "note": "Shown without the bar. With the bar on your upper back, sit to the box the same way."
   },
   "goblet-squat": {
     "start": "goblet-squat-start",
@@ -48,8 +49,8 @@
     "peak": "romanian-deadlift-peak"
   },
   "dumbbell-romanian-deadlift": {
-    "start": "dumbbell-romanian-deadlift-start",
-    "peak": "dumbbell-romanian-deadlift-peak"
+    "start": "dumbbell-romanian-deadlift-peak",
+    "peak": "dumbbell-romanian-deadlift-start"
   },
   "trap-bar-deadlift": {
     "start": "hex-bar-deadlift-start",
@@ -68,12 +69,12 @@
     "peak": "kettlebell-swing-peak"
   },
   "barbell-hip-thrust": {
-    "start": "hip-thrust-start",
-    "peak": "hip-thrust-peak"
+    "start": "hip-thrust-peak",
+    "peak": "hip-thrust-start"
   },
   "machine-hip-thrust": {
-    "start": "smith-machine-hip-thrust-start",
-    "peak": "smith-machine-hip-thrust-peak"
+    "start": "plate-loaded-glute-drive-start",
+    "peak": "plate-loaded-glute-drive-peak"
   },
   "glute-bridge": {
     "start": "glute-bridge-start",
@@ -84,28 +85,31 @@
     "peak": "nordic-hamstring-curl-peak"
   },
   "single-leg-romanian-deadlift": {
-    "start": "single-leg-romanian-deadlift-start",
-    "peak": "single-leg-romanian-deadlift-peak"
+    "start": "single-leg-romanian-deadlift-peak",
+    "peak": "single-leg-romanian-deadlift-start",
+    "note": "Shown with a dumbbell in each hand. Holding one in the opposite hand works the same way."
   },
   "bulgarian-split-squat": {
     "start": "bulgarian-split-squat-start",
     "peak": "bulgarian-split-squat-peak"
   },
   "dumbbell-walking-lunge": {
-    "start": "walking-lunge-start",
-    "peak": "walking-lunge-peak"
+    "start": "db-lunge-start",
+    "peak": "db-lunge-peak",
+    "note": "Shown as one lunge. Step through into the next one instead of stepping back."
   },
   "reverse-lunge": {
     "start": "reverse-lunge-start",
     "peak": "reverse-lunge-peak"
   },
   "barbell-lunge": {
-    "start": "barbell-reverse-lunge-start",
-    "peak": "barbell-reverse-lunge-peak"
+    "start": "barbell-lunge-start",
+    "peak": "barbell-lunge-peak"
   },
   "split-squat": {
     "start": "split-squat-start",
-    "peak": "split-squat-peak"
+    "peak": "split-squat-peak",
+    "note": "Shown without dumbbells. Hold them at your sides and move the same way."
   },
   "step-up": {
     "start": "step-ups-start",
@@ -144,12 +148,14 @@
     "peak": "hip-abduction-peak"
   },
   "hip-adduction-machine": {
-    "start": "hip-adduction-start",
-    "peak": "hip-adduction-peak"
+    "start": "banded-standing-hip-adduction-start",
+    "peak": "banded-standing-hip-adduction-peak",
+    "note": "Shown standing with a band. On the machine, squeeze your knees together the same way."
   },
   "cable-hip-abduction": {
-    "start": "hip-abduction-start",
-    "peak": "hip-abduction-peak"
+    "start": "banded-standing-hip-abduction-start",
+    "peak": "banded-standing-hip-abduction-peak",
+    "note": "Shown with a band. With the cable on your ankle, the leg moves the same way."
   },
   "cable-glute-kickback": {
     "start": "cable-kickback-start",
@@ -176,16 +182,17 @@
     "peak": "seated-db-press-peak"
   },
   "arnold-press": {
-    "start": "arnold-press-start",
-    "peak": "arnold-press-peak"
+    "start": "seated-db-press-start",
+    "peak": "seated-db-press-peak",
+    "note": "Shown as a regular seated press. For the Arnold press, start with the dumbbells in front of your collarbones, palms facing you, and turn your palms forward as you press."
   },
   "machine-shoulder-press": {
     "start": "machine-shoulder-press-start",
     "peak": "machine-shoulder-press-peak"
   },
   "smith-machine-overhead-press": {
-    "start": "smith-machine-shoulder-press-start",
-    "peak": "smith-machine-shoulder-press-peak"
+    "start": "seated-smith-machine-shoulder-press-start",
+    "peak": "seated-smith-machine-shoulder-press-peak"
   },
   "landmine-press": {
     "start": "landmine-press-start",
@@ -209,7 +216,8 @@
   },
   "leaning-cable-lateral-raise": {
     "start": "cable-lateral-raise-start",
-    "peak": "cable-lateral-raise-peak"
+    "peak": "cable-lateral-raise-peak",
+    "note": "Shown upright. Hold the machine with your free hand and lean away from it."
   },
   "machine-lateral-raise": {
     "start": "plate-loaded-lateral-raise-start",
@@ -221,7 +229,8 @@
   },
   "plate-front-raise": {
     "start": "barbell-front-raise-start",
-    "peak": "barbell-front-raise-peak"
+    "peak": "barbell-front-raise-peak",
+    "note": "Shown with a barbell. Hold a plate by its sides and raise it the same way."
   },
   "cable-front-raise": {
     "start": "cable-front-raise-start",
@@ -232,12 +241,14 @@
     "peak": "dumbbell-reverse-fly-peak"
   },
   "cable-rear-delt-fly": {
-    "start": "rear-delt-fly-start",
-    "peak": "rear-delt-fly-peak"
+    "start": "dumbbell-reverse-fly-start",
+    "peak": "dumbbell-reverse-fly-peak",
+    "note": "Shown with dumbbells. With cables, your arms follow the same wide arc."
   },
   "reverse-pec-deck": {
-    "start": "rear-delt-fly-start",
-    "peak": "rear-delt-fly-peak"
+    "start": "dumbbell-reverse-fly-start",
+    "peak": "dumbbell-reverse-fly-peak",
+    "note": "Shown with dumbbells. On the machine, your arms follow the same wide arc."
   },
   "upright-row": {
     "start": "upright-row-start",
@@ -245,7 +256,8 @@
   },
   "band-lateral-raise": {
     "start": "cable-lateral-raise-start",
-    "peak": "cable-lateral-raise-peak"
+    "peak": "cable-lateral-raise-peak",
+    "note": "Shown with a cable. Stand on the band and raise the same way."
   },
   "barbell-bench-press": {
     "start": "bench-press-start",
@@ -285,13 +297,10 @@
   },
   "cable-chest-fly": {
     "start": "cable-fly-start",
-    "peak": "cable-fly-peak"
+    "peak": "cable-fly-peak",
+    "note": "Shown with the pulleys high. With them at chest height, bring the handles together in front of your sternum."
   },
   "cable-high-to-low-fly": {
-    "start": "cable-fly-start",
-    "peak": "cable-fly-peak"
-  },
-  "cable-low-to-high-fly": {
     "start": "cable-fly-start",
     "peak": "cable-fly-peak"
   },
@@ -308,8 +317,8 @@
     "peak": "smith-machine-bench-press-peak"
   },
   "push-up": {
-    "start": "push-up-start",
-    "peak": "push-up-peak"
+    "start": "push-up-peak",
+    "peak": "push-up-start"
   },
   "incline-push-up": {
     "start": "incline-push-ups-start",
@@ -320,8 +329,9 @@
     "peak": "decline-push-up-peak"
   },
   "weighted-push-up": {
-    "start": "push-up-start",
-    "peak": "push-up-peak"
+    "start": "push-up-peak",
+    "peak": "push-up-start",
+    "note": "Shown without the vest or plate."
   },
   "ring-push-up": {
     "start": "ring-push-up-start",
@@ -329,7 +339,8 @@
   },
   "chest-dip": {
     "start": "dips-start",
-    "peak": "dips-peak"
+    "peak": "dips-peak",
+    "note": "Shown upright. Lean your torso forward about 30\u00b0 to put the work on your chest."
   },
   "weighted-chest-dip": {
     "start": "weighted-dips-start",
@@ -337,11 +348,13 @@
   },
   "band-chest-press": {
     "start": "cable-chest-press-start",
-    "peak": "cable-chest-press-peak"
+    "peak": "cable-chest-press-peak",
+    "note": "Shown with cables. Anchor the band behind you and press the same way."
   },
   "dumbbell-pullover": {
-    "start": "db-pullover-start",
-    "peak": "db-pullover-peak"
+    "start": "plate-pullover-start",
+    "peak": "plate-pullover-peak",
+    "note": "Shown with a plate. A dumbbell held in both hands moves the same way."
   },
   "barbell-curl": {
     "start": "barbell-curl-start",
@@ -357,7 +370,8 @@
   },
   "alternating-dumbbell-curl": {
     "start": "bicep-curl-start",
-    "peak": "bicep-curl-peak"
+    "peak": "bicep-curl-peak",
+    "note": "Shown with both arms together. Curl one arm at a time."
   },
   "hammer-curl": {
     "start": "hammer-curl-start",
@@ -388,12 +402,13 @@
     "peak": "spider-curl-peak"
   },
   "zottman-curl": {
-    "start": "zottman-curl-start",
-    "peak": "zottman-curl-peak"
+    "start": "bicep-curl-start",
+    "peak": "bicep-curl-peak",
+    "note": "Shown as a plain curl. At the top, turn your palms down and lower slowly."
   },
   "reverse-curl": {
-    "start": "reverse-curl-start",
-    "peak": "reverse-curl-peak"
+    "start": "ez-bar-reverse-curl-start",
+    "peak": "ez-bar-reverse-curl-peak"
   },
   "close-grip-bench-press": {
     "start": "close-grip-bench-press-start",
@@ -404,8 +419,8 @@
     "peak": "bench-dips-peak"
   },
   "skull-crusher": {
-    "start": "skull-crusher-start",
-    "peak": "skull-crusher-peak"
+    "start": "ez-bar-lying-tricep-extension-start",
+    "peak": "ez-bar-lying-tricep-extension-peak"
   },
   "dumbbell-skull-crusher": {
     "start": "db-skull-crusher-start",
@@ -413,11 +428,12 @@
   },
   "overhead-cable-triceps-extension": {
     "start": "overhead-tricep-extension-start",
-    "peak": "overhead-tricep-extension-peak"
+    "peak": "overhead-tricep-extension-peak",
+    "note": "Shown with a dumbbell. Facing away from the cable, your arms move the same way."
   },
   "dumbbell-overhead-triceps-extension": {
-    "start": "single-arm-dumbbell-overhead-tricep-extension-start",
-    "peak": "single-arm-dumbbell-overhead-tricep-extension-peak"
+    "start": "overhead-tricep-extension-start",
+    "peak": "overhead-tricep-extension-peak"
   },
   "cable-triceps-pushdown": {
     "start": "tricep-pushdown-start",
@@ -425,7 +441,8 @@
   },
   "rope-triceps-pushdown": {
     "start": "tricep-pushdown-start",
-    "peak": "tricep-pushdown-peak"
+    "peak": "tricep-pushdown-peak",
+    "note": "Shown with a straight bar. With the rope, spread the ends apart at the bottom."
   },
   "single-arm-cable-pushdown": {
     "start": "single-arm-tricep-pushdown-start",
@@ -445,7 +462,8 @@
   },
   "reverse-wrist-curl": {
     "start": "db-reverse-wrist-curl-start",
-    "peak": "db-reverse-wrist-curl-peak"
+    "peak": "db-reverse-wrist-curl-peak",
+    "note": "Shown with dumbbells. A barbell moves the same way."
   },
   "farmers-carry": {
     "main": "dumbbell-farmers-walk-main"
@@ -512,7 +530,8 @@
   },
   "machine-row": {
     "start": "chest-supported-smith-machine-row-start",
-    "peak": "chest-supported-smith-machine-row-peak"
+    "peak": "chest-supported-smith-machine-row-peak",
+    "note": "Shown on a Smith machine. On a row machine, pull the handles back the same way."
   },
   "t-bar-row": {
     "start": "t-bar-row-start",
@@ -547,8 +566,8 @@
     "peak": "back-extension-peak"
   },
   "band-pull-apart": {
-    "start": "band-pull-apart-start",
-    "peak": "band-pull-apart-peak"
+    "main": "band-pull-apart-peak",
+    "note": "Start with the band in front of your chest, then pull it apart to this position."
   },
   "dead-hang": {
     "main": "dead-hang-main"
@@ -561,15 +580,16 @@
     "main": "plank-main"
   },
   "side-plank": {
-    "main": "side-plank-main"
+    "main": "side-plank-main",
+    "note": "Shown on the hand. Rest on your forearm with the elbow under your shoulder."
   },
   "ab-wheel-rollout": {
     "start": "ab-wheel-rollout-start",
     "peak": "ab-wheel-rollout-peak"
   },
   "hanging-leg-raise": {
-    "start": "hanging-leg-raise-start",
-    "peak": "hanging-leg-raise-peak"
+    "main": "hanging-l-sit-main",
+    "note": "This is the top position. Start from a dead hang and raise your straight legs up to here."
   },
   "hanging-knee-raise": {
     "start": "hanging-knee-raise-start",
@@ -597,7 +617,8 @@
   },
   "russian-twist": {
     "start": "russian-twist-start",
-    "peak": "russian-twist-peak"
+    "peak": "russian-twist-peak",
+    "note": "Shown without the ball. Hold it at your chest as you turn."
   },
   "pallof-press": {
     "start": "cable-pallof-press-start",
@@ -619,7 +640,8 @@
     "peak": "dragon-flag-peak"
   },
   "suitcase-carry": {
-    "main": "suitcase-carry-main"
+    "main": "suitcase-carry-main",
+    "note": "Shown with a kettlebell. A dumbbell works the same way."
   },
   "mountain-climber": {
     "start": "mountain-climbers-start",
@@ -627,5 +649,29 @@
   },
   "burpee": {
     "main": "burpees-main"
+  },
+  "cable-pull-through": {
+    "start": "cable-pull-through-start",
+    "peak": "cable-pull-through-peak"
+  },
+  "dumbbell-thruster": {
+    "start": "thruster-start",
+    "peak": "thruster-peak",
+    "note": "Shown with a barbell. Dumbbells at your shoulders move the same way."
+  },
+  "weighted-decline-sit-up": {
+    "start": "decline-crunch-start",
+    "peak": "decline-crunch-peak",
+    "note": "Shown without weight. Hold a plate at your chest."
+  },
+  "band-curl": {
+    "start": "bicep-curl-start",
+    "peak": "bicep-curl-peak",
+    "note": "Shown with dumbbells. Stand on the band and curl the same way."
+  },
+  "band-triceps-pushdown": {
+    "start": "tricep-pushdown-start",
+    "peak": "tricep-pushdown-peak",
+    "note": "Shown on a cable. With the band anchored overhead, push down the same way."
   }
 }

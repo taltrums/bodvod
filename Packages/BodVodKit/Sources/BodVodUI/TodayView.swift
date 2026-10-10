@@ -117,7 +117,7 @@ public struct TodayView: View {
                 if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
                     HStack(spacing: 2) {
                         StatusChip(
-                            text: "Systemic fatigue high — deload advised",
+                            text: "Whole-body fatigue looks high — a lighter day may help",
                             tint: Theme.statusCritical,
                             symbolName: "exclamationmark.triangle.fill"
                         )
@@ -379,7 +379,7 @@ public struct TodayView: View {
             value: "\(model.underTrained.count)",
             caption: model.underTrained.isEmpty
                 ? "nothing lagging"
-                : "worst: \(model.underTrained[0].muscle.displayName)",
+                : "furthest behind: \(model.underTrained[0].muscle.displayName)",
             accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
             symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle",
             info: .volumeLandmarks

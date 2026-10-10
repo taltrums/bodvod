@@ -482,7 +482,7 @@ public final class AppModel {
     public func unavailableCount(in template: WorkoutTemplate) -> Int {
         template.items.count { item in
             guard let exercise = catalog.exercise(id: item.exerciseID) else { return true }
-            return !profile.permits(exercise)
+            return !profile.permits(exercise, on: asOf)
         }
     }
 
@@ -669,7 +669,7 @@ public final class AppModel {
         let taken = Set(activeSession?.entries.map(\.exerciseID) ?? [])
         let pool = query.isEmpty ? catalog.exercises : catalog.search(query)
         return pool
-            .filter { profile.permits($0) && !taken.contains($0.id) }
+            .filter { profile.permits($0, on: asOf) && !taken.contains($0.id) }
             .sorted { $0.name < $1.name }
     }
 
@@ -983,6 +983,28 @@ public final class AppModel {
         apply(updated)
     }
 
+    /// Set or clear your age. Returns `false`, changing nothing, for an age outside
+    /// ``UserProfile/ageRange``.
+    @discardableResult
+    public func setAge(_ age: Int?) -> Bool {
+        var updated = profile
+        guard updated.setAge(age, on: asOf) else { return false }
+        apply(updated)
+        return true
+    }
+
+    /// Set your gender, or clear it.
+    public func setGender(_ gender: Gender?) {
+        var updated = profile
+        updated.gender = gender
+        apply(updated)
+    }
+
+    /// Write in what the first-launch questions collected.
+    public func adopt(_ answers: OnboardingAnswers) {
+        apply(answers.applied(to: profile, on: asOf))
+    }
+
     /// Adopt an edited profile, if anything changed, and save it.
     private func apply(_ updated: UserProfile) {
         guard updated != profile else { return }
@@ -1140,6 +1162,7 @@ public final class AppModel {
             let ids = try await LocalWorkoutAI.preferredExerciseIDs(
                 goal: profile.goal.rawValue,
                 experience: profile.experience.displayName,
+                ageRange: profile.ageBand(on: asOf)?.displayName ?? "Not given",
                 readiness: profile.readiness(on: asOf)?.displayName ?? "Normal",
                 readinessNote: profile.readiness(on: asOf)?.note,
                 weeklyShortfalls: shortfalls.isEmpty ? "None reported" : shortfalls,
@@ -1195,7 +1218,8 @@ public final class AppModel {
         localAIMessage = nil
         fatigue = FatigueModel.state(
             at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
-            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf),
+            recentTraining: profile.recentTraining
         )
         let weekly = VolumeAccounting.trailingWeek(
             sessions: sessions, catalog: catalog, endingAt: asOf

@@ -5,6 +5,7 @@
 let allSuites: [TestSuite] = [
     harnessSuite,
     modelSuite,
+    aboutYouSuite,
     catalogSuite,
     strengthSuite,
     recoverySuite,

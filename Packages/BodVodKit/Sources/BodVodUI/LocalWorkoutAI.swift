@@ -43,6 +43,7 @@ enum LocalWorkoutAI {
     static func preferredExerciseIDs(
         goal: String,
         experience: String,
+        ageRange: String,
         readiness: String,
         readinessNote: String?,
         weeklyShortfalls: String,
@@ -74,6 +75,7 @@ enum LocalWorkoutAI {
                 let prompt = """
                     Training goal: \(goal)
                     Experience: \(experience)
+                    Age range: \(ageRange)
                     Today's readiness: \(readiness)
                     Readiness note (user-provided context):
                     <note>
@@ -90,7 +92,7 @@ enum LocalWorkoutAI {
                     \(alternatives)
 
                     Select no more than three alternative IDs that make sense for this person's goal,
-                    recent training, and today's self-report. These are only ranking preferences; the
+                    age range, recent training, and today's self-report. These are only ranking preferences; the
                     workout engine applies all final constraints and prescriptions.
                     """
 

@@ -23,7 +23,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Strength
     case rir, estimatedMax, plates, records, history, progress
     // Profile
-    case goal, experience, bodyweight, equipment, exclusions, priorityMuscles
+    case goal, experience, aboutYou, bodyweight, equipment, exclusions, priorityMuscles
     // Privacy and data
     case backups, appLock
 
@@ -56,6 +56,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progress: "Progress over time"
         case .goal: "Training goal"
         case .experience: "Experience level"
+        case .aboutYou: "Age and gender"
         case .bodyweight: "Bodyweight"
         case .equipment: "Equipment"
         case .exclusions: "Injuries and exclusions"
@@ -92,6 +93,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progress: "chart.line.uptrend.xyaxis"
         case .goal: "target"
         case .experience: "chart.line.uptrend.xyaxis"
+        case .aboutYou: "person"
         case .bodyweight: "figure.stand"
         case .equipment: "dumbbell"
         case .exclusions: "hand.raised"
@@ -121,7 +123,10 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         ),
         InfoGroup(
             title: "Your profile",
-            topics: [.goal, .experience, .bodyweight, .equipment, .exclusions, .priorityMuscles]
+            topics: [
+                .goal, .experience, .aboutYou, .bodyweight, .equipment, .exclusions,
+                .priorityMuscles,
+            ]
         ),
         InfoGroup(title: "Privacy and your data", topics: [.backups, .appLock]),
     ]
@@ -1307,6 +1312,48 @@ public enum InfoLibrary {
                     ),
                 ],
                 related: [.volumeLandmarks, .howPlansWork, .exclusions]
+            )
+
+        case .aboutYou:
+            let band = profile.ageBand(on: Date())
+            let gender = profile.gender
+            return InfoContent(
+                summary: "Both optional. Each makes a small adjustment to the plan; your log "
+                    + "still decides most of it.",
+                sections: [
+                    InfoSection(
+                        heading: "Age",
+                        facts: [
+                            InfoFact(label: "Under 18 and 65+",
+                                     value: "keeps to lifts at your experience level"),
+                            InfoFact(label: "50 and over",
+                                     value: "leans a little toward lifts that are easier on "
+                                        + "your joints"),
+                            InfoFact(label: "18–49", value: "no change"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Gender",
+                        facts: [
+                            InfoFact(label: "Woman",
+                                     value: "rest ×\(number(Gender.woman.restMultiplier, digits: 2))"),
+                            InfoFact(label: "Anything else, or not saying", value: "no change"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Yours",
+                        facts: [
+                            InfoFact(label: "Age", value: band?.displayName ?? "not set"),
+                            InfoFact(label: "Gender", value: gender?.displayName ?? "not set"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Where it goes",
+                        body: "Nowhere. Like the rest of your profile, it stays on this phone "
+                            + "and is only in a backup or export if you make one."
+                    ),
+                ],
+                related: [.experience, .jointStress, .rest]
             )
 
         case .progress:

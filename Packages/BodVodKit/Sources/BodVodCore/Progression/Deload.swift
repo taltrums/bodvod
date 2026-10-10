@@ -100,7 +100,8 @@ public enum Deload {
         recommendation(
             for: exercise,
             fatigue: FatigueModel.state(
-                at: date, sessions: history, catalog: catalog, recovery: recovery
+                at: date, sessions: history, catalog: catalog, recovery: recovery,
+                recentTraining: profile.recentTraining
             ),
             weeklyVolume: VolumeAccounting.trailingWeek(
                 sessions: history, catalog: catalog, endingAt: date

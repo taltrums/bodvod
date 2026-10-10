@@ -16,7 +16,10 @@ public struct RootView: View {
     @State private var tipJar = TipJarStore()
     /// The first-launch introduction. Held back while the app is locked, so it never
     /// appears on top of the lock screen.
-    @State private var showsIntroduction = !Onboarding.isComplete
+    @State private var showsIntroduction = !Onboarding.isComplete || !Onboarding.questionsAsked
+    /// An install that saw the introduction before the questions about you existed is
+    /// asked just those, once.
+    @State private var asksQuestionsOnly = Onboarding.isComplete
     /// The theme picked in Settings.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
 
@@ -133,11 +136,15 @@ public struct RootView: View {
         #endif
         #if os(iOS)
         .fullScreenCover(isPresented: introductionBinding) {
-            OnboardingView(lock: lock) { finishIntroduction() }
+            OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
+                finishIntroduction()
+            }
         }
         #else
         .sheet(isPresented: introductionBinding) {
-            OnboardingView(lock: lock) { finishIntroduction() }
+            OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
+                finishIntroduction()
+            }
         }
         #endif
         .environment(lock)
@@ -603,11 +610,11 @@ public struct SettingsView: View {
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $showsIntroduction) {
-            OnboardingView(lock: lock) { showsIntroduction = false }
+            OnboardingView(lock: lock, model: model) { showsIntroduction = false }
         }
         #else
         .sheet(isPresented: $showsIntroduction) {
-            OnboardingView(lock: lock) { showsIntroduction = false }
+            OnboardingView(lock: lock, model: model) { showsIntroduction = false }
         }
         #endif
     }

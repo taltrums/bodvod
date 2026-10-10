@@ -150,19 +150,36 @@ public enum FatigueModel {
     ///   inside 0…1 by construction rather than needing another clamp — and so a poor
     ///   report cannot push an already-saturated axis past 1.
     ///
-    ///   This is the only place anything outside the training log influences the model.
     ///   The app measures nothing about your body, so if you slept badly or are ill,
     ///   this is the channel that says so.
+    /// - Parameter recentTraining: training from before the log began, as remembered
+    ///   in the first-launch questions. Counted as ``RecentTraining/assumedSets`` on
+    ///   each muscle, fading on the muscle's own half-life like a logged set. Muscle
+    ///   only: nobody remembers which joints a session loaded.
     public static func state(
         at date: Date,
         sessions: [WorkoutSession],
         catalog: ExerciseCatalog,
         recovery: RecoveryProfile = .default,
-        selfReportedMultiplier: Double = 1.0
+        selfReportedMultiplier: Double = 1.0,
+        recentTraining: RecentTraining? = nil
     ) -> FatigueState {
         var muscleLoad: [Muscle: Double] = [:]
         var systemicLoad: Double = 0
         var jointLoad: [Joint: Double] = [:]
+
+        if let recentTraining {
+            let hours = date.timeIntervalSince(recentTraining.trainedOn) / 3600
+            if hours >= 0 {
+                for muscle in recentTraining.muscles {
+                    muscleLoad[muscle, default: 0] += decayed(
+                        RecentTraining.assumedSets,
+                        hours: hours,
+                        halfLifeHours: recovery.halfLifeHours(for: muscle)
+                    )
+                }
+            }
+        }
 
         for session in sessions {
             for (entry, set) in session.completedSets {

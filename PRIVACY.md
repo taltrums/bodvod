@@ -10,6 +10,10 @@ server.
 
 BodVod stores workout sessions, exercise settings, saved routines, profile
 preferences, and readiness reports in the app's local Application Support folder.
+Profile preferences include the optional answers you give when the app first
+opens, such as your age, gender, bodyweight, goal, and body parts you trained
+recently. They are used on the device to choose exercises and are never sent
+anywhere.
 The app has no analytics, advertising, or tracking SDKs and does not access
 HealthKit, contacts, or location.
 

@@ -446,7 +446,7 @@ struct PrioritySettings: View {
             SettingsNote(
                 "Muscles you want more of. Past its weekly minimum, each keeps getting "
                     + "work up to MAV when it has recovered, taking some time from the other "
-                    + "muscles. One or two works best."
+                    + "muscles. One or two is a good place to start."
             )
             MuscleChips(
                 isOn: { profile.priorityMuscles.contains($0) },

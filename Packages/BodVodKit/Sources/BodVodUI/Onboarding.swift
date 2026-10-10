@@ -45,6 +45,8 @@ struct OnboardingView: View {
 
     @State private var page = 0
     @State private var answers = OnboardingAnswers()
+    /// The short "building your plan" screen shown after the answers are saved.
+    @State private var isBuildingPlan = false
     @State private var recoveryKey: String?
     @State private var keyMessage: String?
     private let keys = BackupKeyManager()
@@ -62,6 +64,21 @@ struct OnboardingView: View {
     private var pageCount: Int { pages.count }
 
     var body: some View {
+        Group {
+            if isBuildingPlan, let model {
+                BuildingPlanView(minutes: model.profile.sessionMinutes, onDone: onFinish)
+            } else {
+                pagesView
+            }
+        }
+        .background(Theme.plane.resolve(scheme).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        #if os(macOS)
+        .frame(width: 560, height: 680)
+        #endif
+    }
+
+    private var pagesView: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
@@ -88,11 +105,6 @@ struct OnboardingView: View {
 
             controls
         }
-        .background(Theme.plane.resolve(scheme).ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        #if os(macOS)
-        .frame(width: 560, height: 680)
-        #endif
     }
 
     // MARK: Pages
@@ -113,8 +125,9 @@ struct OnboardingView: View {
     /// Saves whatever was answered, then closes. Skipping saves too: an answer given
     /// before skipping the rest was still meant.
     private func finish() {
-        model?.adopt(answers)
-        onFinish()
+        guard let model else { return onFinish() }
+        model.adopt(answers)
+        withAnimation(.easeOut(duration: 0.25)) { isBuildingPlan = true }
     }
 
     private var welcome: some View {
@@ -645,6 +658,91 @@ struct OnboardingView: View {
             keyMessage = nil
         } catch {
             keyMessage = "Could not read the backup key: \(error)"
+        }
+    }
+}
+
+/// A short screen between the answers and the app, showing the plan being put
+/// together from them.
+///
+/// The plan itself is ready almost at once. The steps are the ones the engine really
+/// takes, paced so they can be read, and the whole screen lasts about two seconds.
+private struct BuildingPlanView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let minutes: Int
+    let onDone: () -> Void
+
+    @State private var done = 0
+
+    private var steps: [String] {
+        [
+            "Saving your answers",
+            "Checking what has recovered",
+            "Choosing exercises for your goal",
+            "Fitting it into \(minutes) minutes",
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Spacer()
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .symbolEffect(.pulse, isActive: !reduceMotion && done < steps.count)
+                Text(done < steps.count ? "Building your plan" : "Your plan is ready")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .contentTransition(.opacity)
+            }
+
+            QuestProgressBar(fraction: Double(done) / Double(steps.count))
+                .animation(.easeOut(duration: 0.3), value: done)
+
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(spacing: 12) {
+                        Group {
+                            if index < done {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Theme.accent.resolve(scheme))
+                            } else if index == done {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            }
+                        }
+                        .frame(width: 22)
+                        Text(step)
+                            .font(.system(size: 15))
+                            .foregroundStyle(
+                                index <= done
+                                    ? Theme.inkPrimary.resolve(scheme)
+                                    : Theme.inkMuted.resolve(scheme)
+                            )
+                    }
+                }
+            }
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+        .padding(Theme.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(done < steps.count ? "Building your plan" : "Your plan is ready")
+        .sensoryFeedback(.success, trigger: done == steps.count)
+        .task {
+            let pause: Duration = reduceMotion ? .milliseconds(200) : .milliseconds(450)
+            for index in steps.indices {
+                try? await Task.sleep(for: pause)
+                withAnimation(.easeOut(duration: 0.2)) { done = index + 1 }
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            onDone()
         }
     }
 }

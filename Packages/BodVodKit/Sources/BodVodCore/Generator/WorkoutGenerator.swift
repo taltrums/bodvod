@@ -622,8 +622,8 @@ public enum WorkoutGenerator {
         }
         if picks.count == maximumExercises {
             notes.append(
-                "Capped at \(maximumExercises) exercises — past that a session stops "
-                    + "being a workout and becomes a list."
+                "Capped at \(maximumExercises) exercises to keep the session "
+                    + "manageable."
             )
         }
 
@@ -841,7 +841,7 @@ public enum WorkoutGenerator {
         return FocusSuggestion(
             focus: .fullBody,
             reason: "At \(days) session\(days == 1 ? "" : "s") a week, a full-body session "
-                + "trains every muscle often enough. " + lead
+                + "keeps every muscle in the rotation. " + lead
         )
     }
 

@@ -9,18 +9,27 @@ import SwiftUI
 /// the app — including how that phone's recovery key works.
 enum Onboarding {
     static let completedKey = "onboarding.v1.completed"
+    /// The questions about you came later than the introduction, so an install that
+    /// has already seen the introduction is asked them once on their own.
+    static let questionsKey = "onboarding.questions.v1.completed"
 
     static var isComplete: Bool {
         UserDefaults.standard.bool(forKey: completedKey)
     }
 
+    static var questionsAsked: Bool {
+        UserDefaults.standard.bool(forKey: questionsKey)
+    }
+
     static func markComplete() {
         UserDefaults.standard.set(true, forKey: completedKey)
+        UserDefaults.standard.set(true, forKey: questionsKey)
     }
 }
 
-/// The first-launch introduction: what BodVod does, how to feed it, and — the part
-/// that matters most — how backups and the recovery key keep your history safe.
+/// The first-launch introduction: a few optional questions about you, what BodVod
+/// does, how to feed it, and — the part that matters most — how backups and the
+/// recovery key keep your history safe.
 ///
 /// Recovery is explained up front rather than discovered in Settings, because the
 /// moment someone needs it is after the phone is already gone.
@@ -28,20 +37,53 @@ struct OnboardingView: View {
     @Environment(\.colorScheme) private var scheme
     /// Offered on the last page so the lock can be turned on without a trip to Settings.
     let lock: AppLock?
+    /// Where the answers to the questions go. Without one the questions are left out.
+    var model: AppModel?
+    /// Only the questions, for an install that saw the introduction before they existed.
+    var questionsOnly = false
     let onFinish: () -> Void
 
     @State private var page = 0
+    @State private var answers = OnboardingAnswers()
+    /// The short "building your plan" screen shown after the answers are saved.
+    @State private var isBuildingPlan = false
     @State private var recoveryKey: String?
     @State private var keyMessage: String?
     private let keys = BackupKeyManager()
-    private static let pageCount = 5
+
+    enum Page: Hashable {
+        case welcome, aboutYou, training, recent, howItWorks, logging, backups, privacy
+    }
+
+    private var pages: [Page] {
+        let questions: [Page] = model == nil ? [] : [.aboutYou, .training, .recent]
+        if questionsOnly { return questions }
+        return [.welcome] + questions + [.howItWorks, .logging, .backups, .privacy]
+    }
+
+    private var pageCount: Int { pages.count }
 
     var body: some View {
+        Group {
+            if isBuildingPlan, let model {
+                BuildingPlanView(minutes: model.profile.sessionMinutes, onDone: onFinish)
+            } else {
+                pagesView
+            }
+        }
+        .background(Theme.plane.resolve(scheme).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        #if os(macOS)
+        .frame(width: 560, height: 680)
+        #endif
+    }
+
+    private var pagesView: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                if page < Self.pageCount - 1 {
-                    Button("Skip") { onFinish() }
+                if page < pageCount - 1 {
+                    Button("Skip") { finish() }
                         .buttonStyle(.plain)
                         .font(.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -57,26 +99,35 @@ struct OnboardingView: View {
                     .padding(Theme.gutter)
                     .frame(maxWidth: .infinity)
             }
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
 
             controls
         }
-        .background(Theme.plane.resolve(scheme).ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        #if os(macOS)
-        .frame(width: 560, height: 680)
-        #endif
     }
 
     // MARK: Pages
 
     @ViewBuilder private var pageContent: some View {
-        switch page {
-        case 0: welcome
-        case 1: howItWorks
-        case 2: logging
-        case 3: backups
-        default: privacy
+        switch pages.indices.contains(page) ? pages[page] : .welcome {
+        case .welcome: welcome
+        case .aboutYou: aboutYou
+        case .training: training
+        case .recent: recent
+        case .howItWorks: howItWorks
+        case .logging: logging
+        case .backups: backups
+        case .privacy: privacy
         }
+    }
+
+    /// Saves whatever was answered, then closes. Skipping saves too: an answer given
+    /// before skipping the rest was still meant.
+    private func finish() {
+        guard let model else { return onFinish() }
+        model.adopt(answers)
+        withAnimation(.easeOut(duration: 0.25)) { isBuildingPlan = true }
     }
 
     private var welcome: some View {
@@ -88,11 +139,274 @@ struct OnboardingView: View {
                     + "every number, so you can tell when it is wrong."
             )
             point("iphone", "Everything stays on this phone",
-                  "No account, no cloud, no tracking. Nothing is uploaded, ever.")
+                  "No account, no cloud, no tracking. Nothing is uploaded.")
             point("heart.text.square", "It only knows what you log",
-                  "Not your sleep, health, or medical history. It is not medical advice, "
+                  "Plus Apple Health, only if you turn it on later in Settings. Never your "
+                    + "medical history. It is not medical advice, "
                     + "and training carries a risk of injury — use your judgement.")
         }
+    }
+
+    // MARK: Questions
+    //
+    // Every one optional. What is shown is the profile as it stands until you change
+    // it, and only what you change is saved: see `OnboardingAnswers`.
+
+    private var units: UnitSystem {
+        answers.units ?? model?.profile.units ?? .metric
+    }
+
+    private var aboutYou: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            hero("person.crop.circle", "A little about you")
+            paragraph(
+                "All optional. It helps BodVod choose exercises that suit you, and it stays "
+                    + "on this phone."
+            )
+
+            VStack(alignment: .leading, spacing: 14) {
+                questionRow("Age") {
+                    numberField(
+                        Binding(
+                            get: {
+                                answers.age
+                                    ?? model.flatMap { $0.profile.age(on: $0.asOf) }
+                                        .map { String($0) } ?? ""
+                            },
+                            set: { answers.age = $0 }
+                        ),
+                        decimal: false
+                    )
+                }
+                if let age = answers.age, !OnboardingAnswers.isValidAge(age) {
+                    hint("Enter an age from \(UserProfile.ageRange.lowerBound) to "
+                        + "\(UserProfile.ageRange.upperBound), or leave it blank.")
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    questionLabel("Gender")
+                    LazyVGrid(columns: columns(2), spacing: 8) {
+                        ForEach(Gender.allCases, id: \.self) { gender in
+                            choiceChip(
+                                gender.displayName,
+                                selected: (answers.gender ?? model?.profile.gender) == gender
+                            ) {
+                                answers.gender = gender
+                            }
+                        }
+                    }
+                }
+
+                questionRow("Bodyweight") {
+                    HStack(spacing: 8) {
+                        numberField(
+                            Binding(
+                                get: {
+                                    answers.bodyweight
+                                        ?? model?.profile.bodyweightKg.map {
+                                            Mass.formatted($0, in: units, includeUnit: false)
+                                        } ?? ""
+                                },
+                                set: { answers.bodyweight = $0 }
+                            ),
+                            decimal: true
+                        )
+                        Picker("Units", selection: Binding(
+                            get: { units },
+                            set: { answers.units = $0 }
+                        )) {
+                            ForEach(UnitSystem.allCases, id: \.self) { system in
+                                Text(system.abbreviation).tag(system)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 96)
+                    }
+                }
+                if let weight = answers.bodyweight,
+                   !OnboardingAnswers.isValidBodyweight(weight, units: units)
+                {
+                    hint("That doesn't look like a bodyweight. Check the number and the units.")
+                }
+            }
+            .card(padding: 12)
+        }
+    }
+
+    private var training: some View {
+        let goal = answers.goal ?? model?.profile.goal ?? .hypertrophy
+        let experience = answers.experience ?? model?.profile.experience ?? .intermediate
+        let days = answers.daysPerWeek ?? model?.profile.daysPerWeek ?? 4
+
+        return VStack(alignment: .leading, spacing: 14) {
+            hero("target", "What are you training for?")
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    questionLabel("Main goal")
+                    LazyVGrid(columns: columns(2), spacing: 8) {
+                        ForEach(TrainingGoal.allCases, id: \.self) { candidate in
+                            choiceChip(candidate.displayName, selected: goal == candidate) {
+                                answers.goal = candidate
+                            }
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    questionLabel("Experience")
+                    Picker("Experience", selection: Binding(
+                        get: { experience },
+                        set: { answers.experience = $0 }
+                    )) {
+                        ForEach(ExperienceLevel.allCases, id: \.self) { level in
+                            Text(level.displayName).tag(level)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    hint(experienceHint(experience))
+                }
+
+                questionRow("Days a week") {
+                    Stepper(value: Binding(
+                        get: { days },
+                        set: { answers.daysPerWeek = min(max($0, 1), 7) }
+                    ), in: 1...7) {
+                        Text("\(days)")
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    }
+                    .fixedSize()
+                }
+            }
+            .card(padding: 12)
+
+            hint("You can change any of these later in Settings → Profile.")
+        }
+    }
+
+    private var recent: some View {
+        let limit = 5
+        let chosen = answers.recentParts
+
+        return VStack(alignment: .leading, spacing: 14) {
+            hero("calendar.badge.clock", "Trained in the last week?")
+            paragraph(
+                "If you remember, pick up to \(limit) body parts you worked recently. Your "
+                    + "first plans will give them time to recover. Not sure? Skip it."
+            )
+
+            VStack(alignment: .leading, spacing: 14) {
+                LazyVGrid(columns: columns(3), spacing: 8) {
+                    ForEach(BodyPart.allCases, id: \.self) { part in
+                        let selected = chosen.contains(part)
+                        choiceChip(
+                            part.displayName,
+                            selected: selected,
+                            enabled: selected || chosen.count < limit
+                        ) {
+                            if selected {
+                                answers.recentParts.remove(part)
+                            } else {
+                                answers.recentParts.insert(part)
+                            }
+                        }
+                    }
+                }
+
+                if !chosen.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        questionLabel("Roughly when?")
+                        Picker("When", selection: $answers.recentWhen) {
+                            ForEach(RecentTrainingWhen.allCases, id: \.self) { when in
+                                Text(when.displayName).tag(when)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
+                }
+            }
+            .card(padding: 12)
+        }
+    }
+
+    private func experienceHint(_ level: ExperienceLevel) -> String {
+        switch level {
+        case .beginner: "Less than about six months of regular training."
+        case .intermediate: "About six months to two years."
+        case .advanced: "More than two years of regular, progressive training."
+        }
+    }
+
+    // MARK: Question pieces
+
+    private func columns(_ count: Int) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: count)
+    }
+
+    private func questionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+    }
+
+    private func questionRow<Control: View>(
+        _ label: String, @ViewBuilder control: () -> Control
+    ) -> some View {
+        HStack {
+            questionLabel(label)
+            Spacer()
+            control()
+        }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func numberField(_ text: Binding<String>, decimal: Bool) -> some View {
+        TextField("—", text: text)
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.center)
+            .font(.system(size: 15, weight: .semibold))
+            .monospacedDigit()
+            .frame(width: 72)
+            #if os(iOS)
+            .keyboardType(decimal ? .decimalPad : .numberPad)
+            #endif
+    }
+
+    private func choiceChip(
+        _ title: String,
+        selected: Bool,
+        enabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                }
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.bordered)
+        .tint(selected ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+        .disabled(!enabled)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var howItWorks: some View {
@@ -240,7 +554,7 @@ struct OnboardingView: View {
     private var controls: some View {
         VStack(spacing: 12) {
             HStack(spacing: 6) {
-                ForEach(0..<Self.pageCount, id: \.self) { index in
+                ForEach(0..<pageCount, id: \.self) { index in
                     Circle()
                         .fill(index == page
                             ? Theme.accent.resolve(scheme)
@@ -249,7 +563,7 @@ struct OnboardingView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Page \(page + 1) of \(Self.pageCount)")
+            .accessibilityLabel("Page \(page + 1) of \(pageCount)")
 
             HStack(spacing: 10) {
                 if page > 0 {
@@ -258,13 +572,13 @@ struct OnboardingView: View {
                 }
                 Spacer()
                 Button {
-                    if page < Self.pageCount - 1 {
+                    if page < pageCount - 1 {
                         page += 1
                     } else {
-                        onFinish()
+                        finish()
                     }
                 } label: {
-                    Text(page < Self.pageCount - 1 ? "Next" : "Start training")
+                    Text(page < pageCount - 1 ? "Next" : questionsOnly ? "Done" : "Start training")
                         .font(.system(size: 15, weight: .semibold))
                         .padding(.horizontal, 12)
                 }
@@ -345,6 +659,91 @@ struct OnboardingView: View {
             keyMessage = nil
         } catch {
             keyMessage = "Could not read the backup key: \(error)"
+        }
+    }
+}
+
+/// A short screen between the answers and the app, showing the plan being put
+/// together from them.
+///
+/// The plan itself is ready almost at once. The steps are the ones the engine really
+/// takes, paced so they can be read, and the whole screen lasts about two seconds.
+private struct BuildingPlanView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let minutes: Int
+    let onDone: () -> Void
+
+    @State private var done = 0
+
+    private var steps: [String] {
+        [
+            "Saving your answers",
+            "Checking what has recovered",
+            "Choosing exercises for your goal",
+            "Fitting it into \(minutes) minutes",
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Spacer()
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .symbolEffect(.pulse, isActive: !reduceMotion && done < steps.count)
+                Text(done < steps.count ? "Building your plan" : "Your plan is ready")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .contentTransition(.opacity)
+            }
+
+            QuestProgressBar(fraction: Double(done) / Double(steps.count))
+                .animation(.easeOut(duration: 0.3), value: done)
+
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(spacing: 12) {
+                        Group {
+                            if index < done {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Theme.accent.resolve(scheme))
+                            } else if index == done {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            }
+                        }
+                        .frame(width: 22)
+                        Text(step)
+                            .font(.system(size: 15))
+                            .foregroundStyle(
+                                index <= done
+                                    ? Theme.inkPrimary.resolve(scheme)
+                                    : Theme.inkMuted.resolve(scheme)
+                            )
+                    }
+                }
+            }
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+        .padding(Theme.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(done < steps.count ? "Building your plan" : "Your plan is ready")
+        .sensoryFeedback(.success, trigger: done == steps.count)
+        .task {
+            let pause: Duration = reduceMotion ? .milliseconds(200) : .milliseconds(450)
+            for index in steps.indices {
+                try? await Task.sleep(for: pause)
+                withAnimation(.easeOut(duration: 0.2)) { done = index + 1 }
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            onDone()
         }
     }
 }

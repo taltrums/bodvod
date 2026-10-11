@@ -16,7 +16,10 @@ public struct RootView: View {
     @State private var tipJar = TipJarStore()
     /// The first-launch introduction. Held back while the app is locked, so it never
     /// appears on top of the lock screen.
-    @State private var showsIntroduction = !Onboarding.isComplete
+    @State private var showsIntroduction = !Onboarding.isComplete || !Onboarding.questionsAsked
+    /// An install that saw the introduction before the questions about you existed is
+    /// asked just those, once.
+    @State private var asksQuestionsOnly = Onboarding.isComplete
     /// The theme picked in Settings.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
 
@@ -103,6 +106,10 @@ public struct RootView: View {
                 lock.sceneDidEnterBackground()
             case .active:
                 model.syncClock()
+                // On launch too, since this runs with `initial: true`. A night's sleep
+                // or a run may have arrived since the last read; a profile loaded
+                // meanwhile keeps the readings (see `AppModel.profile`).
+                Task { await model.refreshHealth() }
                 Task { await lock.sceneDidBecomeActive() }
             default:
                 break
@@ -133,11 +140,15 @@ public struct RootView: View {
         #endif
         #if os(iOS)
         .fullScreenCover(isPresented: introductionBinding) {
-            OnboardingView(lock: lock) { finishIntroduction() }
+            OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
+                finishIntroduction()
+            }
         }
         #else
         .sheet(isPresented: introductionBinding) {
-            OnboardingView(lock: lock) { finishIntroduction() }
+            OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
+                finishIntroduction()
+            }
         }
         #endif
         .environment(lock)
@@ -193,6 +204,8 @@ public struct SettingsView: View {
     @State private var confirmsDeletion = false
     /// Which half of the tab is showing.
     @State private var page: Page = .profile
+    /// Whether Apple Health is on, for its row.
+    @AppStorage(HealthPreferences.enabledKey) private var usesAppleHealth = false
     /// The theme's name, shown on its row.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
     /// The tip jar, opened from its row.
@@ -280,6 +293,15 @@ public struct SettingsView: View {
                 row("During a workout", symbolName: "timer") { WorkoutSettings(model: model) }
                 SettingsRowDivider()
                 row("Recovery", symbolName: "waveform.path.ecg") { recoveryGroup }
+            }
+
+            if model.isAppleHealthAvailable {
+                SettingsRowGroup {
+                    row("Apple Health", symbolName: "heart.text.square",
+                        value: usesAppleHealth ? "On" : "Off") {
+                        HealthSettings(model: model)
+                    }
+                }
             }
 
             Text("Everything here feeds the engine directly. Change one and the other tabs recompute.")
@@ -372,9 +394,9 @@ public struct SettingsView: View {
 
             if model.profile.goal == .fatLoss {
                 Text(
-                    "Workouts focus on time-efficient strength training to help "
-                        + "preserve muscle. Nutrition and daily activity also "
-                        + "contribute to fat loss."
+                    "Workouts stick to strength training that fits your time. "
+                        + "What you eat and how active you are day to day "
+                        + "play a big part in fat loss too."
                 )
                 .font(.caption2)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
@@ -455,7 +477,7 @@ public struct SettingsView: View {
                 in: 0.5...2.0
             )
             Text(
-                "Above 1.0 means you recover faster than the population default. "
+                "Above 1.0 means the app assumes you recover faster than its starting estimate. "
                     + "Your logged session RPE suggests "
                     + model.recalibrated.scale
                         .formatted(.number.precision(.fractionLength(2)))
@@ -603,11 +625,11 @@ public struct SettingsView: View {
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $showsIntroduction) {
-            OnboardingView(lock: lock) { showsIntroduction = false }
+            OnboardingView(lock: lock, model: model) { showsIntroduction = false }
         }
         #else
         .sheet(isPresented: $showsIntroduction) {
-            OnboardingView(lock: lock) { showsIntroduction = false }
+            OnboardingView(lock: lock, model: model) { showsIntroduction = false }
         }
         #endif
     }

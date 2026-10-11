@@ -296,11 +296,14 @@ everything", and a picked or filmed clip is deleted as soon as the overlay is ma
 
 ## Planned controls
 
-### HealthKit ⬜
+### HealthKit ✅
 
-Opt-in, minimal scopes: read bodyweight, write workouts. Nothing implicit, nothing
-requested until the feature is used. The app must function fully with HealthKit
-denied.
+Opt-in and read-only: sleep analysis, HRV (SDNN), resting heart rate, and workouts.
+Nothing is written. Nothing is requested until "Use Apple Health" is tapped in
+Settings, and the app works fully with any or all of it denied. Readings are held in
+memory only (`UserProfile.health` is left out of the profile's coding keys), so they
+never reach the database, a backup archive, or an export. `UserDefaults` keeps the
+on/off switch and the identifiers of workouts already asked about on Today.
 
 ### Watch link ⬜
 

@@ -74,6 +74,39 @@ let workoutSuite = TestSuite(
             )
         },
 
+        TestCase("stand-ins leave out gear you said is missing, and keep coming") { t in
+            guard let press = gymExercise("dumbbell-bench-press") else {
+                t.fail("the catalog has a dumbbell bench press")
+                return
+            }
+            let profile = UserProfile()
+            let noDumbbells = ExerciseAlternatives.alternatives(
+                to: press, profile: profile, catalog: gymCatalog, missing: [.dumbbell]
+            )
+            t.expect(!noDumbbells.isEmpty, "there is something without dumbbells")
+            t.expect(
+                noDumbbells.allSatisfy { !$0.equipment.contains(.dumbbell) },
+                "and none of it needs dumbbells"
+            )
+
+            // Asking again, leaving out what was offered, gives something new.
+            let again = ExerciseAlternatives.alternatives(
+                to: press, profile: profile, catalog: gymCatalog,
+                excluding: Set(noDumbbells.map(\.id)), missing: [.dumbbell]
+            )
+            t.expect(!again.isEmpty, "a second round has more")
+            t.expect(
+                Set(again.map(\.id)).isDisjoint(with: noDumbbells.map(\.id)),
+                "and none of it repeats the first"
+            )
+
+            let more = ExerciseAlternatives.alternatives(
+                to: press, profile: profile, catalog: gymCatalog, missing: [.dumbbell], limit: 6
+            )
+            t.expectEqual(Array(more.prefix(noDumbbells.count)), noDumbbells, "more starts with the same")
+            t.expectEqual(press.gear.contains(.none), false, "gear never lists nothing")
+        },
+
         TestCase("an exercise is most like itself, and alike both ways round") { t in
             guard let bench = gymExercise("barbell-bench-press"),
                   let press = gymExercise("dumbbell-bench-press"),

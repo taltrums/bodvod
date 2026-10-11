@@ -23,7 +23,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Strength
     case rir, estimatedMax, plates, records, history, progress
     // Profile
-    case goal, experience, bodyweight, equipment, exclusions, priorityMuscles
+    case goal, experience, aboutYou, bodyweight, equipment, exclusions, priorityMuscles
     // Privacy and data
     case backups, appLock
 
@@ -56,6 +56,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progress: "Progress over time"
         case .goal: "Training goal"
         case .experience: "Experience level"
+        case .aboutYou: "Age and gender"
         case .bodyweight: "Bodyweight"
         case .equipment: "Equipment"
         case .exclusions: "Injuries and exclusions"
@@ -92,6 +93,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .progress: "chart.line.uptrend.xyaxis"
         case .goal: "target"
         case .experience: "chart.line.uptrend.xyaxis"
+        case .aboutYou: "person"
         case .bodyweight: "figure.stand"
         case .equipment: "dumbbell"
         case .exclusions: "hand.raised"
@@ -121,7 +123,10 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         ),
         InfoGroup(
             title: "Your profile",
-            topics: [.goal, .experience, .bodyweight, .equipment, .exclusions, .priorityMuscles]
+            topics: [
+                .goal, .experience, .aboutYou, .bodyweight, .equipment, .exclusions,
+                .priorityMuscles,
+            ]
         ),
         InfoGroup(title: "Privacy and your data", topics: [.backups, .appLock]),
     ]
@@ -228,7 +233,7 @@ public enum InfoLibrary {
                                      value: percent(CandidateScore.goalFitWeight)),
                             InfoFact(label: "How recently you did it",
                                      value: percent(CandidateScore.noveltyWeight)),
-                            InfoFact(label: "Growth for the fatigue it costs",
+                            InfoFact(label: "Work done for the fatigue it costs",
                                      value: percent(CandidateScore.efficiencyWeight)),
                         ]
                     ),
@@ -254,8 +259,8 @@ public enum InfoLibrary {
                             + "\(profile.daysPerWeek) session"
                             + "\(profile.daysPerWeek == 1 ? "" : "s") a week you train, so "
                             + "once today has covered a muscle's share, other muscles move "
-                            + "up. That trains each muscle two or three times a week instead "
-                            + "of burying it once."
+                            + "up. That way each muscle tends to come up two or three times a "
+                            + "week rather than all in one go."
                     ),
                     InfoSection(
                         heading: "Fitted to your time",
@@ -272,9 +277,11 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "What it cannot know",
-                        body: "BodVod reads no health data: not your sleep, illness, or "
-                            + "medical history. Everything comes from what you log, plus the "
-                            + "daily \"How do you feel?\" answer. It is not medical advice."
+                        body: "BodVod knows nothing about illness or medical history. "
+                            + "Everything comes from what you log, the daily \"How do you "
+                            + "feel?\" answer, and, only if you turn it on, sleep, heart "
+                            + "readings and other workouts from Apple Health. It is not "
+                            + "medical advice."
                     ),
                 ],
                 related: [
@@ -306,8 +313,8 @@ public enum InfoLibrary {
                             InfoFact(
                                 label: "Single area (Chest, Arms…)",
                                 value: "at most \(Int(WorkoutGenerator.focusedSessionSetCap)) "
-                                    + "direct sets per muscle in one session — past that, extra "
-                                    + "sets mostly add fatigue"
+                                    + "direct sets per muscle in one session, so one muscle "
+                                    + "does not take over"
                             ),
                             InfoFact(
                                 label: "Full Body",
@@ -372,9 +379,8 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Why only one question",
-                        body: "A questionnaire with eight sliders gets answered honestly for a "
-                            + "week and then ignored, and a model that keeps trusting stale "
-                            + "answers is worse than one that never asked."
+                        body: "One quick question is easier to keep answering than a long form, "
+                            + "and the plan only uses today's answer."
                     ),
                 ],
                 related: [.muscleFatigue, .systemicFatigue, .howPlansWork]
@@ -411,7 +417,8 @@ public enum InfoLibrary {
                     InfoSection(
                         heading: "Your weakest set decides",
                         body: "Finishing 12, 12 and 6 is not finishing the range. The lowest "
-                            + "set is the one that counts, which is what stops you stalling."
+                            + "set is the one that counts, so the weight goes up once every "
+                            + "set gets there."
                     ),
                     InfoSection(
                         heading: "Only weights you can load",
@@ -446,9 +453,8 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Why sets take the cut",
-                        body: "Keeping the weight roughly the same holds on to your strength "
-                            + "and technique; volume is what drives fatigue, so volume is what "
-                            + "comes down."
+                        body: "The weight stays close to normal so the lifts still feel "
+                            + "familiar, and the cut comes mostly from fewer sets."
                     ),
                     InfoSection(
                         heading: "Main muscles only",
@@ -735,8 +741,8 @@ public enum InfoLibrary {
 
         case .systemicFatigue:
             return InfoContent(
-                summary: "Whole-body fatigue, separate from any one muscle — why a heavy day "
-                    + "of squats and deadlifts leaves you flat for everything.",
+                summary: "Whole-body fatigue, separate from any one muscle — the kind a heavy "
+                    + "day of squats and deadlifts can leave behind.",
                 sections: [
                     InfoSection(
                         heading: "How it builds",
@@ -750,8 +756,8 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "What it triggers",
-                        body: "Above \(percent(Deload.systemicFatigueThreshold)), BodVod advises "
-                            + "a deload until it comes back down."
+                        body: "Above \(percent(Deload.systemicFatigueThreshold)), BodVod suggests "
+                            + "easing off with a deload until it comes back down."
                     ),
                 ],
                 related: [.deload, .muscleFatigue, .sessionRPE]
@@ -760,7 +766,7 @@ public enum InfoLibrary {
         case .jointStress:
             return InfoContent(
                 summary: "Load on your shoulders, elbows, wrists, spine, hips, knees, and "
-                    + "ankles — the part you cannot feel until it is a problem.",
+                    + "ankles — which you may not notice the way you notice sore muscles.",
                 sections: [
                     InfoSection(
                         heading: "How it builds",
@@ -770,10 +776,10 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "How it fades",
-                        body: "Connective tissue recovers far more slowly than muscle: joint "
+                        body: "Joints are estimated to recover more slowly than muscle: joint "
                             + "stress halves every \(hours(recovery.halfLifeHours(for: .shoulder))) "
-                            + "at your recovery scale. It is the same for every joint, because "
-                            + "the research does not support finer numbers."
+                            + "at your recovery scale. It is the same for every joint, to keep "
+                            + "the estimate simple."
                     ),
                     InfoSection(
                         heading: "How it is used",
@@ -793,18 +799,18 @@ public enum InfoLibrary {
                     InfoSection(
                         heading: "The recovery scale",
                         body: "Yours is \(number(recovery.scale, digits: 2)). Above 1.0 means "
-                            + "you recover faster than the population default, below 1.0 "
+                            + "you recover faster than the starting estimate, below 1.0 "
                             + "slower. It stretches or shrinks every recovery time in the app."
                     ),
                     InfoSection(
-                        heading: "How it retunes",
+                        heading: "How it adjusts",
                         body: "BodVod predicts how hard each session should feel. If you keep "
                             + "rating sessions harder than predicted, you are recovering more "
                             + "slowly than it thinks. After at least "
                             + "\(RecoveryProfile.minimumRecalibrationSamples) rated sessions it "
                             + "suggests a new scale — the \"RPE suggests\" figure. It moves "
-                            + "gradually and stays between 0.5 and 2.0, so one bad week cannot "
-                            + "wreck it."
+                            + "gradually and stays between 0.5 and 2.0, so one bad week does not "
+                            + "throw it off."
                     ),
                     InfoSection(
                         heading: "Nothing changes on its own",
@@ -817,8 +823,8 @@ public enum InfoLibrary {
 
         case .effectiveSets:
             return InfoContent(
-                summary: "Weekly volume per muscle, counted the way the research quotes it: "
-                    + "in direct sets.",
+                summary: "Weekly volume per muscle, counted in direct sets, the way most "
+                    + "training guides count it.",
                 sections: [
                     InfoSection(
                         heading: "How a set counts",
@@ -845,13 +851,13 @@ public enum InfoLibrary {
                         heading: "The three landmarks",
                         facts: [
                             InfoFact(label: "MEV — minimum effective volume",
-                                     value: "below this, a muscle is not getting enough "
-                                        + "to grow"),
+                                     value: "below this, a muscle is probably getting "
+                                        + "too little work"),
                             InfoFact(label: "MAV — maximum adaptive volume",
-                                     value: "the top of the productive range"),
+                                     value: "roughly where more sets start to add less"),
                             InfoFact(label: "MRV — maximum recoverable volume",
-                                     value: "past this, you cannot recover from what you "
-                                        + "are doing"),
+                                     value: "past this, the work may be more than you "
+                                        + "can recover from"),
                         ]
                     ),
                     InfoSection(
@@ -871,14 +877,14 @@ public enum InfoLibrary {
                             InfoFact(label: VolumeStatus.productive.displayName,
                                      value: "between MEV and MAV"),
                             InfoFact(label: VolumeStatus.diminishing.displayName,
-                                     value: "between MAV and MRV: more sets buy less"),
+                                     value: "between MAV and MRV: more sets likely add less"),
                             InfoFact(label: VolumeStatus.overreaching.displayName,
                                      value: "past MRV: lifts where it is a main muscle deload"),
                         ]
                     ),
                     InfoSection(
                         heading: "Where the numbers come from",
-                        body: "Population estimates from hypertrophy research, scaled by "
+                        body: "Rough estimates based on training research, scaled by "
                             + "experience. They describe people in general, not you."
                     ),
                 ],
@@ -930,9 +936,9 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "How far to trust it",
-                        body: "Below about 6 reps the formulas agree within a percent or two; "
-                            + "by 15 reps they can differ by 10% or more. Heavier, lower-rep "
-                            + "sets give the tightest estimate."
+                        body: "At low reps the formulas stay close together; at high reps "
+                            + "they spread further apart. Heavier, lower-rep sets give the "
+                            + "tightest estimate."
                     ),
                     InfoSection(
                         heading: "What it is used for",
@@ -1018,8 +1024,8 @@ public enum InfoLibrary {
                     InfoSection(
                         heading: "How much it matters",
                         body: "Goal fit is \(percent(CandidateScore.goalFitWeight)) of each "
-                            + "exercise's score. An exercise's own safe rep range always wins "
-                            + "over the goal's: you will never be handed 20-rep deadlifts."
+                            + "exercise's score. An exercise's own rep range comes first, so you "
+                            + "will not be handed 20-rep deadlifts."
                     ),
                 ],
                 related: [.rir, .rest, .howPlansWork]
@@ -1027,7 +1033,7 @@ public enum InfoLibrary {
 
         case .experience:
             return InfoContent(
-                summary: "Scales how much weekly volume you need and how fast weights go up.",
+                summary: "Scales the weekly volume targets and how fast weights go up.",
                 sections: [
                     InfoSection(
                         heading: experience.displayName,
@@ -1038,8 +1044,8 @@ public enum InfoLibrary {
                             InfoFact(label: "Weight increase when earned",
                                      value: percent(experience.progressionRate)),
                             InfoFact(label: "Exercises offered",
-                                     value: "up to one skill level beyond yours — that is how "
-                                        + "you learn a lift"),
+                                     value: "up to one skill level beyond yours, so there "
+                                        + "is room to learn new lifts"),
                         ]
                     ),
                 ],
@@ -1109,7 +1115,7 @@ public enum InfoLibrary {
                             + "at \(Mass.formatted(heavier, in: units)) are not the same work. "
                             + "For these lifts your bodyweight is added to whatever you log "
                             + "when your one-rep max is estimated, and so to your estimated-1RM "
-                            + "record — getting stronger shows even when the number on the "
+                            + "record — progress can show even when the number on the "
                             + "belt stays the same. Without a bodyweight, these lifts get no "
                             + "strength estimate at all."
                     ),
@@ -1243,8 +1249,8 @@ public enum InfoLibrary {
             let chosen = Muscle.displayOrdered.filter { profile.priorityMuscles.contains($0) }
             return InfoContent(
                 summary: "Muscles you want more of — a lagging area. The plan gets each one to "
-                    + "its weekly minimum first, then keeps adding work up to MAV, the top of "
-                    + "its productive range.",
+                    + "its weekly minimum first, then keeps adding work up to MAV, its upper "
+                    + "target.",
                 sections: [
                     InfoSection(
                         heading: "What it changes",
@@ -1291,15 +1297,15 @@ public enum InfoLibrary {
                         heading: "What it does not change",
                         body: "Recovery still decides the day: a tired priority waits. The extra "
                             + "is spread across the week's sessions like the rest, and it stops "
-                            + "at MAV, so it never pushes a muscle into diminishing returns. It "
+                            + "at MAV, so it does not push a muscle past that target. It "
                             + "changes which exercises are chosen, not how many sets each one "
                             + "gets."
                     ),
                     InfoSection(
                         heading: chosen.isEmpty ? "None chosen yet" : "Yours",
                         body: chosen.isEmpty
-                            ? "Pick them in Settings. One or two works best: prioritise "
-                                + "everything and nothing stands out."
+                            ? "Pick them in Settings. One or two is a good place to start: "
+                                + "prioritise everything and nothing stands out."
                             : "",
                         facts: chosen.map { muscle in
                             InfoFact(label: muscle.displayName, value: landmarks(muscle, experience))
@@ -1307,6 +1313,48 @@ public enum InfoLibrary {
                     ),
                 ],
                 related: [.volumeLandmarks, .howPlansWork, .exclusions]
+            )
+
+        case .aboutYou:
+            let band = profile.ageBand(on: Date())
+            let gender = profile.gender
+            return InfoContent(
+                summary: "Both optional. Each makes a small adjustment to the plan; your log "
+                    + "still decides most of it.",
+                sections: [
+                    InfoSection(
+                        heading: "Age",
+                        facts: [
+                            InfoFact(label: "Under 18 and 65+",
+                                     value: "keeps to lifts at your experience level"),
+                            InfoFact(label: "50 and over",
+                                     value: "leans a little toward lifts that are easier on "
+                                        + "your joints"),
+                            InfoFact(label: "18–49", value: "no change"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Gender",
+                        facts: [
+                            InfoFact(label: "Woman",
+                                     value: "rest ×\(number(Gender.woman.restMultiplier, digits: 2))"),
+                            InfoFact(label: "Anything else, or not saying", value: "no change"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Yours",
+                        facts: [
+                            InfoFact(label: "Age", value: band?.displayName ?? "not set"),
+                            InfoFact(label: "Gender", value: gender?.displayName ?? "not set"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Where it goes",
+                        body: "Nowhere. Like the rest of your profile, it stays on this phone "
+                            + "and is only in a backup or export if you make one."
+                    ),
+                ],
+                related: [.experience, .jointStress, .rest]
             )
 
         case .progress:
@@ -1417,9 +1465,8 @@ public enum InfoLibrary {
                 sections: [
                     InfoSection(
                         heading: "Always on",
-                        body: "Your workout database is stored with iOS Data Protection, so it "
-                            + "is unreadable while the phone is locked — even to someone "
-                            + "holding it."
+                        body: "Your workout database is stored with iOS Data Protection, so iOS "
+                            + "keeps it encrypted while the phone is locked."
                     ),
                     InfoSection(
                         heading: "The app lock (optional)",

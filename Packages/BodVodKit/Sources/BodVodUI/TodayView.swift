@@ -27,12 +27,11 @@ public struct TodayView: View {
                     problems
                     questPanel
                 }
+                HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 ReadinessRow(model: model)
                 focusPicker
                 plan
-                planNotes
-                summary
-                recordsSection
+                moreLinks
                 // Where the loads are actually being prescribed, not buried in a licence.
                 LimitationsNotice(isCompact: true)
             }
@@ -117,7 +116,7 @@ public struct TodayView: View {
                 if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
                     HStack(spacing: 2) {
                         StatusChip(
-                            text: "Systemic fatigue high — deload advised",
+                            text: "Whole-body fatigue looks high — a lighter day may help",
                             tint: Theme.statusCritical,
                             symbolName: "exclamationmark.triangle.fill"
                         )
@@ -229,6 +228,48 @@ public struct TodayView: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    // MARK: More
+
+    /// Everything that is not today's workout, one tap away instead of stacked under
+    /// it: the week's numbers, records, and how the plan was put together. Today is
+    /// for starting the session, so it carries only what that needs.
+    private var moreLinks: some View {
+        SettingsRowGroup {
+            link(
+                "This week", symbolName: "calendar",
+                value: "\(model.sessionsThisWeek) of \(model.profile.daysPerWeek)"
+            ) {
+                summary
+            }
+            if !model.records.isEmpty {
+                SettingsRowDivider()
+                link("Personal records", symbolName: "trophy", value: "\(model.records.count)") {
+                    recordsSection
+                }
+            }
+            if model.generated != nil || !model.plan.isEmpty {
+                SettingsRowDivider()
+                link("How this plan was made", symbolName: "wand.and.stars") {
+                    planNotes
+                }
+            }
+        }
+    }
+
+    private func link<Content: View>(
+        _ title: String,
+        symbolName: String,
+        value: String? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        NavigationLink {
+            SettingsDetailPage(title) { content() }
+        } label: {
+            SettingsRow(title: title, symbolName: symbolName, value: value)
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: How the plan was made
 
     /// What the generator wants you to know, and the optional on-device refinement.
@@ -330,7 +371,6 @@ public struct TodayView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "This week")
             // A KPI grid of stat tiles, not a grouped bar chart of four numbers. Two
             // across, so each number gets room on a phone.
             LazyVGrid(
@@ -379,7 +419,7 @@ public struct TodayView: View {
             value: "\(model.underTrained.count)",
             caption: model.underTrained.isEmpty
                 ? "nothing lagging"
-                : "worst: \(model.underTrained[0].muscle.displayName)",
+                : "furthest behind: \(model.underTrained[0].muscle.displayName)",
             accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
             symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle",
             info: .volumeLandmarks

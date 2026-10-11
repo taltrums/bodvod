@@ -38,15 +38,21 @@ struct ReadinessRow: View {
                 InfoButton(topic: .readiness)
             }
             Text(
-                "The app only sees what you lifted. If today feels different, say so "
-                    + "and the plan adjusts. Skipping it is fine."
+                "If today feels different from what your log shows, say so and the "
+                    + "plan adjusts. Skipping it is fine."
             )
             .font(Theme.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
 
+            if let suggestion = model.todayHealthReadiness {
+                HealthReadinessHint(suggestion: suggestion)
+            }
+
             Button("Check in") {
-                feeling = 3
+                // Starts on Apple Health's suggestion, when there is one, to confirm
+                // or change.
+                feeling = model.todayHealthReadiness?.feeling ?? 3
                 isRestDay = false
                 isEditing = true
             }
@@ -211,8 +217,8 @@ struct LimitationsNotice: View {
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 Text(
-                    "BodVod knows nothing about your health, sleep, or medical history — "
-                        + "only what you have logged. Not medical advice."
+                    "BodVod knows nothing about your medical history, and only reads Apple "
+                        + "Health if you turn it on. Not medical advice."
                 )
                 .font(.caption2)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -224,15 +230,17 @@ struct LimitationsNotice: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
-                bullet("It reads no health data.", "No Apple Health, no sleep, no resting "
-                    + "heart rate, no HRV. Recovery is inferred from the sets you log and "
-                    + "the one \"how do you feel\" report — nothing is measured about your body.")
+                bullet("It reads health data only if you ask.", "Without Apple Health, "
+                    + "recovery is estimated from the sets you log and the \"how do you feel\" "
+                    + "check-in. With it turned on in Settings, sleep, HRV, resting heart rate "
+                    + "and other workouts shade that estimate. They are read on the phone and "
+                    + "never saved or sent.")
                 bullet("It knows nothing about medical conditions.", "There is no data "
                     + "source that could tell it a movement is contraindicated for you. If "
                     + "something is off-limits, rule out the exercise or the muscle in "
                     + "Settings → Injuries and limits — it will then never be offered.")
-                bullet("Its numbers are population estimates.", "Recovery half-lives and "
-                    + "volume landmarks come from the strength literature. They describe "
+                bullet("Its numbers are general estimates.", "Recovery half-lives and "
+                    + "volume landmarks are based on training research. They describe "
                     + "people in general, not you specifically, which is why they are all "
                     + "adjustable.")
 

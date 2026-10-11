@@ -330,6 +330,12 @@ public struct UserProfile: Codable, Sendable, Hashable {
     public var units: UnitSystem
     public var equipment: EquipmentProfile
 
+    /// What Apple Health said when it was last read, when you turned that on.
+    ///
+    /// In memory only: it is not in ``CodingKeys``, so it is never written to disk or
+    /// into an export, and it is read from Health afresh each time the app opens.
+    public var health: HealthSnapshot? = nil
+
     /// Target session length in minutes. The generator treats this as a real
     /// budget and will not hand you a 90-minute workout when you said 45.
     public var sessionMinutes: Int
@@ -368,6 +374,14 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// which lifts get them and why.
     public var warmUpSets: Bool
 
+    /// Year of birth, from the age you gave. Optional; see ``AgeBand`` for what it
+    /// changes.
+    public var birthYear: Int?
+    /// Optional; see ``Gender`` for what it changes.
+    public var gender: Gender?
+    /// What you trained just before installing, if you said. See ``RecentTraining``.
+    public var recentTraining: RecentTraining?
+
     public init(
         goal: TrainingGoal = .hypertrophy,
         experience: ExperienceLevel = .intermediate,
@@ -381,7 +395,10 @@ public struct UserProfile: Codable, Sendable, Hashable {
         priorityMuscles: Set<Muscle> = [],
         recoveryScale: Double = 1.0,
         readinessReports: [ReadinessReport] = [],
-        warmUpSets: Bool = true
+        warmUpSets: Bool = true,
+        birthYear: Int? = nil,
+        gender: Gender? = nil,
+        recentTraining: RecentTraining? = nil
     ) {
         self.goal = goal
         self.experience = experience
@@ -398,6 +415,9 @@ public struct UserProfile: Codable, Sendable, Hashable {
             readinessReports.sorted { $0.day > $1.day }.prefix(ReadinessReport.retentionDays)
         )
         self.warmUpSets = warmUpSets
+        self.birthYear = birthYear
+        self.gender = gender
+        self.recentTraining = recentTraining
     }
 }
 
@@ -406,6 +426,7 @@ extension UserProfile {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
         case readinessReports, warmUpSets
+        case birthYear, gender, recentTraining
     }
 
     public init(from decoder: any Decoder) throws {
@@ -430,6 +451,12 @@ extension UserProfile {
             [ReadinessReport].self, forKey: .readinessReports) ?? []
         // Absent in anything saved before warm-ups existed; those get the default.
         warmUpSets = try c.decodeIfPresent(Bool.self, forKey: .warmUpSets) ?? true
+        // Absent in anything saved before the first-launch questions existed. An
+        // unknown gender from a newer version reads as unanswered rather than failing
+        // the whole profile.
+        birthYear = try c.decodeIfPresent(Int.self, forKey: .birthYear)
+        gender = try? c.decodeIfPresent(Gender.self, forKey: .gender)
+        recentTraining = try? c.decodeIfPresent(RecentTraining.self, forKey: .recentTraining)
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range
@@ -455,8 +482,19 @@ extension UserProfile {
 
     /// Fatigue multiplier for a given day. 1.0 when nothing was reported — an absent
     /// report means "no information", not "I feel terrible".
+    ///
+    /// Without a report, Apple Health's sleep and heart readings shade it at half
+    /// strength when they were read that day. Your own answer always replaces them.
     public func fatigueMultiplier(on date: Date) -> Double {
-        readiness(on: date)?.fatigueMultiplier ?? 1.0
+        readiness(on: date)?.fatigueMultiplier
+            ?? healthReadiness(on: date)?.fatigueMultiplier
+            ?? 1.0
+    }
+
+    /// Workouts from other apps and devices that BodVod did not log, for the
+    /// recovery model. Empty unless Apple Health is in use.
+    public func outsideWorkouts(given sessions: [WorkoutSession]) -> [OutsideWorkout] {
+        health?.unlogged(given: sessions) ?? []
     }
 
     /// Whether the user has declared this a rest day.
@@ -467,12 +505,19 @@ extension UserProfile {
     /// Whether an exercise is allowed for this user, accounting for equipment,
     /// explicit exclusions, injuries, and technical skill.
     public func permits(_ exercise: Exercise) -> Bool {
+        permits(exercise, on: Date())
+    }
+
+    /// ``permits(_:)`` on a given day, which matters only for the age rules.
+    public func permits(_ exercise: Exercise, on date: Date) -> Bool {
         if excludedExerciseIDs.contains(exercise.id) { return false }
         if !exercise.isAvailable(with: equipment.available) { return false }
         if exercise.trainedMuscles.contains(where: excludedMuscles.contains) { return false }
         // Allow one level of reach beyond current experience — that is how you
-        // learn a lift — but not two.
-        if exercise.skill.rank > experience.rank + 1 { return false }
+        // learn a lift — but not two. Not at all for some ages: see
+        // `AgeBand.allowsSkillReach`.
+        let reach = ageBand(on: date)?.allowsSkillReach == false ? 0 : 1
+        if exercise.skill.rank > experience.rank + reach { return false }
         return true
     }
 }

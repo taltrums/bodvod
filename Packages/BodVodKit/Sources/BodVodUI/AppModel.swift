@@ -46,8 +46,23 @@ public final class AppModel {
     // MARK: Inputs
 
     public var profile: UserProfile {
-        didSet { recompute() }
+        didSet {
+            // Health readings are never saved, so a profile loaded or imported from
+            // disk arrives without them. Put back the ones read this session.
+            if profile.health != healthReading {
+                profile.health = healthReading
+            }
+            recompute()
+        }
     }
+    /// What Apple Health said when last read, in memory only. See
+    /// `AppModel+Health.swift`.
+    public internal(set) var healthReading: HealthSnapshot? {
+        didSet { profile.health = healthReading }
+    }
+    /// Workouts from Apple Health already answered on Today, so each is asked about
+    /// once. Health's identifiers only, kept on this phone.
+    var answeredHealthWorkouts: [UUID] = HealthPreferences.answeredWorkouts
     public var recovery: RecoveryProfile {
         didSet { recompute() }
     }
@@ -89,7 +104,16 @@ public final class AppModel {
     /// `isCompleted == false` holding prescribed values, and logging fills in what
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
-    public private(set) var activeSession: WorkoutSession?
+    public internal(set) var activeSession: WorkoutSession?
+
+    /// Gear you said is not there during this workout. Every swap after that leaves it
+    /// out too, so you are not offered the dumbbells you just said you do not have.
+    /// Only for this workout: your equipment in Settings stays as it is.
+    public private(set) var missingGear: Set<Equipment> = []
+
+    /// Exercises swapped out of this workout, so asking for another stand-in offers
+    /// something new instead of the one you just moved away from.
+    private var swappedOut: Set<String> = []
 
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
@@ -482,7 +506,7 @@ public final class AppModel {
     public func unavailableCount(in template: WorkoutTemplate) -> Int {
         template.items.count { item in
             guard let exercise = catalog.exercise(id: item.exerciseID) else { return true }
-            return !profile.permits(exercise)
+            return !profile.permits(exercise, on: asOf)
         }
     }
 
@@ -592,27 +616,41 @@ public final class AppModel {
     // MARK: Swapping an exercise
 
     /// The closest stand-ins for an exercise in the workout — same main muscles, your
-    /// equipment and exclusions — leaving out what is already in the workout.
-    public func alternatives(forEntry entryID: UUID) -> [Exercise] {
+    /// equipment and exclusions — leaving out what is already in the workout, what was
+    /// swapped out of it, and anything that needs gear in `missing`.
+    public func alternatives(
+        forEntry entryID: UUID,
+        missing: Set<Equipment> = [],
+        limit: Int = 3
+    ) -> [Exercise] {
         guard let session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID }),
               let exercise = catalog.exercise(id: entry.exerciseID)
         else { return [] }
         return ExerciseAlternatives.alternatives(
             to: exercise, profile: profile, catalog: catalog,
-            excluding: Set(session.entries.map(\.exerciseID))
+            excluding: Set(session.entries.map(\.exerciseID)).union(swappedOut),
+            missing: missing,
+            limit: limit
         )
     }
 
-    /// Swap an exercise in the workout for another — the rack is taken, or it does not
-    /// feel right today.
+    /// Swap an exercise in the workout for another — the rack is taken, the gear is not
+    /// there, or it does not feel right today.
     ///
     /// Sets already logged stay where they are; the sets still to do move to the new
     /// exercise, prescribed from your history of it, with warm-ups if it needs them.
-    public func swapExercise(entryID: UUID, to exercise: Exercise) {
+    /// `missing` becomes the gear left out of later swaps in this workout.
+    public func swapExercise(
+        entryID: UUID,
+        to exercise: Exercise,
+        missing: Set<Equipment>? = nil
+    ) {
         guard var session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID })
         else { return }
+        if let missing { missingGear = missing }
+        swappedOut.insert(entry.exerciseID)
 
         let remaining = entry.sets.count { !$0.isCompleted && $0.kind != .warmup }
         let replacement = prescribedEntry(for: exercise, order: entry.order, sets: remaining)
@@ -623,6 +661,12 @@ public final class AppModel {
             )
         }
         activeSession = session
+    }
+
+    /// Swaps are remembered for one workout only.
+    private func forgetSwaps() {
+        missingGear = []
+        swappedOut = []
     }
 
     // MARK: Supersets
@@ -669,7 +713,7 @@ public final class AppModel {
         let taken = Set(activeSession?.entries.map(\.exerciseID) ?? [])
         let pool = query.isEmpty ? catalog.exercises : catalog.search(query)
         return pool
-            .filter { profile.permits($0) && !taken.contains($0.id) }
+            .filter { profile.permits($0, on: asOf) && !taken.contains($0.id) }
             .sorted { $0.name < $1.name }
     }
 
@@ -759,6 +803,7 @@ public final class AppModel {
         guard !session.completedSets.isEmpty else {
             activeSession = nil
             pastWorkoutMinutes = nil
+            forgetSwaps()
             return nil
         }
 
@@ -785,6 +830,7 @@ public final class AppModel {
 
         activeSession = nil
         pastWorkoutMinutes = nil
+        forgetSwaps()
         // The clock catches up first, so recovery and volume count the workout just
         // finished rather than treating it as still to come.
         if followsWallClock, let ended = session.endedAt, ended > asOf {
@@ -798,6 +844,7 @@ public final class AppModel {
     public func cancelWorkout() {
         activeSession = nil
         pastWorkoutMinutes = nil
+        forgetSwaps()
     }
 
     // MARK: History
@@ -983,6 +1030,28 @@ public final class AppModel {
         apply(updated)
     }
 
+    /// Set or clear your age. Returns `false`, changing nothing, for an age outside
+    /// ``UserProfile/ageRange``.
+    @discardableResult
+    public func setAge(_ age: Int?) -> Bool {
+        var updated = profile
+        guard updated.setAge(age, on: asOf) else { return false }
+        apply(updated)
+        return true
+    }
+
+    /// Set your gender, or clear it.
+    public func setGender(_ gender: Gender?) {
+        var updated = profile
+        updated.gender = gender
+        apply(updated)
+    }
+
+    /// Write in what the first-launch questions collected.
+    public func adopt(_ answers: OnboardingAnswers) {
+        apply(answers.applied(to: profile, on: asOf))
+    }
+
     /// Adopt an edited profile, if anything changed, and save it.
     private func apply(_ updated: UserProfile) {
         guard updated != profile else { return }
@@ -1062,6 +1131,7 @@ public final class AppModel {
             try await store.save(recovery: recovery)
             activeSession = nil
             pastWorkoutMinutes = nil
+            forgetSwaps()
             // The store dropped the routines with everything else.
             templates = []
             asOf = resetAt
@@ -1140,6 +1210,7 @@ public final class AppModel {
             let ids = try await LocalWorkoutAI.preferredExerciseIDs(
                 goal: profile.goal.rawValue,
                 experience: profile.experience.displayName,
+                ageRange: profile.ageBand(on: asOf)?.displayName ?? "Not given",
                 readiness: profile.readiness(on: asOf)?.displayName ?? "Normal",
                 readinessNote: profile.readiness(on: asOf)?.note,
                 weeklyShortfalls: shortfalls.isEmpty ? "None reported" : shortfalls,
@@ -1195,7 +1266,9 @@ public final class AppModel {
         localAIMessage = nil
         fatigue = FatigueModel.state(
             at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
-            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: sessions)
         )
         let weekly = VolumeAccounting.trailingWeek(
             sessions: sessions, catalog: catalog, endingAt: asOf

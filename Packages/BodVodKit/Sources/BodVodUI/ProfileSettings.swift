@@ -50,37 +50,96 @@ struct BodySettings: View {
         let units = model.profile.units
         let range = UserProfile.bodyweightRangeKg
 
+        VStack(alignment: .leading, spacing: Theme.gutter) {
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsGroupTitle(title: "Your body", info: .bodyweight)
+                HStack {
+                    Text("Bodyweight")
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    Spacer()
+                    NumberField(
+                        label: units.abbreviation,
+                        text: model.profile.bodyweightKg.map {
+                            Mass.formatted($0, in: units, includeUnit: false)
+                        } ?? "",
+                        placeholder: "—",
+                        width: 72
+                    ) { text in
+                        // Empty is an answer: "don't use one".
+                        if text.trimmingCharacters(in: .whitespaces).isEmpty {
+                            return model.setBodyweight(nil)
+                        }
+                        guard let value = NumberEntry.decimal(text) else { return false }
+                        let kg = Mass.canonical(value, from: units)
+                        guard range.contains(kg) else { return false }
+                        return model.setBodyweight(kg)
+                    }
+                    // Typed in the units shown, so a change of units starts the field again.
+                    .id(units)
+                }
+                SettingsNote(
+                    "Needed to estimate your strength on pull-ups, dips, and other lifts "
+                        + "where you move your own weight. Each workout keeps the bodyweight it "
+                        + "started with."
+                )
+            }
+            .card(padding: 12)
+
+            AboutYouSettings(model: model)
+        }
+    }
+}
+
+/// Age and gender. Both optional, and each only nudges the plan.
+struct AboutYouSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SettingsGroupTitle(title: "Your body", info: .bodyweight)
+            SettingsGroupTitle(title: "About you", info: .aboutYou)
             HStack {
-                Text("Bodyweight")
+                Text("Age")
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 Spacer()
                 NumberField(
-                    label: units.abbreviation,
-                    text: model.profile.bodyweightKg.map {
-                        Mass.formatted($0, in: units, includeUnit: false)
-                    } ?? "",
+                    label: "years",
+                    text: model.profile.age(on: model.asOf).map { String($0) } ?? "",
                     placeholder: "—",
+                    allowsDecimal: false,
                     width: 72
                 ) { text in
-                    // Empty is an answer: "don't use one".
+                    // Empty is an answer: "not saying".
                     if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                        return model.setBodyweight(nil)
+                        return model.setAge(nil)
                     }
-                    guard let value = NumberEntry.decimal(text) else { return false }
-                    let kg = Mass.canonical(value, from: units)
-                    guard range.contains(kg) else { return false }
-                    return model.setBodyweight(kg)
+                    guard let age = NumberEntry.whole(text) else { return false }
+                    return model.setAge(age)
                 }
-                // Typed in the units shown, so a change of units starts the field again.
-                .id(units)
+            }
+            HStack {
+                Text("Gender")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                Spacer()
+                Picker("Gender", selection: Binding(
+                    get: { model.profile.gender },
+                    set: { model.setGender($0) }
+                )) {
+                    Text("Not set").tag(Gender?.none)
+                    ForEach(Gender.allCases, id: \.self) { gender in
+                        Text(gender.displayName).tag(Gender?.some(gender))
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
             }
             SettingsNote(
-                "Needed to estimate your strength on pull-ups, dips, and other lifts "
-                    + "where you move your own weight. Each workout keeps the bodyweight it "
-                    + "started with."
+                "Optional. From 50 the plan leans a little toward lifts that are easier on "
+                    + "your joints; under 18 and from 65 it keeps to lifts at your level. "
+                    + "Tap ⓘ for the rest."
             )
         }
         .card(padding: 12)
@@ -446,7 +505,7 @@ struct PrioritySettings: View {
             SettingsNote(
                 "Muscles you want more of. Past its weekly minimum, each keeps getting "
                     + "work up to MAV when it has recovered, taking some time from the other "
-                    + "muscles. One or two works best."
+                    + "muscles. One or two is a good place to start."
             )
             MuscleChips(
                 isOn: { profile.priorityMuscles.contains($0) },

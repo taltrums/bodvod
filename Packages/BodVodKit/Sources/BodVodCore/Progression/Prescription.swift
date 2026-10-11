@@ -46,7 +46,7 @@ public enum ProgressionReason: String, CaseIterable, Codable, Sendable, Hashable
     public var explanation: String {
         switch self {
         case .noHistory:
-            "No history for this lift yet — log a set and the next one will be calibrated."
+            "No history for this lift yet — log a set and the next one will build on it."
         case .earnedIncrease:
             "You finished the top of the rep range with reps left in reserve, so the load goes up."
         case .repProgression:
@@ -56,9 +56,9 @@ public enum ProgressionReason: String, CaseIterable, Codable, Sendable, Hashable
         case .backOff:
             "You came in under the rep range last time, so the load comes down to where you can hit it."
         case .deloadVolume:
-            "Weekly volume for this muscle is past what you can recover from. Lighter week."
+            "Weekly volume for this muscle is past the app's recovery estimate. Lighter week."
         case .deloadFatigue:
-            "Systemic fatigue is high. Loading this hard now costs more than it builds."
+            "Whole-body fatigue looks high, so this one is lighter for now."
         case .atEquipmentCeiling:
             "You have earned more load, but there is nothing heavier available. Add reps instead."
         case .incrementTooCoarse:

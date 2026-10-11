@@ -15,6 +15,8 @@ public struct ActiveWorkoutView: View {
     @State private var restEndsAt: Date?
     /// Why the current rest is longer than prescribed, when it is.
     @State private var restNote: String?
+    /// How long the current rest is in all, for its progress bar.
+    @State private var restSeconds: Int = 0
     @State private var isFinishing = false
     /// Discard is armed by the first tap and committed by the second.
     @State private var isConfirmingDiscard = false
@@ -48,7 +50,7 @@ public struct ActiveWorkoutView: View {
                         supersetCueCard(supersetCue)
                     }
                     if let restEndsAt {
-                        RestTimer(endsAt: restEndsAt, note: restNote) {
+                        RestTimer(endsAt: restEndsAt, total: TimeInterval(restSeconds), note: restNote) {
                             stopRest()
                         }
                     }
@@ -104,57 +106,67 @@ public struct ActiveWorkoutView: View {
     // MARK: Header
 
     private func header(_ session: WorkoutSession) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(
+        let total = totalSets(session)
+        return VStack(alignment: .leading, spacing: Theme.gutter) {
+            VStack(alignment: .leading, spacing: 12) {
+                if let minutes = model.pastWorkoutMinutes {
+                    let when = session.startedAt.formatted(
+                        .dateTime.weekday(.wide).day().month(.wide).hour().minute()
+                    )
+                    Text("\(when) · \(minutes) min")
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(session.completedSetCount)")
+                        .font(Theme.display)
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                        .contentTransition(.numericText())
+                        .animation(.snappy, value: session.completedSetCount)
+                    Text("of \(total) sets")
+                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    Spacer(minLength: 8)
+                    Text(Mass.formatted(session.totalVolumeLoadKg, in: model.profile.units))
+                        .font(Theme.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        .accessibilityLabel(
+                            "Volume so far "
+                                + Mass.formatted(session.totalVolumeLoadKg, in: model.profile.units)
+                        )
+                }
+                QuestProgressBar(
+                    fraction: total > 0 ? Double(session.completedSetCount) / Double(total) : 0
+                )
+                // RIR is the column people ask about, so it gets its explanation up here
+                // rather than an ⓘ on every set row.
+                HStack(spacing: 2) {
+                    Text("Log reps, weight, and RIR — reps you had left")
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    InfoButton(topic: .rir)
+                }
+            }
+            .systemPanel(
                 model.isLoggingPastWorkout
                     ? "Logging a past workout"
-                    : model.isFreestyle ? "Your own workout" : "In progress"
+                    : model.isFreestyle ? "Your own quest" : "Quest in progress",
+                symbolName: model.isLoggingPastWorkout ? "clock.arrow.circlepath" : "bolt.fill"
             )
-            .font(.caption)
-            .foregroundStyle(Theme.accent.resolve(scheme))
-            if let minutes = model.pastWorkoutMinutes {
-                let when = session.startedAt.formatted(
-                    .dateTime.weekday(.wide).day().month(.wide).hour().minute()
-                )
-                Text("\(when) · \(minutes) min")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-            }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(session.completedSetCount)")
-                    .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                Text("of \(totalSets(session)) sets logged")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-            }
-            Text(
-                "Volume so far "
-                    + Mass.formatted(session.totalVolumeLoadKg, in: model.profile.units)
-            )
-            .font(.caption)
-            .foregroundStyle(Theme.inkMuted.resolve(scheme))
-            // RIR is the column people ask about, so it gets its explanation up here
-            // rather than an ⓘ on every set row.
-            HStack(spacing: 2) {
-                Text("Log reps, weight, and RIR — reps you had left")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                InfoButton(topic: .rir)
-            }
 
             // Records are detected live, not at the end: a PR only feels like one
             // in the moment the set goes down.
             let earned = model.activeRecords
             if !earned.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    StatusChip(
-                        text: earned.count == 1
-                            ? "1 personal record"
-                            : "\(earned.count) personal records",
-                        tint: Theme.statusWarning,
-                        symbolName: "trophy.fill"
+                    Text(
+                        earned.count == 1
+                            ? "You got stronger: 1 new record"
+                            : "You got stronger: \(earned.count) new records"
                     )
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     ForEach(earned, id: \.slotID) { record in
                         RecordRow(
                             record: record,
@@ -164,12 +176,17 @@ public struct ActiveWorkoutView: View {
                         )
                     }
                 }
-                .card(padding: 12)
+                .systemPanel("Level up", symbolName: "arrow.up.circle.fill")
+                .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
 
             if let error = model.storeError {
                 NoticeBanner(text: "Save failed: \(error)", symbolName: "exclamationmark.triangle")
             }
+        }
+        // A record lands with a tap you can feel, the moment the set goes down.
+        .sensoryFeedback(.success, trigger: model.activeRecords.count) { old, new in
+            new > old
         }
     }
 
@@ -202,10 +219,10 @@ public struct ActiveWorkoutView: View {
         let hasWorkLeft = entry.sets.contains { !$0.isCompleted && $0.kind != .warmup }
         let numbers = HistoryFormat.setNumbers(entry.sets)
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
                 Text(exercise?.name ?? entry.exerciseID)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
                 if let supersetLabel {
@@ -239,7 +256,7 @@ public struct ActiveWorkoutView: View {
             if let exercise, !exercise.cues.execution.isEmpty {
                 // One cue, not three: this is read mid-set.
                 Text(exercise.cues.execution)
-                    .font(.caption2)
+                    .font(Theme.caption)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -249,10 +266,10 @@ public struct ActiveWorkoutView: View {
                     selectedGuide = exercise
                 } label: {
                     Label("Form guide", systemImage: "book.pages")
-                        .font(.caption2.weight(.medium))
+                        .font(Theme.caption.weight(.semibold))
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent.resolve(scheme))
             }
 
             if swappingEntry == entry.id {
@@ -286,12 +303,10 @@ public struct ActiveWorkoutView: View {
                 model.addSet(toEntry: entry.id)
             } label: {
                 Label("Add a set", systemImage: "plus")
-                    .font(.caption)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondaryFullWidth)
         }
-        .card(padding: 12)
+        .card()
         // A superset's exercises share a rule down their leading edge, so the group
         // reads as one block without a box around it.
         .overlay(alignment: .leading) {
@@ -348,10 +363,10 @@ public struct ActiveWorkoutView: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 14))
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .frame(minWidth: 24, minHeight: 24)
+                .frame(minWidth: 32, minHeight: 32)
                 .contentShape(Rectangle())
         }
         .menuIndicator(.hidden)
@@ -371,8 +386,7 @@ public struct ActiveWorkoutView: View {
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer()
                 Button("Cancel") { swappingEntry = nil }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             }
             if logged > 0 {
                 Text(
@@ -437,10 +451,9 @@ public struct ActiveWorkoutView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button("OK") { supersetCue = nil }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
         }
-        .card(padding: 10)
+        .card()
     }
 
     /// After a set is ticked off: a rest, a short one after a warm-up, or — inside a
@@ -504,15 +517,14 @@ public struct ActiveWorkoutView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Add an exercise")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(Theme.headline)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     Spacer()
                     Button("Done") {
                         isPickingExercise = false
                         pickerQuery = ""
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
                 }
 
                 TextField("Search", text: $pickerQuery)
@@ -566,10 +578,8 @@ public struct ActiveWorkoutView: View {
                 isPickingExercise = true
             } label: {
                 Label("Add an exercise", systemImage: "plus")
-                    .font(.caption)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondaryFullWidth)
         }
     }
 
@@ -578,6 +588,7 @@ public struct ActiveWorkoutView: View {
         // tick, and this is the one thing on screen that must run in real time.
         let end = Date().addingTimeInterval(TimeInterval(seconds))
         restEndsAt = end
+        restSeconds = seconds
         restNote = note
         // For when the phone is in a pocket by the time it is up.
         RestAlerts.schedule(at: end, next: next)
@@ -592,11 +603,11 @@ public struct ActiveWorkoutView: View {
     // MARK: Finishing
 
     private func finishControls(_ session: WorkoutSession) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if isFinishing {
                 HStack(spacing: 2) {
                     Text("How hard was that session?")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(Theme.headline)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     InfoButton(topic: .sessionRPE)
                 }
@@ -605,20 +616,21 @@ public struct ActiveWorkoutView: View {
                         + "against — if it says you are fresh and you keep reporting 9s, it "
                         + "is wrong about you and retunes."
                 )
-                .font(.caption2)
+                .font(Theme.caption)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
 
-                HStack {
+                HStack(spacing: 12) {
                     Slider(value: $reportedRPE, in: 1...10, step: 0.5)
                     Text(reportedRPE.formatted(.number.precision(.fractionLength(0...1))))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                        .frame(width: 34, alignment: .trailing)
+                        .frame(width: 48, alignment: .trailing)
                 }
+                .sensoryFeedback(.selection, trigger: reportedRPE)
 
-                HStack(spacing: 8) {
+                VStack(spacing: 8) {
                     Button("Save workout") {
                         guard !isSaving else { return }
                         isSaving = true
@@ -631,37 +643,39 @@ public struct ActiveWorkoutView: View {
                             finished = saved
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(.primary)
                     .disabled(isSaving)
                     Button("Back") { isFinishing = false }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondaryFullWidth)
                 }
             } else {
-                HStack(spacing: 8) {
-                    Button("Finish workout") { isFinishing = true }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        // Warm-ups alone are not a workout.
-                        .disabled(session.completedSets.isEmpty)
+                VStack(spacing: 8) {
+                    Button {
+                        isFinishing = true
+                    } label: {
+                        Label("Finish workout", systemImage: "flag.checkered")
+                    }
+                    .buttonStyle(.primary)
+                    // Warm-ups alone are not a workout.
+                    .disabled(session.completedSets.isEmpty)
                     if isConfirmingDiscard {
-                        Button("Discard \(session.completedSetCount) logged sets") {
-                            model.cancelWorkout()
-                            isConfirmingDiscard = false
-                            supersetCue = nil
-                            stopRest()
+                        HStack(spacing: 8) {
+                            Button("Discard \(session.completedSetCount) sets") {
+                                model.cancelWorkout()
+                                isConfirmingDiscard = false
+                                supersetCue = nil
+                                stopRest()
+                            }
+                            .buttonStyle(SecondaryButtonStyle(isFullWidth: true, tint: Theme.statusCritical))
+                            Button("Keep") { isConfirmingDiscard = false }
+                                .buttonStyle(.secondaryFullWidth)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .tint(Theme.statusCritical)
-                        Button("Keep") { isConfirmingDiscard = false }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
                     } else {
                         Button("Discard") { isConfirmingDiscard = true }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.plain)
+                            .font(Theme.caption.weight(.semibold))
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            .frame(maxWidth: .infinity, minHeight: 36)
                     }
                 }
                 if isConfirmingDiscard {
@@ -669,12 +683,13 @@ public struct ActiveWorkoutView: View {
                     // recover from — which is exactly why this asks twice.
                     Text("This throws the workout away. It has not been saved, so it "
                         + "cannot be recovered.")
-                        .font(.caption2)
+                        .font(Theme.caption)
                         .foregroundStyle(Theme.statusCritical)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if session.completedSets.isEmpty {
                     Text("Log at least one working set before finishing.")
-                        .font(.caption2)
+                        .font(Theme.caption)
+                        .frame(maxWidth: .infinity)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 }
 
@@ -686,34 +701,38 @@ public struct ActiveWorkoutView: View {
                 }
             }
         }
-        .card(padding: 12)
+        .card()
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("No workout in progress")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-            Text("Start one from Today, and every set you log feeds straight back into "
-                + "recovery, volume, and the next prescription.")
-                .font(.caption)
-                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Button("Start today's workout") { model.startWorkout() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .disabled(model.plan.isEmpty)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("No workout running")
+                    .font(Theme.title)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text("Every set you log feeds straight back into recovery, volume, and "
+                    + "your next prescription.")
+                    .font(Theme.body)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 8) {
+                Button {
+                    model.startWorkout()
+                } label: {
+                    Label("Start today's workout", systemImage: "play.fill")
+                }
+                .buttonStyle(.primary)
+                .disabled(model.plan.isEmpty)
 
                 Button("Build my own") {
                     model.startFreestyleWorkout()
                     isPickingExercise = true
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondaryFullWidth)
             }
         }
-        .card(padding: 12)
+        .systemPanel("Awaiting quest", symbolName: "scroll")
     }
 }
 
@@ -729,12 +748,12 @@ struct SetRow: View {
     let onToggle: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Text(record.kind == .warmup ? "W" : "\(number)")
-                .font(.caption2)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .frame(width: 14, alignment: .trailing)
+                .frame(width: 16, alignment: .center)
                 .accessibilityLabel(record.kind == .warmup ? "Warm-up set" : "Set \(number)")
 
             stepper(
@@ -765,21 +784,30 @@ struct SetRow: View {
 
             Spacer(minLength: 4)
 
+            // The one tap that matters on this screen, so it is the biggest target
+            // in the row and answers with a pop and a tap you can feel.
             Button {
                 onToggle()
             } label: {
                 Image(systemName: record.isCompleted
                     ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
+                    .font(.system(size: 30, weight: .regular))
                     .foregroundStyle(record.isCompleted
                         ? Theme.statusGood
                         : Theme.inkMuted.resolve(scheme))
+                    .symbolEffect(.bounce, value: record.isCompleted)
+                    .frame(minWidth: 40, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sensoryFeedback(.impact(weight: .medium), trigger: record.isCompleted) { _, isDone in
+                isDone
+            }
             .help(record.isCompleted ? "Undo this set" : "Log this set")
+            .accessibilityLabel(record.isCompleted ? "Undo this set" : "Log this set")
         }
-        .padding(.vertical, 3)
-        .opacity(record.isCompleted ? 0.55 : 1)
+        .padding(.vertical, 2)
+        .opacity(record.isCompleted ? 0.6 : 1)
     }
 
     private func stepper(
@@ -788,32 +816,46 @@ struct SetRow: View {
         onDown: @escaping () -> Void,
         onUp: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             Button { onDown() } label: {
-                Image(systemName: "minus").font(.system(size: 8, weight: .bold))
+                Image(systemName: "minus")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 36)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .disabled(record.isCompleted)
+            .accessibilityLabel("Fewer \(label)")
 
             VStack(spacing: 0) {
                 Text(value)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(label)
-                    .font(.system(size: 8))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
-            .frame(minWidth: 34)
+            .frame(minWidth: 30)
 
             Button { onUp() } label: {
-                Image(systemName: "plus").font(.system(size: 8, weight: .bold))
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 36)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .disabled(record.isCompleted)
+            .accessibilityLabel("More \(label)")
         }
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.surfaceRaised.resolve(scheme))
+        )
     }
 }
 
@@ -825,6 +867,8 @@ struct RestTimer: View {
     @Environment(\.colorScheme) private var scheme
 
     let endsAt: Date
+    /// The whole rest, for the bar. Zero hides it.
+    var total: TimeInterval = 0
     /// Why this rest is longer than prescribed, when it is.
     var note: String?
     let onDismiss: () -> Void
@@ -832,32 +876,33 @@ struct RestTimer: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = max(0, endsAt.timeIntervalSince(context.date))
-            HStack(spacing: 10) {
-                Image(systemName: remaining > 0 ? "timer" : "checkmark.circle.fill")
-                    .foregroundStyle(remaining > 0
-                        ? Theme.accent.resolve(scheme)
-                        : Theme.statusGood)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(remaining > 0 ? "Rest" : "Rest done")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 12) {
                     Text(format(remaining))
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    if let note, remaining > 0 {
-                        Text(note)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                        .foregroundStyle(remaining > 0
+                            ? Theme.inkPrimary.resolve(scheme)
+                            : Theme.statusGood)
+                        .contentTransition(.numericText(countsDown: true))
+                    Spacer()
+                    Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
+                        .buttonStyle(.secondary)
                 }
-                Spacer()
-                Button("Skip") { onDismiss() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                if total > 0 {
+                    QuestProgressBar(fraction: 1 - remaining / total)
+                }
+                if let note, remaining > 0 {
+                    Text(note)
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .card(padding: 12)
+            .systemPanel(
+                remaining > 0 ? "Rest" : "Rest complete",
+                symbolName: remaining > 0 ? "timer" : "checkmark.circle.fill"
+            )
             // A tap when rest is up, for a phone lying face-up on the bench. Only on the
             // way to zero, not when a new rest starts.
             .sensoryFeedback(.success, trigger: remaining <= 0) { wasDone, isDone in

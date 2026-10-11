@@ -22,10 +22,10 @@ struct StatTile: View {
     var info: InfoTopic?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 2) {
                 Text(label)
-                    .font(.caption)
+                    .font(Theme.caption.weight(.medium))
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 if let info {
                     InfoButton(topic: info)
@@ -40,16 +40,21 @@ struct StatTile: View {
                 // Proportional figures: a big standalone number looks loose in
                 // tabular digits.
                 Text(value)
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             if let caption {
                 Text(caption)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .lineLimit(2)
             }
         }
-        .card(padding: 12)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .card(padding: 14)
     }
 }
 
@@ -186,14 +191,15 @@ struct StatusChip: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbolName)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
             Text(text)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(1)
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(tint.opacity(0.12))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(tint.opacity(0.14))
         .clipShape(Capsule())
     }
 }
@@ -208,10 +214,10 @@ struct SectionHeader: View {
     var info: InfoTopic?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 2) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.title)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if let info {
                     InfoButton(topic: info)
@@ -219,7 +225,7 @@ struct SectionHeader: View {
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(.caption)
+                    .font(Theme.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             }
         }
@@ -236,19 +242,19 @@ struct NoticeBanner: View {
     var symbolName = "info.circle"
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbolName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.statusWarning)
             Text(text)
-                .font(.caption)
+                .font(Theme.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(12)
         .background(Theme.statusWarning.opacity(0.10))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -265,16 +271,16 @@ struct RecordRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: isNew ? "trophy.fill" : "trophy")
-                .font(.system(size: 11))
+                .font(.system(size: 13))
                 .foregroundStyle(isNew ? Theme.statusWarning : Theme.inkMuted.resolve(scheme))
                 .frame(width: 14)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(exerciseName)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(record.kind.displayName)
-                    .font(.system(size: 10))
+                    .font(.caption)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
 
@@ -282,16 +288,16 @@ struct RecordRow: View {
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(record.formattedValue(in: units))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if let context = record.formattedContext(in: units) {
                     Text(context)
-                        .font(.system(size: 10))
+                        .font(.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 }
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 6)
     }
 }

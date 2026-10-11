@@ -726,7 +726,7 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Looking ahead",
-                        body: "On the Recovery tab, +12h, +1d and so on show when a muscle "
+                        body: "On the Body tab's Recovery view, +12h, +1d and so on show when a muscle "
                             + "comes back."
                     ),
                 ],

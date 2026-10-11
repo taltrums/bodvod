@@ -33,26 +33,24 @@ struct ReadinessRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 2) {
                 Text("How do you feel today?")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 InfoButton(topic: .readiness)
             }
             Text(
-                "The app can only see what you lifted. It has no idea whether you slept, "
-                    + "or whether you are coming down with something — so if today is "
-                    + "different, say so and the plan will account for it."
+                "The app only sees what you lifted. If today feels different, say so "
+                    + "and the plan adjusts. Skipping it is fine."
             )
-            .font(.caption2)
+            .font(Theme.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
 
-            Button("Tell it") {
+            Button("Check in") {
                 feeling = 3
                 isRestDay = false
                 isEditing = true
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondary)
         }
     }
 
@@ -62,7 +60,7 @@ struct ReadinessRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 2) {
                 Text("How do you feel today?")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 InfoButton(topic: .readiness)
             }
@@ -76,14 +74,17 @@ struct ReadinessRow: View {
                     Button {
                         feeling = value
                     } label: {
-                        VStack(spacing: 2) {
+                        VStack(spacing: 4) {
                             Image(systemName: candidate.symbolName)
-                                .font(.system(size: 13))
+                                .font(.system(size: 18))
                             Text(candidate.displayName)
-                                .font(.system(size: 9))
+                                .font(.system(size: 11, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(
@@ -92,7 +93,7 @@ struct ReadinessRow: View {
                             : Theme.inkMuted.resolve(scheme)
                     )
                     .background(
-                        RoundedRectangle(cornerRadius: 6)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(
                                 feeling == value
                                     ? Theme.accent.resolve(scheme).opacity(0.12)
@@ -115,12 +116,10 @@ struct ReadinessRow: View {
                         isEditing = false
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.primaryCompact)
 
                 Button("Cancel") { isEditing = false }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             }
         }
     }
@@ -134,7 +133,7 @@ struct ReadinessRow: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.accent.resolve(scheme))
                 Text("Today: \(report.displayName.lowercased())")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if report.isRestDay {
                     StatusChip(
@@ -187,12 +186,10 @@ struct ReadinessRow: View {
                     isRestDay = report.isRestDay
                     isEditing = true
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
 
                 Button("Clear") { Task { await model.clearReadiness() } }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             }
         }
     }

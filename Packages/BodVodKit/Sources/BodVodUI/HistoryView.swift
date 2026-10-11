@@ -53,8 +53,7 @@ struct HistorySection: View {
                         Label("All \(model.sessions.count) workouts", systemImage: "list.bullet")
                             .font(.caption)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
                 }
             }
 
@@ -66,8 +65,7 @@ struct HistorySection: View {
                     Label("Log a past workout", systemImage: "calendar.badge.plus")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
         }
         .card(padding: 12)
@@ -208,8 +206,7 @@ struct SessionDetailView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                         Button("Back") { dismiss() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(.secondary)
                     }
                     .card(padding: 12)
                 }
@@ -361,23 +358,18 @@ struct SessionDetailView: View {
                     Label("Edit workout", systemImage: "pencil")
                         .font(.caption)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(.primaryCompact)
 
                 if isConfirmingDelete {
                     Button("Delete for good") {
                         Task { await delete() }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(Theme.statusCritical)
+                    .buttonStyle(SecondaryButtonStyle(tint: Theme.statusCritical))
                     Button("Keep") { isConfirmingDelete = false }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                 } else {
                     Button("Delete") { isConfirmingDelete = true }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                 }
             }
 
@@ -402,8 +394,7 @@ struct SessionDetailView: View {
                 Label("Share", systemImage: "square.and.arrow.up")
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondary)
 
             Divider().overlay(Theme.gridline.resolve(scheme))
             // Repeating a good session is a routine away.
@@ -474,12 +465,10 @@ struct SessionDetailView: View {
                         .frame(width: 34, alignment: .trailing)
                 }
                 Button("Remove the rating") { self.draft?.setSessionRPE(nil) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             } else {
                 Button("Rate it") { self.draft?.setSessionRPE(7) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             }
 
             Text("Notes")
@@ -512,8 +501,7 @@ struct SessionDetailView: View {
                     Label("Remove", systemImage: "trash")
                         .font(.caption2)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 .help("Remove this exercise from the workout")
             }
 
@@ -569,17 +557,17 @@ struct SessionDetailView: View {
                 Button(draft.completedSets.isEmpty ? "Save and delete" : "Save changes") {
                     Task { await save(draft) }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .tint(draft.completedSets.isEmpty ? Theme.statusCritical : Theme.accent.resolve(scheme))
+                .buttonStyle(PrimaryButtonStyle(
+                    isFullWidth: false,
+                    fill: draft.completedSets.isEmpty ? Theme.statusCritical : nil
+                ))
                 .disabled(isSaving)
 
                 Button("Cancel") {
                     failed = false
                     self.draft = nil
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
                 .disabled(isSaving)
             }
         }

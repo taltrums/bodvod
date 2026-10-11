@@ -15,7 +15,18 @@ opens, such as your age, gender, bodyweight, goal, and body parts you trained
 recently. They are used on the device to choose exercises and are never sent
 anywhere.
 The app has no analytics, advertising, or tracking SDKs and does not access
-HealthKit, contacts, or location.
+contacts or location.
+
+## Apple Health
+
+Apple Health is optional and off until you turn it on in Settings. When it is on,
+BodVod reads sleep, heart rate variability, resting heart rate, and workouts from
+Apple Health on your device, including what Apple Watch, Garmin Connect, WHOOP, or
+other apps have shared there. BodVod uses these readings in memory to adjust the
+day's plan. It does not save them, include them in exports, send them anywhere, or
+write anything to Apple Health. It keeps only whether the setting is on and the
+identifiers of workouts you have already answered about on the Today screen. You
+can remove BodVod's access at any time in the Health app under Sharing, then Apps.
 
 BodVod does not sync this database to a BodVod cloud service. Your device's own
 backup settings may include app data in an iCloud or computer backup; that backup

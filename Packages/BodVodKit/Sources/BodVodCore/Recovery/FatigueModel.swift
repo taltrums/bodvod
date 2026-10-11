@@ -156,13 +156,18 @@ public enum FatigueModel {
     ///   in the first-launch questions. Counted as ``RecentTraining/assumedSets`` on
     ///   each muscle, fading on the muscle's own half-life like a logged set. Muscle
     ///   only: nobody remembers which joints a session loaded.
+    /// - Parameter outsideWorkouts: runs, rides and other workouts from Apple Health
+    ///   that BodVod did not log, counted at
+    ///   ``OutsideWorkoutKind/muscleSetsPerHalfHour`` and fading like a logged set
+    ///   from when they ended. Muscle and whole body only, for the same reason.
     public static func state(
         at date: Date,
         sessions: [WorkoutSession],
         catalog: ExerciseCatalog,
         recovery: RecoveryProfile = .default,
         selfReportedMultiplier: Double = 1.0,
-        recentTraining: RecentTraining? = nil
+        recentTraining: RecentTraining? = nil,
+        outsideWorkouts: [OutsideWorkout] = []
     ) -> FatigueState {
         var muscleLoad: [Muscle: Double] = [:]
         var systemicLoad: Double = 0
@@ -220,6 +225,23 @@ public enum FatigueModel {
                     )
                 }
             }
+        }
+
+        for workout in outsideWorkouts {
+            let hours = date.timeIntervalSince(workout.end) / 3600
+            guard hours >= 0 else { continue }
+            for (muscle, rate) in workout.kind.muscleSetsPerHalfHour {
+                muscleLoad[muscle, default: 0] += decayed(
+                    workout.load(perHalfHour: rate),
+                    hours: hours,
+                    halfLifeHours: recovery.halfLifeHours(for: muscle)
+                )
+            }
+            systemicLoad += decayed(
+                workout.load(perHalfHour: workout.kind.systemicSetsPerHalfHour),
+                hours: hours,
+                halfLifeHours: recovery.systemicHalfLife
+            )
         }
 
         let multiplier = selfReportedMultiplier.isFinite

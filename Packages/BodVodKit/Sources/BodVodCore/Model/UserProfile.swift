@@ -330,6 +330,12 @@ public struct UserProfile: Codable, Sendable, Hashable {
     public var units: UnitSystem
     public var equipment: EquipmentProfile
 
+    /// What Apple Health said when it was last read, when you turned that on.
+    ///
+    /// In memory only: it is not in ``CodingKeys``, so it is never written to disk or
+    /// into an export, and it is read from Health afresh each time the app opens.
+    public var health: HealthSnapshot? = nil
+
     /// Target session length in minutes. The generator treats this as a real
     /// budget and will not hand you a 90-minute workout when you said 45.
     public var sessionMinutes: Int
@@ -476,8 +482,19 @@ extension UserProfile {
 
     /// Fatigue multiplier for a given day. 1.0 when nothing was reported — an absent
     /// report means "no information", not "I feel terrible".
+    ///
+    /// Without a report, Apple Health's sleep and heart readings shade it at half
+    /// strength when they were read that day. Your own answer always replaces them.
     public func fatigueMultiplier(on date: Date) -> Double {
-        readiness(on: date)?.fatigueMultiplier ?? 1.0
+        readiness(on: date)?.fatigueMultiplier
+            ?? healthReadiness(on: date)?.fatigueMultiplier
+            ?? 1.0
+    }
+
+    /// Workouts from other apps and devices that BodVod did not log, for the
+    /// recovery model. Empty unless Apple Health is in use.
+    public func outsideWorkouts(given sessions: [WorkoutSession]) -> [OutsideWorkout] {
+        health?.unlogged(given: sessions) ?? []
     }
 
     /// Whether the user has declared this a rest day.

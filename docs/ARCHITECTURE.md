@@ -235,9 +235,14 @@ custom exercise must not silently become volume for the wrong muscle.
 
 `ReadinessReport` — one question, five answers, once a day, never required.
 
-The app reads **no health data at all**: no HealthKit, no sleep, no resting heart rate,
-no HRV, no medical history. So the fatigue model is an *inference* from what you
-lifted, and this is the only channel through which reality can contradict it. A poor
+Unless Apple Health is turned on, the app reads **no health data at all**: no sleep, no
+resting heart rate, no HRV, no medical history. So the fatigue model is an *inference*
+from what you lifted, and this is the main channel through which reality can contradict
+it. With Apple Health on, sleep, HRV and resting heart rate suggest an answer
+(`HealthSnapshot.readiness`), which applies at half strength until you check in, and
+workouts from other apps count toward recovery (`OutsideWorkoutKind`). Both are read
+by the UI layer and handed to the engine as plain values; `BodVodCore` still imports
+no HealthKit. A poor
 report multiplies accumulated fatigue by up to 1.6 before saturation — applied before
 rather than after, so the result stays inside 0…1 by construction and a bad morning
 cannot push an already-saturated axis past 1.

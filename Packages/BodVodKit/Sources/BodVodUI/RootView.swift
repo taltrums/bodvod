@@ -372,9 +372,9 @@ public struct SettingsView: View {
 
             if model.profile.goal == .fatLoss {
                 Text(
-                    "Workouts focus on time-efficient strength training to help "
-                        + "preserve muscle. Nutrition and daily activity also "
-                        + "contribute to fat loss."
+                    "Workouts stick to strength training that fits your time. "
+                        + "What you eat and how active you are day to day "
+                        + "play a big part in fat loss too."
                 )
                 .font(.caption2)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
@@ -455,7 +455,7 @@ public struct SettingsView: View {
                 in: 0.5...2.0
             )
             Text(
-                "Above 1.0 means you recover faster than the population default. "
+                "Above 1.0 means the app assumes you recover faster than its starting estimate. "
                     + "Your logged session RPE suggests "
                     + model.recalibrated.scale
                         .formatted(.number.precision(.fractionLength(2)))

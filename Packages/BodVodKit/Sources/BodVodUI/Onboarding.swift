@@ -88,7 +88,7 @@ struct OnboardingView: View {
                     + "every number, so you can tell when it is wrong."
             )
             point("iphone", "Everything stays on this phone",
-                  "No account, no cloud, no tracking. Nothing is uploaded, ever.")
+                  "No account, no cloud, no tracking. Nothing is uploaded.")
             point("heart.text.square", "It only knows what you log",
                   "Not your sleep, health, or medical history. It is not medical advice, "
                     + "and training carries a risk of injury — use your judgement.")

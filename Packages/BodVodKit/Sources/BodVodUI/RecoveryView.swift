@@ -77,8 +77,8 @@ public struct RecoveryView: View {
                         InfoButton(topic: .jointStress)
                     }
                     Text(
-                        "Connective tissue clears far slower than muscle. This is the "
-                            + "axis you cannot feel until it is a problem."
+                        "Joints are estimated to recover more slowly than muscle, and you "
+                            + "may not feel it the same way."
                     )
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))

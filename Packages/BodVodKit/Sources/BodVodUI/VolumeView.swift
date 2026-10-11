@@ -107,8 +107,8 @@ public struct VolumeView: View {
 
     private var footnote: some View {
         Text(
-            "MEV, MAV, and MRV are population-level landmarks from the hypertrophy "
-                + "literature, scaled by training age — not measurements of you. The "
+            "MEV, MAV, and MRV are rough, general guides drawn from training "
+                + "research, scaled by training age — not measurements of you. The "
                 + "ticks on each track mark them in order."
         )
         .font(.caption2)

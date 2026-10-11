@@ -162,8 +162,8 @@ public struct ActiveWorkoutView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(
                         earned.count == 1
-                            ? "You got stronger: 1 new record"
-                            : "You got stronger: \(earned.count) new records"
+                            ? "1 new record"
+                            : "\(earned.count) new records"
                     )
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -612,9 +612,9 @@ public struct ActiveWorkoutView: View {
                     InfoButton(topic: .sessionRPE)
                 }
                 Text(
-                    "One number, 1 to 10. This is what the recovery model checks itself "
-                        + "against — if it says you are fresh and you keep reporting 9s, it "
-                        + "is wrong about you and retunes."
+                    "One number, 1 to 10. The recovery model checks itself against it — "
+                        + "if it says you are fresh and you keep reporting 9s, it suggests "
+                        + "adjusting to you."
                 )
                 .font(Theme.caption)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))

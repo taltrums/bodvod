@@ -145,7 +145,7 @@ struct SaveAsTemplateControl: View {
                 Text(
                     "It keeps the exercises and how many sets you did — not the weights. "
                         + "Those are worked out from your history each time you use it, so "
-                        + "the routine gets harder as you do."
+                        + "the weights keep up with you."
                 )
                 .font(.caption2)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))

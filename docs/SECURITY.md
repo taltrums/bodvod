@@ -68,12 +68,20 @@ there is no code path that could upload anything.
 This is the single largest security property here, and it is nearly free: it follows
 from there being nothing to synchronise.
 
-⚠️ **Two user-initiated links are the only outbound surface:** Settings has a donation
-link (`Sources/BodVodUI/Support.swift`), and exercise guides link to their illustration
-source (`repdb.co`). Both hand off to the system browser on an explicit tap. The app
-does not connect to either host, and sends nothing — no identifier, no training data.
-The host learns your IP because your *browser* requested a page, exactly as if you had
-typed the address. The destination is shown in the UI before you tap.
+⚠️ **One user-initiated link:** exercise guides link to their illustration source
+(`repdb.co`). It hands off to the system browser on an explicit tap. The app does not
+connect to the host, and sends nothing — no identifier, no training data. The host
+learns your IP because your *browser* requested a page, exactly as if you had typed
+the address. The destination is shown in the UI before you tap.
+
+⚠️ **The tip jar talks to the App Store, through StoreKit, and only once opened.**
+Opening it (`Sources/BodVodUI/TipJar.swift`) asks Apple for the tips' local prices,
+and leaving a tip is an ordinary App Store purchase handled by iOS. That is Apple's
+system talking to Apple, with Apple's privacy terms; BodVod hands it three product
+ids and nothing else. Until someone opens the tip jar, StoreKit is not asked for
+anything. At launch the app only listens, locally, for a tip finished while it was
+closed. The one-time prompt is decided on the device from the install date and the
+number of saved workouts, and that decision goes nowhere.
 
 The app bundles guide illustrations locally, so it does not fetch them. `grep` for
 `URLSession` still returns nothing. This is called out precisely because an earlier

@@ -72,7 +72,7 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         // "repaired" by a migration or a WAL switch that rewrites its header.
         try Self.checkIntegrity(db)
         try Self.configure(db)
-        try Self.migrate(db)
+        try Self.migrate(db, snapshotTo: Self.migrationSnapshotURL(forDatabaseAt: url))
 
         // Data Protection on the file and its sidecars. Best-effort rather than
         // fatal: an unprotected store that still saves is better than a phone that
@@ -185,7 +185,7 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         try exec(db, "PRAGMA secure_delete=ON;")
     }
 
-    private static func migrate(_ db: OpaquePointer) throws {
+    private static func migrate(_ db: OpaquePointer, snapshotTo snapshotURL: URL) throws {
         let current = try userVersion(db)
 
         guard current <= databaseSchemaVersion else {
@@ -193,7 +193,32 @@ public actor SQLiteWorkoutStore: WorkoutStore {
                 found: Int(current), supported: Int(databaseSchemaVersion)
             )
         }
+        guard current < databaseSchemaVersion else { return }
 
+        // A store that already holds data is copied aside before its layout changes,
+        // so a migration that turns out wrong in the field still leaves the old file
+        // to recover from. Version 0 is a fresh file with nothing in it to keep.
+        //
+        // Fatal on purpose: if there is not room for a copy, there is not reliably
+        // room for the migration either, and the untouched file is the safer thing
+        // to leave behind. The next launch tries again.
+        if current > 0 {
+            try writeSnapshot(db, to: snapshotURL)
+        }
+
+        // One transaction, so a crash or a failed step leaves the file at the old
+        // version rather than half-migrated. `user_version` is transactional.
+        try exec(db, "BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            try applyMigrations(db, from: current)
+            try exec(db, "COMMIT;")
+        } catch {
+            try? exec(db, "ROLLBACK;")
+            throw error
+        }
+    }
+
+    private static func applyMigrations(_ db: OpaquePointer, from current: Int32) throws {
         if current < 1 {
             try exec(db, """
                 CREATE TABLE IF NOT EXISTS sessions (
@@ -215,6 +240,52 @@ public actor SQLiteWorkoutStore: WorkoutStore {
                 """)
             try exec(db, "PRAGMA user_version=1;")
         }
+    }
+
+    // MARK: Migration snapshot
+
+    /// Where the copy taken before a schema migration is kept: beside the database,
+    /// so it shares the directory's Data Protection class.
+    public static func migrationSnapshotURL(forDatabaseAt url: URL) -> URL {
+        URL(fileURLWithPath: url.path + "-before-migration")
+    }
+
+    /// Copy the database as it is now to ``migrationSnapshotURL(forDatabaseAt:)``,
+    /// replacing any earlier copy. Returns where it went.
+    ///
+    /// Opening the copy with ``init(url:)`` gives the store as it was at this
+    /// moment. Taken automatically before every migration of a store that already
+    /// holds data.
+    @discardableResult
+    public func writeMigrationSnapshot() throws -> URL {
+        let target = Self.migrationSnapshotURL(forDatabaseAt: url)
+        try Self.writeSnapshot(try db(), to: target)
+        return target
+    }
+
+    /// `VACUUM INTO` rather than copying the files: it reads through SQLite, so the
+    /// copy is one consistent, self-contained database whether the latest writes are
+    /// in the main file or still in the WAL, and freed pages are not carried across.
+    ///
+    /// The copy holds the same plaintext as the database and gets the same
+    /// protection class. Only one is kept, and ``deleteEverything()`` removes it.
+    private static func writeSnapshot(_ db: OpaquePointer, to target: URL) throws {
+        let fileManager = FileManager.default
+        // `VACUUM INTO` refuses to overwrite a non-empty file.
+        if fileManager.fileExists(atPath: target.path) {
+            try fileManager.removeItem(at: target)
+        }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "VACUUM INTO ?;", -1, &statement, nil) == SQLITE_OK
+        else { throw StoreError.operationFailed(errorMessage(db)) }
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, target.path)
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            let message = errorMessage(db)
+            try? fileManager.removeItem(at: target)
+            throw StoreError.operationFailed("could not snapshot before migrating: \(message)")
+        }
+        _ = try? StoreProtection.apply(toDatabaseAt: target)
     }
 
     private static func userVersion(_ db: OpaquePointer) throws -> Int32 {
@@ -544,6 +615,12 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         // data behind is exactly the outcome this method exists to prevent.
         try Self.exec(db, "VACUUM;")
         try Self.exec(db, "PRAGMA wal_checkpoint(TRUNCATE);")
+
+        // A migration snapshot is a full copy of the history this just deleted.
+        let snapshot = Self.migrationSnapshotURL(forDatabaseAt: url)
+        if FileManager.default.fileExists(atPath: snapshot.path) {
+            try FileManager.default.removeItem(at: snapshot)
+        }
     }
 }
 

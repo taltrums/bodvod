@@ -566,6 +566,60 @@ let storeSuite = TestSuite(
             )
         },
 
+        TestCase("a migration snapshot opens as the store it was taken from") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let snapshotURL = SQLiteWorkoutStore.migrationSnapshotURL(forDatabaseAt: url)
+
+            let sessions = [
+                sampleSession(daysAgo: 9, reps: 8, weightKg: 95),
+                sampleSession(daysAgo: 2, reps: 10, weightKg: 100),
+            ]
+            do {
+                let store = try SQLiteWorkoutStore(url: url)
+                // Creating a store is a migration from version 0, which has nothing
+                // worth copying.
+                t.expect(
+                    !FileManager.default.fileExists(atPath: snapshotURL.path),
+                    "a brand-new store takes no snapshot"
+                )
+                try waitFor { try await store.save(sessions: sessions) }
+                let written = try waitFor { try await store.writeMigrationSnapshot() }
+                t.expectEqual(written, snapshotURL, "written where it is documented to be")
+                // A later write must not reach the copy.
+                try waitFor { try await store.save(session: sampleSession(daysAgo: 1)) }
+                // A second snapshot replaces the first rather than failing on it.
+                try waitFor { try await store.writeMigrationSnapshot() }
+                try waitFor { try await store.deleteSession(id: sessions[0].id) }
+                try waitFor { await store.close() }
+            }
+
+            let copy = try SQLiteWorkoutStore(url: snapshotURL)
+            defer { try? waitFor { await copy.close() } }
+            let loaded = try waitFor { try await copy.loadSessions() }
+            t.expectEqual(loaded.count, 3, "the copy has every session up to the snapshot")
+            t.expect(
+                loaded.contains { $0.id == sessions[0].id },
+                "and keeps one deleted after it"
+            )
+        },
+
+        TestCase("deleting everything removes the migration snapshot") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await store.close() } }
+
+            try waitFor { try await store.save(session: sampleSession(daysAgo: 2)) }
+            let snapshot = try waitFor { try await store.writeMigrationSnapshot() }
+            t.expect(FileManager.default.fileExists(atPath: snapshot.path), "snapshot written")
+            try waitFor { try await store.deleteEverything() }
+            t.expect(
+                !FileManager.default.fileExists(atPath: snapshot.path),
+                "a full copy of the history must not outlive \"delete everything\""
+            )
+        },
+
         TestCase("an empty store reads as empty, not as an error") { t in
             let url = temporaryStoreURL()
             defer { removeStore(at: url) }

@@ -551,6 +551,9 @@ extension Exercise {
         return min(max(value, 0), 1)
     }
 
+    /// The gear this exercise needs — empty for one that needs nothing.
+    public var gear: Set<Equipment> { equipment.subtracting([.none]) }
+
     /// Whether this exercise can be performed with the given equipment.
     public func isAvailable(with available: Set<Equipment>) -> Bool {
         // `.none` means the exercise needs nothing, so it is always available.

@@ -46,8 +46,23 @@ public final class AppModel {
     // MARK: Inputs
 
     public var profile: UserProfile {
-        didSet { recompute() }
+        didSet {
+            // Health readings are never saved, so a profile loaded or imported from
+            // disk arrives without them. Put back the ones read this session.
+            if profile.health != healthReading {
+                profile.health = healthReading
+            }
+            recompute()
+        }
     }
+    /// What Apple Health said when last read, in memory only. See
+    /// `AppModel+Health.swift`.
+    public internal(set) var healthReading: HealthSnapshot? {
+        didSet { profile.health = healthReading }
+    }
+    /// Workouts from Apple Health already answered on Today, so each is asked about
+    /// once. Health's identifiers only, kept on this phone.
+    var answeredHealthWorkouts: [UUID] = HealthPreferences.answeredWorkouts
     public var recovery: RecoveryProfile {
         didSet { recompute() }
     }
@@ -89,7 +104,7 @@ public final class AppModel {
     /// `isCompleted == false` holding prescribed values, and logging fills in what
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
-    public private(set) var activeSession: WorkoutSession?
+    public internal(set) var activeSession: WorkoutSession?
 
     /// Gear you said is not there during this workout. Every swap after that leaves it
     /// out too, so you are not offered the dumbbells you just said you do not have.
@@ -491,7 +506,7 @@ public final class AppModel {
     public func unavailableCount(in template: WorkoutTemplate) -> Int {
         template.items.count { item in
             guard let exercise = catalog.exercise(id: item.exerciseID) else { return true }
-            return !profile.permits(exercise)
+            return !profile.permits(exercise, on: asOf)
         }
     }
 
@@ -698,7 +713,7 @@ public final class AppModel {
         let taken = Set(activeSession?.entries.map(\.exerciseID) ?? [])
         let pool = query.isEmpty ? catalog.exercises : catalog.search(query)
         return pool
-            .filter { profile.permits($0) && !taken.contains($0.id) }
+            .filter { profile.permits($0, on: asOf) && !taken.contains($0.id) }
             .sorted { $0.name < $1.name }
     }
 
@@ -1015,6 +1030,28 @@ public final class AppModel {
         apply(updated)
     }
 
+    /// Set or clear your age. Returns `false`, changing nothing, for an age outside
+    /// ``UserProfile/ageRange``.
+    @discardableResult
+    public func setAge(_ age: Int?) -> Bool {
+        var updated = profile
+        guard updated.setAge(age, on: asOf) else { return false }
+        apply(updated)
+        return true
+    }
+
+    /// Set your gender, or clear it.
+    public func setGender(_ gender: Gender?) {
+        var updated = profile
+        updated.gender = gender
+        apply(updated)
+    }
+
+    /// Write in what the first-launch questions collected.
+    public func adopt(_ answers: OnboardingAnswers) {
+        apply(answers.applied(to: profile, on: asOf))
+    }
+
     /// Adopt an edited profile, if anything changed, and save it.
     private func apply(_ updated: UserProfile) {
         guard updated != profile else { return }
@@ -1173,6 +1210,7 @@ public final class AppModel {
             let ids = try await LocalWorkoutAI.preferredExerciseIDs(
                 goal: profile.goal.rawValue,
                 experience: profile.experience.displayName,
+                ageRange: profile.ageBand(on: asOf)?.displayName ?? "Not given",
                 readiness: profile.readiness(on: asOf)?.displayName ?? "Normal",
                 readinessNote: profile.readiness(on: asOf)?.note,
                 weeklyShortfalls: shortfalls.isEmpty ? "None reported" : shortfalls,
@@ -1228,7 +1266,9 @@ public final class AppModel {
         localAIMessage = nil
         fatigue = FatigueModel.state(
             at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
-            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: asOf),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: sessions)
         )
         let weekly = VolumeAccounting.trailingWeek(
             sessions: sessions, catalog: catalog, endingAt: asOf

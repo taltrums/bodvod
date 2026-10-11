@@ -335,6 +335,12 @@ Honest list of what is *not* handled:
   keychain needs an entitlement the unsigned runner lacks, so tests use an in-memory
   store behind the same protocol. The real one is exercised only by running the app.
 - **No automatic backups.** Encrypted backups are made when you tap the button.
+  The one automatic copy is local: before a schema migration changes a database
+  that already holds data, the store copies it to `bodvod.sqlite-before-migration`
+  beside it (`SQLiteWorkoutStore.writeMigrationSnapshot`). It is plaintext like the
+  database, gets the same protection class, replaces any earlier copy, and is
+  removed by "Delete all workouts". It guards against a bad migration, not a lost
+  phone, and restoring from it is manual.
 - **The integrity check reports; it does not repair.** A damaged database is refused
   and left intact for recovery, but restoring it is manual — from a backup, or with
   the SQLite tools.

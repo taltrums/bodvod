@@ -277,9 +277,11 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "What it cannot know",
-                        body: "BodVod reads no health data: not your sleep, illness, or "
-                            + "medical history. Everything comes from what you log, plus the "
-                            + "daily \"How do you feel?\" answer. It is not medical advice."
+                        body: "BodVod knows nothing about illness or medical history. "
+                            + "Everything comes from what you log, the daily \"How do you "
+                            + "feel?\" answer, and, only if you turn it on, sleep, heart "
+                            + "readings and other workouts from Apple Health. It is not "
+                            + "medical advice."
                     ),
                 ],
                 related: [

@@ -46,8 +46,23 @@ public final class AppModel {
     // MARK: Inputs
 
     public var profile: UserProfile {
-        didSet { recompute() }
+        didSet {
+            // Health readings are never saved, so a profile loaded or imported from
+            // disk arrives without them. Put back the ones read this session.
+            if profile.health != healthReading {
+                profile.health = healthReading
+            }
+            recompute()
+        }
     }
+    /// What Apple Health said when last read, in memory only. See
+    /// `AppModel+Health.swift`.
+    public internal(set) var healthReading: HealthSnapshot? {
+        didSet { profile.health = healthReading }
+    }
+    /// Workouts from Apple Health already answered on Today, so each is asked about
+    /// once. Health's identifiers only, kept on this phone.
+    var answeredHealthWorkouts: [UUID] = HealthPreferences.answeredWorkouts
     public var recovery: RecoveryProfile {
         didSet { recompute() }
     }
@@ -89,7 +104,7 @@ public final class AppModel {
     /// `isCompleted == false` holding prescribed values, and logging fills in what
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
-    public private(set) var activeSession: WorkoutSession?
+    public internal(set) var activeSession: WorkoutSession?
 
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
@@ -1219,7 +1234,8 @@ public final class AppModel {
         fatigue = FatigueModel.state(
             at: asOf, sessions: sessions, catalog: catalog, recovery: recovery,
             selfReportedMultiplier: profile.fatigueMultiplier(on: asOf),
-            recentTraining: profile.recentTraining
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: sessions)
         )
         let weekly = VolumeAccounting.trailingWeek(
             sessions: sessions, catalog: catalog, endingAt: asOf

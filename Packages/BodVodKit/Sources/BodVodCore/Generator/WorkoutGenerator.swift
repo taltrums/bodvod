@@ -402,7 +402,8 @@ public enum WorkoutGenerator {
             // reads as more fatigued, so the freshness axis steers toward lighter,
             // less taxing work rather than the app insisting you are fine.
             selfReportedMultiplier: profile.fatigueMultiplier(on: date),
-            recentTraining: profile.recentTraining
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -706,7 +707,8 @@ public enum WorkoutGenerator {
             catalog: catalog,
             recovery: recovery,
             selfReportedMultiplier: profile.fatigueMultiplier(on: date),
-            recentTraining: profile.recentTraining
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -789,7 +791,8 @@ public enum WorkoutGenerator {
             catalog: catalog,
             recovery: recovery,
             selfReportedMultiplier: profile.fatigueMultiplier(on: date),
-            recentTraining: profile.recentTraining
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date

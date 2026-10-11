@@ -27,6 +27,7 @@ public struct TodayView: View {
                     problems
                     questPanel
                 }
+                HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 ReadinessRow(model: model)
                 focusPicker
                 plan

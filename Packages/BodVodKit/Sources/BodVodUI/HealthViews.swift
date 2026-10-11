@@ -1,0 +1,242 @@
+import BodVodCore
+import SwiftUI
+
+// MARK: - Settings
+
+/// Turning Apple Health on or off, and what it said when last read.
+struct HealthSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    @AppStorage(HealthPreferences.enabledKey) private var isOn = false
+    @State private var isWorking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.gutter) {
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsGroupTitle(title: "Apple Health")
+                caption(
+                    "Optional. BodVod can read your sleep, heart rate variability (HRV), "
+                        + "resting heart rate and workouts from Apple Health to adjust the "
+                        + "plan. Apple Watch records all of these. Garmin Connect, WHOOP and "
+                        + "other apps add what they share with Apple Health; turn that on in "
+                        + "their own settings."
+                )
+                caption(
+                    "Read on this phone each time BodVod opens. Nothing is saved by BodVod "
+                        + "or sent anywhere, and BodVod writes nothing to Apple Health."
+                )
+
+                if isOn {
+                    HStack(spacing: 8) {
+                        Button("Read again") {
+                            Task {
+                                isWorking = true
+                                await model.refreshHealth()
+                                isWorking = false
+                            }
+                        }
+                        .buttonStyle(.secondary)
+                        Button("Turn off") {
+                            model.disconnectAppleHealth()
+                        }
+                        .buttonStyle(.secondary)
+                    }
+                    .disabled(isWorking)
+                } else {
+                    Button {
+                        Task {
+                            isWorking = true
+                            await model.connectAppleHealth()
+                            isWorking = false
+                        }
+                    } label: {
+                        Label("Use Apple Health", systemImage: "heart.text.square")
+                    }
+                    .buttonStyle(.primary)
+                    .disabled(isWorking)
+                }
+            }
+            .card(padding: 12)
+
+            if isOn {
+                readings
+                VStack(alignment: .leading, spacing: 8) {
+                    SettingsGroupTitle(title: "How it is used")
+                    caption(
+                        "Sleep, HRV and resting heart rate suggest an answer for the daily "
+                            + "check-in. Until you check in, the plan uses half of that "
+                            + "suggestion's effect. Your own answer always replaces it."
+                    )
+                    caption(
+                        "Runs, rides and other workouts that BodVod didn't log count toward "
+                            + "recovery, so the next plan may go easier on the muscles they "
+                            + "used. These are rough estimates from the activity and its length."
+                    )
+                    caption(
+                        "When a strength workout from today isn't in BodVod, Today asks whether "
+                            + "it was today's plan. Apple Health doesn't say which exercises or "
+                            + "sets were done, so you check them before saving."
+                    )
+                    caption(
+                        "To remove BodVod's access, open the Health app, then Sharing, then "
+                            + "Apps. Turning it off here stops BodVod reading."
+                    )
+                }
+                .card(padding: 12)
+            }
+        }
+    }
+
+    @ViewBuilder private var readings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Last read")
+            if let health = model.healthReading, !health.isEmpty {
+                reading("Sleep last night", health.sleepHours.map(HealthSnapshot.duration(hours:)))
+                reading("HRV", comparison(health.hrvMs, "ms", usual: health.hrvBaselineMs))
+                reading(
+                    "Resting heart rate",
+                    comparison(health.restingHeartRate, "bpm", usual: health.restingHeartRateBaseline)
+                )
+                let workouts = model.countedOutsideWorkouts
+                reading(
+                    "Other workouts, last 7 days",
+                    workouts.isEmpty ? "None" : "\(workouts.count)"
+                )
+                ForEach(workouts.prefix(5)) { workout in
+                    Text(line(for: workout))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if let suggestion = model.todayHealthReadiness {
+                    caption("Today's check-in suggestion: \(suggestion.displayName.lowercased()).")
+                }
+            } else {
+                caption(
+                    "Nothing came back. Apple Health may have nothing recorded yet, or access "
+                        + "to some types may be off in the Health app under Sharing, then Apps."
+                )
+            }
+        }
+        .card(padding: 12)
+    }
+
+    private func reading(_ title: String, _ value: String?) -> some View {
+        HStack {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            Spacer()
+            Text(value ?? "Not recorded")
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(
+                    value == nil ? Theme.inkMuted.resolve(scheme) : Theme.inkPrimary.resolve(scheme)
+                )
+        }
+    }
+
+    private func line(for workout: OutsideWorkout) -> String {
+        let minutes = Int(workout.minutes.rounded())
+        let when = workout.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        return "\(minutes) min \(workout.kind.displayName), \(when), from \(workout.source)"
+    }
+
+    private func comparison(_ value: Double?, _ unit: String, usual: Double?) -> String? {
+        guard let value else { return nil }
+        let now = Int(value.rounded())
+        guard let usual else { return "\(now) \(unit)" }
+        return "\(now) \(unit) (usual \(Int(usual.rounded())))"
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Today
+
+/// "Was this today's workout?", for a strength workout from today that Apple Health
+/// has and BodVod does not: recorded on an Apple Watch, a Garmin or a WHOOP while the
+/// phone stayed in the bag. Shown once per workout, and only then.
+struct HealthWorkoutPrompt: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    let onOpenWorkout: () -> Void
+
+    var body: some View {
+        if let workout = model.outsideStrengthWorkoutToAsk {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "applewatch")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.accent.resolve(scheme))
+                    Text("Did you do today's workout?")
+                        .font(Theme.headline)
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                }
+                Text(message(for: workout))
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    Button("Yes, log it") {
+                        model.logOutsideWorkout(workout)
+                        onOpenWorkout()
+                    }
+                    .buttonStyle(.primaryCompact)
+                    Button("No") {
+                        model.dismissOutsideWorkout(workout)
+                    }
+                    .buttonStyle(.secondary)
+                }
+            }
+            .card(padding: 12)
+        }
+    }
+
+    /// Built in steps: one long concatenation is too much for the type checker.
+    private func message(for workout: OutsideWorkout) -> String {
+        let minutes = Int(workout.minutes.rounded())
+        let time = workout.start.formatted(date: .omitted, time: .shortened)
+        let found = "Apple Health has a \(minutes) min strength workout from "
+            + "\(workout.source) at \(time). "
+        let next: String
+        if model.plan.isEmpty {
+            next = "Log it to add what you did."
+        } else {
+            next = "Log it to see today's plan filled in, then untick anything you "
+                + "skipped and fix any numbers before saving."
+        }
+        return found + next
+    }
+}
+
+/// One line under the check-in: what Apple Health suggests and why.
+struct HealthReadinessHint: View {
+    @Environment(\.colorScheme) private var scheme
+    let suggestion: HealthReadiness
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: "heart.text.square")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.accent.resolve(scheme))
+            Text(text)
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var text: String {
+        let reasons = suggestion.reasons.joined(separator: ", ")
+        let answer = suggestion.displayName.lowercased()
+        return "Apple Health: \(reasons). Suggests \(answer)."
+    }
+}

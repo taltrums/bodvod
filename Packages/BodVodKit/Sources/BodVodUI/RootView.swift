@@ -106,6 +106,10 @@ public struct RootView: View {
                 lock.sceneDidEnterBackground()
             case .active:
                 model.syncClock()
+                // On launch too, since this runs with `initial: true`. A night's sleep
+                // or a run may have arrived since the last read; a profile loaded
+                // meanwhile keeps the readings (see `AppModel.profile`).
+                Task { await model.refreshHealth() }
                 Task { await lock.sceneDidBecomeActive() }
             default:
                 break
@@ -200,6 +204,8 @@ public struct SettingsView: View {
     @State private var confirmsDeletion = false
     /// Which half of the tab is showing.
     @State private var page: Page = .profile
+    /// Whether Apple Health is on, for its row.
+    @AppStorage(HealthPreferences.enabledKey) private var usesAppleHealth = false
     /// The theme's name, shown on its row.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
     /// The tip jar, opened from its row.
@@ -287,6 +293,15 @@ public struct SettingsView: View {
                 row("During a workout", symbolName: "timer") { WorkoutSettings(model: model) }
                 SettingsRowDivider()
                 row("Recovery", symbolName: "waveform.path.ecg") { recoveryGroup }
+            }
+
+            if model.isAppleHealthAvailable {
+                SettingsRowGroup {
+                    row("Apple Health", symbolName: "heart.text.square",
+                        value: usesAppleHealth ? "On" : "Off") {
+                        HealthSettings(model: model)
+                    }
+                }
             }
 
             Text("Everything here feeds the engine directly. Change one and the other tabs recompute.")

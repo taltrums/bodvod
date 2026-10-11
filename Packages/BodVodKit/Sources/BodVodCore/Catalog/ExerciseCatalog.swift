@@ -67,7 +67,7 @@ public struct ExerciseCatalog: Sendable {
     /// Everything this user is allowed to be shown — equipment, injuries,
     /// exclusions, and skill all applied.
     public func exercises(permittedBy profile: UserProfile) -> [Exercise] {
-        exercises.filter(profile.permits)
+        exercises.filter { profile.permits($0) }
     }
 
     /// Substring search over names and aliases, exact-prefix matches first so

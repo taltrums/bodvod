@@ -444,9 +444,9 @@ public enum ProgressionEngine {
         current * profile.experience.progressionRate * 2
     }
 
-    /// Rest between sets, scaled by the user's goal.
+    /// Rest between sets, scaled by the user's goal and, when given, gender.
     static func restSeconds(for exercise: Exercise, profile: UserProfile) -> Int {
-        let scaled = Double(exercise.defaultRestSeconds) * profile.goal.restMultiplier
+        let scaled = Double(exercise.defaultRestSeconds) * profile.restMultiplier
         return max(15, Int(scaled.rounded()))
     }
 }

@@ -401,7 +401,9 @@ public enum WorkoutGenerator {
             // The self-report feeds selection: say you feel wrecked and every muscle
             // reads as more fatigued, so the freshness axis steers toward lighter,
             // less taxing work rather than the app insisting you are fine.
-            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -428,7 +430,7 @@ public enum WorkoutGenerator {
         // Pattern usage over the trailing week, mutated as picks are made.
         var axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
 
-        let permitted = catalog.exercises.filter { profile.permits($0) }
+        let permitted = catalog.exercises.filter { profile.permits($0, on: date) }
         let candidates = permitted.filter { focus.includes($0) }
         var notes: [String] = []
 
@@ -704,7 +706,9 @@ public enum WorkoutGenerator {
             sessions: history,
             catalog: catalog,
             recovery: recovery,
-            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -724,7 +728,8 @@ public enum WorkoutGenerator {
 
         let axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
         let candidates = catalog.exercises.filter {
-            profile.permits($0) && focus.includes($0) && !exerciseIDs.contains($0.id)
+            profile.permits($0, on: date) && focus.includes($0)
+                && !exerciseIDs.contains($0.id)
         }
 
         let scored = candidates.map { exercise in
@@ -785,7 +790,9 @@ public enum WorkoutGenerator {
             sessions: history,
             catalog: catalog,
             recovery: recovery,
-            selfReportedMultiplier: profile.fatigueMultiplier(on: date)
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: history)
         )
         let weeklyVolume = VolumeAccounting.trailingWeek(
             sessions: history, catalog: catalog, endingAt: date
@@ -976,10 +983,12 @@ public enum WorkoutGenerator {
         }
         let muscleFreshness = freshnessWeight > 0 ? freshnessSum / freshnessWeight : 1
 
+        // Weighted up from 50, when you gave your age: see `AgeBand.jointCare`.
+        let jointCare = profile.jointCare(on: date)
         let jointStress = exercise.jointStress
             .map { fatigue.fatigue(for: $0.key) * $0.value }
             .max() ?? 0
-        let freshness = muscleFreshness * (1 - min(jointStress, 0.9))
+        let freshness = muscleFreshness * (1 - min(jointStress * jointCare, 0.9))
 
         // MARK: Pattern balance
         //
@@ -1038,7 +1047,13 @@ public enum WorkoutGenerator {
         // Distance between what the exercise is and what the goal wants. A strength
         // goal at 0.85 scores a barbell squat (~1.0) highly and a cable fly (~0.1)
         // poorly; an endurance goal at 0.35 does close to the reverse.
+        //
+        // With joint care above 1, the lift's own joint load costs a little goal fit
+        // too, so between two lifts that suit the goal equally the gentler one wins.
+        // Capped at a fifth of the axis: a nudge, never a ban on squats.
+        let inherentJointLoad = exercise.jointStress.values.max() ?? 0
         let goalFit = 1 - abs(exercise.compoundness - profile.goal.compoundPreference)
+            - min((jointCare - 1) * inherentJointLoad * 0.4, 0.2)
 
         // MARK: Efficiency
         let efficiency = exercise.stimulusToFatigue

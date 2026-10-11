@@ -90,11 +90,12 @@ struct WorkoutCompleteView: View {
         VStack(spacing: 10) {
             badge
                 .padding(.top, 8)
-            Text("WORKOUT COMPLETE")
-                .font(.system(size: 11, weight: .bold))
-                .tracking(2)
-                .foregroundStyle(Theme.accentBright.resolve(scheme))
-                .padding(.top, 6)
+            // The one System line on this screen: the quest is cleared.
+            SystemLabel(
+                text: earned.isEmpty ? "Quest complete" : "Quest complete · Level up",
+                symbolName: "checkmark.seal.fill"
+            )
+            .padding(.top, 6)
             Text(summary.title)
                 .font(.system(size: 28, weight: .heavy))
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -131,7 +132,7 @@ struct WorkoutCompleteView: View {
                 .shadow(color: accent.opacity(0.45), radius: 14, x: 0, y: 6)
             Image(systemName: earned.isEmpty ? "checkmark" : "trophy.fill")
                 .font(.system(size: 34, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onAccent.resolve(scheme))
         }
         .scaleEffect(appeared ? 1 : 0.3)
         .opacity(appeared ? 1 : 0)
@@ -309,7 +310,7 @@ struct WorkoutCompleteView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primary)
         }
         .card(padding: 12)
         .opacity(appeared ? 1 : 0)

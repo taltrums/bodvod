@@ -39,8 +39,7 @@ public struct VolumeView: View {
                     Label("Weeks and months: Progress", systemImage: "chart.line.uptrend.xyaxis")
                         .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
             }
             .padding(Theme.gutter)
         }

@@ -387,8 +387,7 @@ struct ExclusionSettings: View {
                         Button("Allow again") {
                             model.setExercise(exercise.id, excluded: false)
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(.secondary)
                     }
                 }
             }

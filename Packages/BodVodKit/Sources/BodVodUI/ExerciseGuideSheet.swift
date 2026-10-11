@@ -193,8 +193,7 @@ struct ExerciseGuideSheet: View {
                     )
                     .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.secondary)
 
                 Text(
                     isExcluded

@@ -52,12 +52,10 @@ public struct RecoveryView: View {
                     Button("+\(days == 0.5 ? "12h" : "\(Int(days))d")") {
                         model.advance(days: days)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
                 }
                 Button("Reset") { model.resetClock() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.secondary)
             }
         }
     }

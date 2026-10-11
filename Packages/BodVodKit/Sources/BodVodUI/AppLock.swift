@@ -163,7 +163,7 @@ struct PrivacyCover: View {
                     } label: {
                         Label("Unlock with \(DeviceOwnerAuthentication.methodName)", systemImage: "lock.open")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.primaryCompact)
                     .disabled(lock.isAuthenticating)
 
                     if let message = lock.message {

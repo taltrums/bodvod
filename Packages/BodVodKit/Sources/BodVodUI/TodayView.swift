@@ -19,27 +19,19 @@ public struct TodayView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.gutter) {
-                header
-                if let problem = model.storageUnavailableReason {
-                    NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
-                }
-                if let problem = model.loadProblemSummary {
-                    NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
-                }
-                if let error = model.catalogError {
-                    NoticeBanner(
-                        text: "Catalog failed to load: \(error)",
-                        symbolName: "exclamationmark.triangle"
-                    )
+            VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
+                        .font(Theme.caption.weight(.medium))
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    problems
+                    questPanel
                 }
                 ReadinessRow(model: model)
                 focusPicker
-                generatorNotes
-                aiControls
-                startControls
-                summary
                 plan
+                planNotes
+                summary
                 recordsSection
                 // Where the loads are actually being prescribed, not buried in a licence.
                 LimitationsNotice(isCompact: true)
@@ -50,47 +42,156 @@ public struct TodayView: View {
         .navigationTitle("Today")
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.caption)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-            // Exactly one hero figure per view. The number stays in primary ink and
-            // the accent rides the unit beside it — a big figure wearing the accent
-            // reads as a link, and the accent is reserved for things you can touch.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(model.plan.count)")
-                    .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                Text("lifts")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Theme.accent.resolve(scheme))
-            }
-            if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
-                HStack(spacing: 2) {
-                    StatusChip(
-                        text: "Systemic fatigue high — deload advised",
-                        tint: Theme.statusCritical,
-                        symbolName: "exclamationmark.triangle.fill"
-                    )
-                    InfoButton(topic: .deload)
-                }
-            }
+    @ViewBuilder private var problems: some View {
+        if let problem = model.storageUnavailableReason {
+            NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+        }
+        if let problem = model.loadProblemSummary {
+            NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
+        }
+        if let error = model.catalogError {
+            NoticeBanner(
+                text: "Catalog failed to load: \(error)",
+                symbolName: "exclamationmark.triangle"
+            )
         }
     }
+
+    // MARK: The quest
+
+    /// Today's workout, framed as the day's quest: what it is at a glance, and one
+    /// button to start it. Everything else on the screen is supporting detail, so this
+    /// is the only System window here and the only filled button.
+    @ViewBuilder private var questPanel: some View {
+        if let active = model.activeSession {
+            let total = active.entries.reduce(0) { $0 + $1.sets.count }
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.isLoggingPastWorkout ? "Logging a past workout" : "Workout in progress")
+                        .font(Theme.title)
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    Text("\(active.completedSetCount) of \(total) sets logged")
+                        .font(Theme.body)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                }
+                QuestProgressBar(
+                    fraction: total > 0 ? Double(active.completedSetCount) / Double(total) : 0
+                )
+                Button(action: onOpenWorkout) {
+                    Label("Continue", systemImage: "arrow.right")
+                }
+                .buttonStyle(.primary)
+            }
+            .systemPanel("Quest in progress", symbolName: "bolt.fill")
+        } else if model.plan.isEmpty {
+            let isRest = model.profile.isRestDay(model.asOf)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isRest ? "Rest and recover" : "Nothing planned")
+                        .font(Theme.title)
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    Text(
+                        isRest
+                            ? "A rest day. Recovery keeps updating as your last sessions fade."
+                            : "Nothing to plan right now. The notes below say why."
+                    )
+                    .font(Theme.body)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                // The generated session is a suggestion, not an instruction. Building
+                // your own is always there.
+                Button {
+                    model.startFreestyleWorkout()
+                    onOpenWorkout()
+                } label: {
+                    Label("Build my own workout", systemImage: "square.and.pencil")
+                }
+                .buttonStyle(.secondaryFullWidth)
+            }
+            .systemPanel(isRest ? "Rest day" : "No quest today", symbolName: "moon.zzz")
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                questSummary
+                if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
+                    HStack(spacing: 2) {
+                        StatusChip(
+                            text: "Systemic fatigue high — deload advised",
+                            tint: Theme.statusCritical,
+                            symbolName: "exclamationmark.triangle.fill"
+                        )
+                        InfoButton(topic: .deload)
+                    }
+                }
+                VStack(spacing: 8) {
+                    Button {
+                        model.startWorkout()
+                        onOpenWorkout()
+                    } label: {
+                        Label("Start workout", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.primary)
+
+                    // A peer option, not buried in a menu.
+                    Button {
+                        model.startFreestyleWorkout()
+                        onOpenWorkout()
+                    } label: {
+                        Text("Build my own instead")
+                    }
+                    .buttonStyle(.secondaryFullWidth)
+                }
+            }
+            .systemPanel("Daily quest", symbolName: "scroll")
+        }
+    }
+
+    /// The quest at a glance: how many lifts, how long, how many sets, what it hits.
+    private var questSummary: some View {
+        let sets = model.plan.reduce(0) { $0 + $1.prescription.sets }
+        let minutes = model.generated.map { Int($0.estimatedMinutes.rounded()) }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(model.plan.count)")
+                    .font(Theme.display)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .contentTransition(.numericText())
+                Text(model.plan.count == 1 ? "lift" : "lifts")
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                Spacer(minLength: 8)
+                if let minutes, minutes > 0 {
+                    Label("\(minutes) min", systemImage: "clock")
+                        .font(Theme.body.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                }
+            }
+            Text(
+                "\(sets) working sets · "
+                    + (model.focus == .auto ? "Auto focus" : model.focus.displayName)
+            )
+            .font(Theme.body)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Focus
 
     /// What today's session concentrates on. Auto leaves it to recovery and weekly
     /// volume; any other choice narrows the plan to that split or body part, and the
     /// engine still decides which exercises and how heavy.
     private var focusPicker: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Focus", subtitle: model.focus.summary, info: .focus)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(Array(WorkoutFocus.pickerGroups.enumerated()), id: \.offset) { index, group in
                         if index > 0 {
                             Divider()
-                                .frame(height: 18)
+                                .frame(height: 20)
                                 .overlay(Theme.gridline.resolve(scheme))
                         }
                         ForEach(group, id: \.self) { focus in
@@ -98,16 +199,18 @@ public struct TodayView: View {
                         }
                     }
                 }
+                .padding(.vertical, 2)
             }
+            .sensoryFeedback(.selection, trigger: model.focus)
             if model.focus == .auto, let suggestion = model.focusSuggestion {
                 Button {
                     model.focus = suggestion.focus
                 } label: {
-                    HStack(alignment: .top, spacing: 5) {
+                    HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "lightbulb")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("Suggested: \(suggestion.focus.displayName) — \(suggestion.reason)")
-                            .font(.caption2)
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("Try \(suggestion.focus.displayName): \(suggestion.reason)")
+                            .font(Theme.caption)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -117,47 +220,57 @@ public struct TodayView: View {
                 .accessibilityHint("Switches today's focus to \(suggestion.focus.displayName)")
             }
         }
-        .card(padding: 12)
     }
 
     private func focusButton(_ focus: WorkoutFocus) -> some View {
         let isSelected = model.focus == focus
         return Button(focus.displayName) { model.focus = focus }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .tint(isSelected ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+            .buttonStyle(ChipButtonStyle(isSelected: isSelected))
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// What the generator wants you to know: the time estimate, and anything it could
-    /// not fit. Shown rather than hidden — a session that quietly omits work reads as
-    /// "you are covered" when you are not.
+    // MARK: How the plan was made
+
+    /// What the generator wants you to know, and the optional on-device refinement.
+    /// Below the plan rather than above it: useful, but not what you came for.
+    @ViewBuilder private var planNotes: some View {
+        if model.generated != nil || !model.plan.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                generatorNotes
+                aiControls
+            }
+        }
+    }
+
+    /// The time estimate, and anything the generator could not fit. Shown rather than
+    /// hidden — a session that quietly omits work reads as "you are covered" when you
+    /// are not.
     @ViewBuilder private var generatorNotes: some View {
         if let generated = model.generated {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
                     Image(systemName: "wand.and.stars")
-                        .font(.system(size: 11))
+                        .font(.system(size: 13))
                         .foregroundStyle(Theme.accent.resolve(scheme))
                     Text(
-                        "Generated for "
+                        "Built for "
                             + "\(generated.budgetMinutes) min · estimated "
                             + String(format: "%.0f", generated.estimatedMinutes)
                             + " min"
                     )
-                    .font(.caption)
+                    .font(Theme.caption.weight(.medium))
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     Spacer(minLength: 4)
                     InfoButton(topic: .howPlansWork)
                 }
                 ForEach(generated.notes, id: \.self) { note in
                     Text(note)
-                        .font(.caption2)
+                        .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .card(padding: 12)
+            .card()
         }
     }
 
@@ -165,21 +278,21 @@ public struct TodayView: View {
     /// immediately and stays in place whenever Apple’s local model is unavailable.
     @ViewBuilder private var aiControls: some View {
         if !model.plan.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("On-device workout suggestions", systemImage: "sparkles")
-                    .font(.system(size: 13, weight: .semibold))
+            VStack(alignment: .leading, spacing: 10) {
+                Label("On-device suggestions", systemImage: "sparkles")
+                    .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
                 if model.isPersonalizingPlan {
                     HStack(spacing: 8) {
                         ProgressView()
                         Text("Considering your training on this device…")
-                            .font(.caption)
+                            .font(Theme.caption)
                             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     }
                 } else if let reason = model.localAIUnavailableReason {
                     Text(reason)
-                        .font(.caption)
+                        .font(Theme.caption)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -188,109 +301,57 @@ public struct TodayView: View {
                     } label: {
                         Label(
                             model.didPersonalizePlan
-                                ? "Refresh on-device suggestions"
+                                ? "Refresh suggestions"
                                 : "Personalize this workout",
                             systemImage: "sparkles"
                         )
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.secondary)
                     .disabled(model.isPersonalizingPlan)
                 }
 
                 if let message = model.localAIMessage, !model.isPersonalizingPlan {
                     Text(message)
-                        .font(.caption2)
+                        .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Text("When available, Apple’s model runs on this device. The standard workout engine always controls equipment, recovery, time, and prescriptions.")
-                    .font(.caption2)
+                Text("Runs on this device when Apple’s model is available. The workout engine still decides equipment, recovery, time, and loads.")
+                    .font(.caption)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .card(padding: 12)
+            .card()
         }
     }
 
-    /// Starting a workout is the primary action on this screen, so it sits above
-    /// the summary rather than under the plan.
-    @ViewBuilder private var startControls: some View {
-        if let active = model.activeSession {
-            Button(action: onOpenWorkout) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(model.isLoggingPastWorkout ? "Logging a past workout" : "Workout in progress")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                        Text("\(active.completedSetCount) sets logged so far")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.right.circle.fill")
-                        .foregroundStyle(Theme.accent.resolve(scheme))
-                }
-            }
-            .buttonStyle(.plain)
-            .card(padding: 12)
-        } else {
-            VStack(spacing: 6) {
-                Button {
-                    model.startWorkout()
-                    onOpenWorkout()
-                } label: {
-                    Label("Start this workout", systemImage: "play.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.plan.isEmpty)
-
-                // The generated session is a suggestion, not an instruction. Building
-                // your own is a peer option, not buried in a menu.
-                Button {
-                    model.startFreestyleWorkout()
-                    onOpenWorkout()
-                } label: {
-                    Label("Build my own instead", systemImage: "square.and.pencil")
-                        .font(.caption)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-        }
-    }
+    // MARK: This week
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionHeader(title: "This week")
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "This week")
+            // A KPI grid of stat tiles, not a grouped bar chart of four numbers. Two
+            // across, so each number gets room on a phone.
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                spacing: 10
+            ) {
+                tiles
+            }
+            HStack(spacing: 10) {
                 NavigationLink {
                     ProgressScreen(model: model)
                 } label: {
                     Label("Progress", systemImage: "chart.line.uptrend.xyaxis")
-                        .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .fixedSize()
+                .buttonStyle(.secondaryFullWidth)
                 NavigationLink {
                     HistoryListView(model: model)
                 } label: {
                     Label("History", systemImage: "clock.arrow.circlepath")
-                        .font(.caption)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .fixedSize()
-            }
-            // A KPI row of stat tiles, not a grouped bar chart of four numbers.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { tiles }
-                VStack(spacing: 8) { tiles }
+                .buttonStyle(.secondaryFullWidth)
             }
         }
     }
@@ -329,44 +390,40 @@ public struct TodayView: View {
     /// exhaustive PR list belongs on its own screen if it ever earns one.
     @ViewBuilder private var recordsSection: some View {
         if !model.records.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(
                     title: "Personal records",
-                    subtitle: "\(model.records.count) all-time bests, derived from your log",
+                    subtitle: "\(model.records.count) all-time bests, from your log",
                     info: .records
                 )
                 VStack(spacing: 0) {
-                    ForEach(Array(model.recentRecords.prefix(8)), id: \.slotID) { record in
+                    let recent = Array(model.recentRecords.prefix(8))
+                    ForEach(Array(recent.enumerated()), id: \.element.slotID) { index, record in
                         RecordRow(
                             record: record,
                             exerciseName: model.exerciseName(for: record),
                             units: model.profile.units
                         )
-                        Divider().overlay(Theme.gridline.resolve(scheme))
+                        if index < recent.count - 1 {
+                            Divider().overlay(Theme.gridline.resolve(scheme))
+                        }
                     }
                 }
-                .card(padding: 12)
+                .card()
             }
         }
     }
 
-    private var plan: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(
-                title: "The plan",
-                subtitle: "Prescriptions from your logged history",
-                info: .progression
-            )
-            if model.plan.isEmpty {
-                Text(
-                    model.profile.isRestDay(model.asOf)
-                        ? "A rest day — nothing is planned."
-                        : "Nothing to plan right now — the note above says why."
+    // MARK: The plan
+
+    @ViewBuilder private var plan: some View {
+        if !model.plan.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(
+                    title: "The plan",
+                    subtitle: "Tap a lift to see why it's here and how heavy",
+                    info: .progression
                 )
-                    .font(.callout)
-                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                    .padding(.vertical, 24)
-            } else {
                 // Only while it is still ruled out: allowing it back from Settings or a
                 // form guide makes the notice untrue.
                 if let excluded = justExcluded, model.isExcluded(exerciseID: excluded.id) {
@@ -401,7 +458,7 @@ extension TodayView {
                 "\(exercise.name) will not be suggested again. Settings → Injuries and "
                     + "limits lists everything you have ruled out."
             )
-            .font(.caption2)
+            .font(Theme.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
@@ -409,39 +466,70 @@ extension TodayView {
                 model.setExercise(exercise.id, excluded: false)
                 justExcluded = nil
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(.secondary)
         }
-        .card(padding: 10)
+        .card()
     }
 }
 
-/// One exercise's card: the prescription, the reasoning, and the loading.
+/// One exercise's card: the prescription up front, the reasoning and the loading a
+/// tap away.
+///
+/// Collapsed by default so the plan reads as a list you can scan — what, and how
+/// heavy — and the "why" is there the moment you want it, not competing for
+/// attention before you do.
 struct PrescriptionCard: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let planned: PlannedExercise
     let units: UnitSystem
     /// Offered as "Never suggest this" when set.
     var onExclude: (() -> Void)?
 
+    @State private var isExpanded = false
+
     private var prescription: Prescription { planned.prescription }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(planned.exercise.name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                Spacer(minLength: 8)
-                StatusChip(
-                    text: prescription.reason.displayName,
-                    tint: prescription.reason.tint,
-                    symbolName: prescription.reason.symbolName
-                )
-                // One ⓘ per card: the progression explanation links on to RIR, rest,
-                // loading, and the estimated max, rather than an ⓘ on every line.
-                InfoButton(topic: .progression)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Button {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85)) {
+                        isExpanded.toggle()
+                    }
+                } label: {
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(planned.exercise.name)
+                                .font(Theme.headline)
+                                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                                .multilineTextAlignment(.leading)
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(prescription.summary(in: units))
+                                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                                if let change = prescription.changeFromLastKg, abs(change) > 0.001 {
+                                    Text(
+                                        "\(change > 0 ? "+" : "−")"
+                                            + Mass.formatted(abs(change), in: units)
+                                    )
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(change > 0 ? Theme.statusGood : Theme.statusCritical)
+                                }
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(isExpanded ? "Hides the details" : "Shows why and how heavy")
+
                 if let onExclude {
                     Menu {
                         Button(role: .destructive) {
@@ -450,10 +538,10 @@ struct PrescriptionCard: View {
                             Label("Never suggest this", systemImage: "hand.raised")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 13))
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                            .frame(minWidth: 24, minHeight: 24)
+                            .frame(minWidth: 32, minHeight: 32)
                             .contentShape(Rectangle())
                     }
                     .menuIndicator(.hidden)
@@ -462,34 +550,41 @@ struct PrescriptionCard: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(prescription.summary(in: units))
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                if let change = prescription.changeFromLastKg, abs(change) > 0.001 {
-                    Text(
-                        "\(change > 0 ? "+" : "−")"
-                            + Mass.formatted(abs(change), in: units)
-                    )
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(change > 0 ? Theme.statusGood : Theme.statusCritical)
-                }
+            HStack(spacing: 2) {
+                StatusChip(
+                    text: prescription.reason.displayName,
+                    tint: prescription.reason.tint,
+                    symbolName: prescription.reason.symbolName
+                )
+                // One ⓘ per card: the progression explanation links on to RIR, rest,
+                // loading, and the estimated max, rather than an ⓘ on every line.
+                InfoButton(topic: .progression)
             }
 
+            if isExpanded {
+                details
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .card()
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Text(prescription.reason.explanation)
-                .font(.caption)
+                .font(Theme.body)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
 
             // Why this exercise is here at all, as distinct from why the load is what
             // it is. Two different decisions, two different explanations.
             if let score = planned.score {
-                HStack(alignment: .top, spacing: 5) {
+                HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "wand.and.stars")
-                        .font(.system(size: 9))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.accent.resolve(scheme))
                     Text(score.rationale)
-                        .font(.caption2)
+                        .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -497,7 +592,7 @@ struct PrescriptionCard: View {
 
             // Details are text, deliberately: none of this is magnitude data, so
             // none of it should be a chart.
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 6) {
                 detail("Target", "\(prescription.reps) reps in \(prescription.repRange.description)"
                     + " · \(prescription.targetRIR.formatted(.number.precision(.fractionLength(0...1)))) RIR")
                 detail("Rest", "\(prescription.restSeconds)s")
@@ -516,18 +611,23 @@ struct PrescriptionCard: View {
                     detail("Last done", last.formatted(.relative(presentation: .named)))
                 }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.surfaceRaised.resolve(scheme))
+            )
         }
-        .card(padding: 12)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: 8) {
             Text(label)
-                .font(.caption2)
+                .font(Theme.caption)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .frame(width: 62, alignment: .leading)
+                .frame(width: 72, alignment: .leading)
             Text(value)
-                .font(.caption2)
+                .font(Theme.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
         }

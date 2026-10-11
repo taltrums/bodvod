@@ -56,19 +56,22 @@ public enum ExerciseAlternatives {
     ///
     /// Only exercises this profile allows — equipment, exclusions, experience — that
     /// share at least one of its main muscles, and none of `ids`, which is where the
-    /// exercises already in the workout go. Ties go to the name, so the list is the
-    /// same every time.
+    /// exercises already in the workout go. `missing` is gear you have said is not
+    /// there today, on top of what the profile lists: nothing that needs any of it is
+    /// offered. Ties go to the name, so the list is the same every time.
     public static func alternatives(
         to exercise: Exercise,
         profile: UserProfile,
         catalog: ExerciseCatalog,
         excluding ids: Set<String> = [],
+        missing: Set<Equipment> = [],
         limit: Int = 3
     ) -> [Exercise] {
         let targets = Set(exercise.primaryMuscles)
         let candidates = catalog.exercises.filter { candidate in
             candidate.id != exercise.id
                 && !ids.contains(candidate.id)
+                && candidate.equipment.isDisjoint(with: missing)
                 && profile.permits(candidate)
                 && !targets.isDisjoint(with: candidate.primaryMuscles)
         }

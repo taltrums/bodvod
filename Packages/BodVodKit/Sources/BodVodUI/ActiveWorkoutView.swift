@@ -27,6 +27,10 @@ public struct ActiveWorkoutView: View {
     @State private var selectedGuide: Exercise?
     /// The exercise whose stand-ins are showing, if any.
     @State private var swappingEntry: UUID?
+    /// The gear ticked as "I don't have" while picking a stand-in.
+    @State private var missingPick: Set<Equipment> = []
+    /// How many stand-ins are showing; "Show more" adds to it.
+    @State private var swapLimit = 3
     /// "Straight on to the next exercise" — shown instead of a rest inside a superset.
     @State private var supersetCue: String?
     @State private var showsPastWorkout = false
@@ -262,11 +266,24 @@ public struct ActiveWorkoutView: View {
             }
 
             if let exercise {
-                Button {
-                    selectedGuide = exercise
-                } label: {
-                    Label("Form guide", systemImage: "book.pages")
-                        .font(Theme.caption.weight(.semibold))
+                HStack(spacing: 16) {
+                    Button {
+                        selectedGuide = exercise
+                    } label: {
+                        Label("Form guide", systemImage: "book.pages")
+                            .font(Theme.caption.weight(.semibold))
+                    }
+                    // Right where the exercise is, not in the menu: finding the bench
+                    // taken is the commonest reason to swap. Offered again after every
+                    // swap, so you can keep going until something fits.
+                    if hasWorkLeft, !exercise.gear.isEmpty, swappingEntry != entry.id {
+                        Button {
+                            openSwap(entry, exercise: exercise, missingThis: true)
+                        } label: {
+                            Label("Don't have the equipment?", systemImage: "arrow.triangle.2.circlepath")
+                                .font(Theme.caption.weight(.semibold))
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.accent.resolve(scheme))
@@ -329,7 +346,7 @@ public struct ActiveWorkoutView: View {
         Menu {
             if canSwap {
                 Button {
-                    swappingEntry = entry.id
+                    openSwap(entry, exercise: model.catalog.exercise(id: entry.exerciseID), missingThis: false)
                 } label: {
                     Label("Swap exercise", systemImage: "arrow.triangle.2.circlepath")
                 }
@@ -374,10 +391,24 @@ public struct ActiveWorkoutView: View {
         .accessibilityLabel("Options for this exercise")
     }
 
-    /// Stand-ins for an exercise: the closest few, by the muscles they train.
+    /// Show the stand-ins for an exercise. From "Don't have the equipment?" its gear
+    /// starts ticked as missing; gear already marked missing in this workout stays so.
+    private func openSwap(_ entry: ExerciseEntry, exercise: Exercise?, missingThis: Bool) {
+        var pick = model.missingGear
+        if missingThis, let exercise { pick.formUnion(exercise.gear) }
+        missingPick = pick
+        swapLimit = 3
+        swappingEntry = entry.id
+    }
+
+    /// Stand-ins for an exercise: the closest few, by the muscles they train, leaving
+    /// out whatever gear is ticked as missing.
     private func swapPicker(_ entry: ExerciseEntry) -> some View {
-        let options = model.alternatives(forEntry: entry.id)
+        let options = model.alternatives(forEntry: entry.id, missing: missingPick, limit: swapLimit)
         let logged = entry.completedWorkingSets.count
+        let gear = (model.catalog.exercise(id: entry.exerciseID)?.gear ?? [])
+            .union(model.missingGear).union(missingPick)
+            .sorted { $0.displayName < $1.displayName }
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -397,9 +428,12 @@ public struct ActiveWorkoutView: View {
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
             }
+            if !gear.isEmpty {
+                gearToggles(gear)
+            }
             if options.isEmpty {
                 Text(
-                    "Nothing else works the same muscles with your equipment and exclusions. "
+                    "Nothing else works the same muscles with the equipment you have. "
                         + "Add any exercise instead, below."
                 )
                 .font(.caption2)
@@ -408,7 +442,7 @@ public struct ActiveWorkoutView: View {
             } else {
                 ForEach(options) { option in
                     Button {
-                        model.swapExercise(entryID: entry.id, to: option)
+                        model.swapExercise(entryID: entry.id, to: option, missing: missingPick)
                         swappingEntry = nil
                     } label: {
                         HStack(spacing: 6) {
@@ -433,11 +467,68 @@ public struct ActiveWorkoutView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                // A full page suggests there are more.
+                if options.count == swapLimit {
+                    Button("Show more") { swapLimit += 3 }
+                        .font(.system(size: 12, weight: .semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent.resolve(scheme))
+                }
             }
         }
         .padding(10)
         .background(Theme.surfaceRaised.resolve(scheme))
         .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+    }
+
+    /// "I don't have:" and a chip per piece of gear, ticked when it is missing.
+    /// Remembered for the rest of this workout once you swap.
+    private func gearToggles(_ gear: [Equipment]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("I don't have:")
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(gear, id: \.self) { item in
+                        let isMissing = missingPick.contains(item)
+                        Button {
+                            if isMissing {
+                                missingPick.remove(item)
+                            } else {
+                                missingPick.insert(item)
+                            }
+                            swapLimit = 3
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isMissing {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 9, weight: .bold))
+                                }
+                                Text(item.displayName)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(
+                                isMissing
+                                    ? Theme.accent.resolve(scheme)
+                                    : Theme.inkSecondary.resolve(scheme)
+                            )
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                (isMissing ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+                                    .opacity(0.14),
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isMissing ? .isSelected : [])
+                        .accessibilityHint("Double-tap to switch whether you have it")
+                    }
+                }
+            }
+        }
     }
 
     private func supersetCueCard(_ text: String) -> some View {

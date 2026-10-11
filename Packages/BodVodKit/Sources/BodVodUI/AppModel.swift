@@ -91,6 +91,15 @@ public final class AppModel {
     /// against an "actual" one.
     public private(set) var activeSession: WorkoutSession?
 
+    /// Gear you said is not there during this workout. Every swap after that leaves it
+    /// out too, so you are not offered the dumbbells you just said you do not have.
+    /// Only for this workout: your equipment in Settings stays as it is.
+    public private(set) var missingGear: Set<Equipment> = []
+
+    /// Exercises swapped out of this workout, so asking for another stand-in offers
+    /// something new instead of the one you just moved away from.
+    private var swappedOut: Set<String> = []
+
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
 
@@ -592,27 +601,41 @@ public final class AppModel {
     // MARK: Swapping an exercise
 
     /// The closest stand-ins for an exercise in the workout — same main muscles, your
-    /// equipment and exclusions — leaving out what is already in the workout.
-    public func alternatives(forEntry entryID: UUID) -> [Exercise] {
+    /// equipment and exclusions — leaving out what is already in the workout, what was
+    /// swapped out of it, and anything that needs gear in `missing`.
+    public func alternatives(
+        forEntry entryID: UUID,
+        missing: Set<Equipment> = [],
+        limit: Int = 3
+    ) -> [Exercise] {
         guard let session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID }),
               let exercise = catalog.exercise(id: entry.exerciseID)
         else { return [] }
         return ExerciseAlternatives.alternatives(
             to: exercise, profile: profile, catalog: catalog,
-            excluding: Set(session.entries.map(\.exerciseID))
+            excluding: Set(session.entries.map(\.exerciseID)).union(swappedOut),
+            missing: missing,
+            limit: limit
         )
     }
 
-    /// Swap an exercise in the workout for another — the rack is taken, or it does not
-    /// feel right today.
+    /// Swap an exercise in the workout for another — the rack is taken, the gear is not
+    /// there, or it does not feel right today.
     ///
     /// Sets already logged stay where they are; the sets still to do move to the new
     /// exercise, prescribed from your history of it, with warm-ups if it needs them.
-    public func swapExercise(entryID: UUID, to exercise: Exercise) {
+    /// `missing` becomes the gear left out of later swaps in this workout.
+    public func swapExercise(
+        entryID: UUID,
+        to exercise: Exercise,
+        missing: Set<Equipment>? = nil
+    ) {
         guard var session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID })
         else { return }
+        if let missing { missingGear = missing }
+        swappedOut.insert(entry.exerciseID)
 
         let remaining = entry.sets.count { !$0.isCompleted && $0.kind != .warmup }
         let replacement = prescribedEntry(for: exercise, order: entry.order, sets: remaining)
@@ -623,6 +646,12 @@ public final class AppModel {
             )
         }
         activeSession = session
+    }
+
+    /// Swaps are remembered for one workout only.
+    private func forgetSwaps() {
+        missingGear = []
+        swappedOut = []
     }
 
     // MARK: Supersets
@@ -759,6 +788,7 @@ public final class AppModel {
         guard !session.completedSets.isEmpty else {
             activeSession = nil
             pastWorkoutMinutes = nil
+            forgetSwaps()
             return nil
         }
 
@@ -785,6 +815,7 @@ public final class AppModel {
 
         activeSession = nil
         pastWorkoutMinutes = nil
+        forgetSwaps()
         // The clock catches up first, so recovery and volume count the workout just
         // finished rather than treating it as still to come.
         if followsWallClock, let ended = session.endedAt, ended > asOf {
@@ -798,6 +829,7 @@ public final class AppModel {
     public func cancelWorkout() {
         activeSession = nil
         pastWorkoutMinutes = nil
+        forgetSwaps()
     }
 
     // MARK: History
@@ -1062,6 +1094,7 @@ public final class AppModel {
             try await store.save(recovery: recovery)
             activeSession = nil
             pastWorkoutMinutes = nil
+            forgetSwaps()
             // The store dropped the routines with everything else.
             templates = []
             asOf = resetAt

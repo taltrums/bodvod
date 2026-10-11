@@ -1,0 +1,64 @@
+{
+  "identifier": "7E3B1A52",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6738100001",
+      "localizations": [
+        {
+          "description": "A small thank-you. Unlocks nothing; BodVod is the same either way.",
+          "displayName": "Small tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.taltrums.bodvod.tip.small",
+      "referenceName": "Small tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6738100002",
+      "localizations": [
+        {
+          "description": "A kind thank-you. Unlocks nothing; BodVod is the same either way.",
+          "displayName": "Kind tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.taltrums.bodvod.tip.medium",
+      "referenceName": "Kind tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6738100003",
+      "localizations": [
+        {
+          "description": "A generous thank-you. Unlocks nothing; BodVod is the same either way.",
+          "displayName": "Generous tip",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "dev.taltrums.bodvod.tip.large",
+      "referenceName": "Generous tip",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

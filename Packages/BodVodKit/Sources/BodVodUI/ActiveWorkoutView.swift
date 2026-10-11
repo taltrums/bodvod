@@ -32,6 +32,8 @@ public struct ActiveWorkoutView: View {
     @State private var finished: WorkoutSession?
     /// Set while a save is in flight, so a second tap cannot save it twice.
     @State private var isSaving = false
+    /// The one-time tip prompt. See ``TipPrompt``.
+    @State private var showsTipPrompt = false
 
     public init(model: AppModel) {
         self.model = model
@@ -83,9 +85,20 @@ public struct ActiveWorkoutView: View {
         .sheet(isPresented: $showsPastWorkout) {
             PastWorkoutSheet(model: model)
         }
-        .sheet(item: $finished) { session in
+        // The tip prompt, if it is due, comes after the finish screen is closed: never
+        // mid-workout, and never on top of the moment itself.
+        .sheet(item: $finished, onDismiss: offerTipIfDue) { session in
             WorkoutCompleteView(model: model, session: session)
         }
+        .sheet(isPresented: $showsTipPrompt) {
+            TipJarView(asks: true)
+        }
+    }
+
+    private func offerTipIfDue() {
+        guard TipPrompt.isDue(workoutCount: model.sessions.count) else { return }
+        TipPrompt.markShown()
+        showsTipPrompt = true
     }
 
     // MARK: Header

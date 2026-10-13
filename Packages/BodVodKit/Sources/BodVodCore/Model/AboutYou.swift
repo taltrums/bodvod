@@ -1,7 +1,7 @@
 import Foundation
 
-// What the first-launch questions ask about you: age, gender, and what you trained in
-// the days before you installed the app.
+// What the first-launch questions ask about you: age, gender, what you trained in
+// the days before you installed the app, and which lifts you already do.
 //
 // Every answer is optional and stays on the phone. Each one nudges the plan a little
 // rather than reshaping it: training mostly responds the same way whoever you are,
@@ -180,6 +180,36 @@ public enum RecentTrainingWhen: String, CaseIterable, Sendable, Hashable {
     }
 }
 
+/// Common lifts for the "which lifts do you already do" question, grouped the way
+/// people tend to think of them. Ids from the bundled catalog.
+///
+/// A short list on purpose: enough to cover most routines at a glance, without
+/// turning a first-launch question into a catalogue to read.
+public enum FamiliarLifts {
+    public struct Group: Sendable, Hashable {
+        public let title: String
+        public let exerciseIDs: [String]
+    }
+
+    public static let groups: [Group] = [
+        Group(title: "Legs", exerciseIDs: [
+            "barbell-back-squat", "goblet-squat", "leg-press", "romanian-deadlift",
+            "conventional-deadlift", "trap-bar-deadlift", "bulgarian-split-squat",
+            "barbell-hip-thrust", "leg-extension", "lying-leg-curl", "standing-calf-raise",
+        ]),
+        Group(title: "Push", exerciseIDs: [
+            "barbell-bench-press", "dumbbell-bench-press", "push-up",
+            "barbell-overhead-press", "dumbbell-shoulder-press", "chest-dip",
+            "dumbbell-lateral-raise", "cable-triceps-pushdown",
+        ]),
+        Group(title: "Pull", exerciseIDs: [
+            "pull-up", "lat-pulldown", "barbell-row", "dumbbell-row", "seated-cable-row",
+            "face-pull", "dumbbell-curl",
+        ]),
+        Group(title: "Core", exerciseIDs: ["plank"]),
+    ]
+}
+
 extension UserProfile {
     /// Ages the app accepts. Anything outside it is a typo.
     public static let ageRange: ClosedRange<Int> = 13...100
@@ -240,6 +270,8 @@ public struct OnboardingAnswers: Sendable, Hashable {
     /// Body parts trained recently. Empty leaves any earlier answer alone.
     public var recentParts: Set<BodyPart>
     public var recentWhen: RecentTrainingWhen
+    /// Exercise ids of lifts you already do. Added to any earlier answer.
+    public var familiarExercises: Set<String>
 
     public init(
         age: String? = nil,
@@ -250,7 +282,8 @@ public struct OnboardingAnswers: Sendable, Hashable {
         experience: ExperienceLevel? = nil,
         daysPerWeek: Int? = nil,
         recentParts: Set<BodyPart> = [],
-        recentWhen: RecentTrainingWhen = .twoOrThreeDaysAgo
+        recentWhen: RecentTrainingWhen = .twoOrThreeDaysAgo,
+        familiarExercises: Set<String> = []
     ) {
         self.age = age
         self.gender = gender
@@ -261,6 +294,7 @@ public struct OnboardingAnswers: Sendable, Hashable {
         self.daysPerWeek = daysPerWeek
         self.recentParts = recentParts
         self.recentWhen = recentWhen
+        self.familiarExercises = familiarExercises
     }
 
     /// Whether typed age text would be accepted. Empty counts: it means "not saying".
@@ -310,6 +344,7 @@ public struct OnboardingAnswers: Sendable, Hashable {
                 parts: recentParts, trainedOn: recentWhen.date(before: date)
             )
         }
+        updated.familiarExerciseIDs.formUnion(familiarExercises)
         return updated
     }
 }

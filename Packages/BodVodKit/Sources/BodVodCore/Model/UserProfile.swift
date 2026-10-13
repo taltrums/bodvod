@@ -381,6 +381,12 @@ public struct UserProfile: Codable, Sendable, Hashable {
     public var gender: Gender?
     /// What you trained just before installing, if you said. See ``RecentTraining``.
     public var recentTraining: RecentTraining?
+    /// Lifts you said you already do, by exercise id.
+    ///
+    /// Until you have logged them, plans lean toward these over lifts you have never
+    /// done, and they are allowed whatever your experience level, since you already
+    /// know them. Once logged, your history takes over.
+    public var familiarExerciseIDs: Set<String>
 
     public init(
         goal: TrainingGoal = .hypertrophy,
@@ -398,7 +404,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         warmUpSets: Bool = true,
         birthYear: Int? = nil,
         gender: Gender? = nil,
-        recentTraining: RecentTraining? = nil
+        recentTraining: RecentTraining? = nil,
+        familiarExerciseIDs: Set<String> = []
     ) {
         self.goal = goal
         self.experience = experience
@@ -418,6 +425,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.birthYear = birthYear
         self.gender = gender
         self.recentTraining = recentTraining
+        self.familiarExerciseIDs = familiarExerciseIDs
     }
 }
 
@@ -426,7 +434,7 @@ extension UserProfile {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
         case readinessReports, warmUpSets
-        case birthYear, gender, recentTraining
+        case birthYear, gender, recentTraining, familiarExerciseIDs
     }
 
     public init(from decoder: any Decoder) throws {
@@ -457,6 +465,8 @@ extension UserProfile {
         birthYear = try c.decodeIfPresent(Int.self, forKey: .birthYear)
         gender = try? c.decodeIfPresent(Gender.self, forKey: .gender)
         recentTraining = try? c.decodeIfPresent(RecentTraining.self, forKey: .recentTraining)
+        familiarExerciseIDs = (try? c.decodeIfPresent(
+            Set<String>.self, forKey: .familiarExerciseIDs)) ?? []
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range
@@ -513,6 +523,8 @@ extension UserProfile {
         if excludedExerciseIDs.contains(exercise.id) { return false }
         if !exercise.isAvailable(with: equipment.available) { return false }
         if exercise.trainedMuscles.contains(where: excludedMuscles.contains) { return false }
+        // A lift you said you already do needs no skill check: you know it.
+        if familiarExerciseIDs.contains(exercise.id) { return true }
         // Allow one level of reach beyond current experience — that is how you
         // learn a lift — but not two. Not at all for some ages: see
         // `AgeBand.allowsSkillReach`.

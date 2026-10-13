@@ -196,6 +196,103 @@ let aboutYouSuite = TestSuite(
             t.expect(OnboardingAnswers.isValidBodyweight("160", units: .imperial), "160 lb")
         },
 
+        TestCase("lifts you already do survive a save, and older profiles have none") { t in
+            var original = UserProfile()
+            original.familiarExerciseIDs = ["barbell-back-squat", "push-up"]
+            let data = try JSONEncoder().encode(original)
+            let restored = try JSONDecoder().decode(UserProfile.self, from: data)
+            t.expectEqual(restored.familiarExerciseIDs, original.familiarExerciseIDs, "kept")
+
+            let old = Data(#"{"goal":"strength"}"#.utf8)
+            let older = try JSONDecoder().decode(UserProfile.self, from: old)
+            t.expect(older.familiarExerciseIDs.isEmpty, "none before the question existed")
+        },
+
+        TestCase("every lift offered is in the catalog, once") { t in
+            let ids = FamiliarLifts.groups.flatMap(\.exerciseIDs)
+            t.expectEqual(Set(ids).count, ids.count, "no lift offered twice")
+            for id in ids {
+                t.expect(aboutCatalog.exercise(id: id) != nil, "\(id) is in the catalog")
+            }
+        },
+
+        TestCase("a lift you already do skips the skill check, not your exclusions") { t in
+            var beginner = profile(age: 30, experience: .beginner)
+            t.expect(!beginner.permits(advancedLift, on: aboutNow), "too far a reach")
+            beginner.familiarExerciseIDs = [advancedLift.id]
+            t.expect(beginner.permits(advancedLift, on: aboutNow), "but you already do it")
+            beginner.excludedExerciseIDs = [advancedLift.id]
+            t.expect(!beginner.permits(advancedLift, on: aboutNow), "an exclusion still wins")
+        },
+
+        TestCase("a first plan leans toward lifts you already do") { t in
+            let known: Set<String> = [
+                "goblet-squat", "dumbbell-bench-press", "lat-pulldown",
+                "seated-cable-row", "dumbbell-shoulder-press", "lying-leg-curl",
+            ]
+            var plain = UserProfile()
+            plain.setAge(30, on: aboutNow)
+            var familiar = plain
+            familiar.familiarExerciseIDs = known
+            func knownPicks(_ profile: UserProfile) -> Int {
+                WorkoutGenerator.generate(
+                    profile: profile, history: [], catalog: aboutCatalog, asOf: aboutNow
+                ).picks.count { known.contains($0.exercise.id) }
+            }
+            let before = knownPicks(plain)
+            let after = knownPicks(familiar)
+            t.note("known lifts picked: \(before) without the answer, \(after) with it")
+            t.expect(after >= before, "never fewer")
+            t.expectGreater(after, 0, "some of them")
+        },
+
+        TestCase("onboarding adds lifts you already do to any earlier answer") { t in
+            var existing = UserProfile()
+            existing.familiarExerciseIDs = ["push-up"]
+            let updated = OnboardingAnswers(familiarExercises: ["pull-up"])
+                .applied(to: existing, on: aboutNow)
+            t.expectEqual(updated.familiarExerciseIDs, ["push-up", "pull-up"], "both kept")
+            t.expectEqual(
+                OnboardingAnswers().applied(to: existing, on: aboutNow).familiarExerciseIDs,
+                ["push-up"], "no answer, no change"
+            )
+        },
+
+        TestCase("sample workouts from older builds are recognised, real ones are not") { t in
+            let samples = SampleData.history(catalog: aboutCatalog, endingAt: aboutNow)
+            t.expect(!samples.isEmpty, "there is sample history")
+            t.expect(samples.allSatisfy(SampleData.isSample), "every sample matches")
+
+            // The store keeps dates to the second.
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let stored = try decoder.decode(
+                [WorkoutSession].self, from: try encoder.encode(samples)
+            )
+            t.expect(stored.allSatisfy(SampleData.isSample), "still matches once saved")
+
+            var noted = samples[0]
+            noted.notes = "felt good"
+            t.expect(!SampleData.isSample(noted), "a note you added keeps it")
+
+            var heavier = samples[0]
+            heavier.bodyweightKg = 80
+            t.expect(!SampleData.isSample(heavier), "a different bodyweight is yours")
+
+            var logged = samples[0]
+            if let done = logged.entries[0].sets[0].completedAt {
+                logged.entries[0].sets[0].completedAt = done.addingTimeInterval(37)
+            }
+            t.expect(!SampleData.isSample(logged), "a set ticked off on your own time is yours")
+
+            let generated = WorkoutGenerator.generate(
+                profile: UserProfile(), history: [], catalog: aboutCatalog, asOf: aboutNow
+            ).session(bodyweightKg: 78, title: "Upper")
+            t.expect(!SampleData.isSample(generated), "a planned workout is not a sample")
+        },
+
         TestCase("each body part names muscles") { t in
             for part in BodyPart.allCases {
                 t.expect(!part.muscles.isEmpty, "\(part.displayName) covers some muscle")

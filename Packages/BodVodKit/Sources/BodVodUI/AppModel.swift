@@ -240,8 +240,7 @@ public final class AppModel {
 
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
-        profile: UserProfile = UserProfile(goal: .hypertrophy, experience: .intermediate,
-                                           bodyweightKg: 78),
+        profile: UserProfile = UserProfile(),
         asOf: Date = SampleData.reference,
         followsWallClock: Bool = false,
         seedsSampleHistory: Bool = false,
@@ -268,7 +267,7 @@ public final class AppModel {
     // MARK: Loading
 
     /// Load everything from the store — and, in the demo, seed sample history the
-    /// first time.
+    /// first time. On the phone, sample workouts left by an older build are removed.
     ///
     /// Seeding writes the sample sessions to the store rather than holding them in
     /// memory, so persistence is genuinely exercised from the first launch: quit,
@@ -288,6 +287,23 @@ public final class AppModel {
             }
 
             history = stored
+
+            // Builds from before 1.0 seeded the phone with sample workouts too. They
+            // would skew every record, recovery reading and suggested load, so they go.
+            if !seedsSampleHistory {
+                let samples = stored.filter(SampleData.isSample)
+                if !samples.isEmpty {
+                    history = stored.filter { !SampleData.isSample($0) }
+                    do {
+                        for sample in samples {
+                            try await store.deleteSession(id: sample.id)
+                        }
+                    } catch {
+                        // Hidden for now either way; the next launch tries again.
+                        writeProblem = String(describing: error)
+                    }
+                }
+            }
         } catch {
             // Only a failed read is the history's fault; a failed first save is a
             // write problem like any other.

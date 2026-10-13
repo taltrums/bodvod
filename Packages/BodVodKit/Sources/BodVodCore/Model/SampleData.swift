@@ -1,12 +1,13 @@
-import BodVodCore
 import Foundation
 
 /// A plausible training history, generated rather than stored.
 ///
-/// Persistence does not exist yet, so without this every screen would render
-/// empty and tell you nothing about whether the engine's output is worth showing.
+/// The macOS demo fills an empty log with it, so every screen has something to show.
 /// Deliberately *not* random: a fixed seed means the UI looks the same every
 /// launch, so a visual change is always something you changed.
+///
+/// The phone app never adds it. Builds from before 1.0 did, so ``isSample(_:)``
+/// recognises those sessions and the phone app removes them when it loads.
 ///
 /// This is scaffolding for looking at the interface. It is not a fixture the
 /// engine is tested against — that is what `BodVodTestRunner` is for.
@@ -52,10 +53,10 @@ public enum SampleData {
                 sessions.append(
                     WorkoutSession(
                         startedAt: start,
-                        endedAt: start.addingTimeInterval(3300),
+                        endedAt: start.addingTimeInterval(sampleDuration),
                         title: slot.day == 2 ? "Lower" : "Upper",
                         entries: entries,
-                        bodyweightKg: 78,
+                        bodyweightKg: sampleBodyweightKg,
                         // Reported effort creeps up across the block, which is
                         // exactly the signal RecoveryProfile.recalibrated consumes.
                         sessionRPE: min(6.0 + Double(week) * 0.5, 9.0),
@@ -67,6 +68,39 @@ public enum SampleData {
 
         return sessions
     }
+
+    /// Whether a session is one ``history(catalog:endingAt:)`` made.
+    ///
+    /// Strict on purpose, since a match gets deleted: every detail has to agree,
+    /// down to sets ticked off on the sample's exact timetable, which no real
+    /// workout keeps to. The store writes dates to the second, hence the slack.
+    public static func isSample(_ session: WorkoutSession) -> Bool {
+        let slack: TimeInterval = 1.5
+        guard session.origin == .generated,
+              session.title == "Upper" || session.title == "Lower",
+              session.bodyweightKg == sampleBodyweightKg,
+              session.notes == nil,
+              let ended = session.endedAt,
+              abs(ended.timeIntervalSince(session.startedAt) - sampleDuration) <= slack,
+              !session.entries.isEmpty
+        else { return false }
+
+        return session.entries.allSatisfy { entry in
+            !entry.sets.isEmpty && entry.sets.allSatisfy { set in
+                guard set.isCompleted, let done = set.completedAt else { return false }
+                let offset = done.timeIntervalSince(session.startedAt)
+                    - Double(entry.order) * exerciseSpacing
+                return setMarks.contains { abs(offset - $0) <= slack }
+            }
+        }
+    }
+
+    private static let sampleBodyweightKg: Double = 78
+    private static let sampleDuration: TimeInterval = 3300
+    private static let exerciseSpacing: TimeInterval = 420
+    /// When each set is ticked off, counted from its exercise's start: the warmup and
+    /// first working set at once, then one every 100 seconds.
+    private static let setMarks: [TimeInterval] = [0, 100, 200, 300]
 
     private static func entry(
         for exercise: Exercise,
@@ -100,7 +134,7 @@ public enum SampleData {
                 SetRecord(
                     kind: .warmup, reps: 8, weightKg: Mass.roundDown(weight * 0.5, toNearest: 2.5),
                     rir: 5, isCompleted: true,
-                    completedAt: start.addingTimeInterval(Double(order) * 420)
+                    completedAt: start.addingTimeInterval(Double(order) * exerciseSpacing)
                 )
             )
         }
@@ -113,7 +147,9 @@ public enum SampleData {
                     // Closer to failure as the block wears on and across a session.
                     rir: max(0, 3 - Double(week) * 0.4 - Double(index) * 0.3),
                     isCompleted: true,
-                    completedAt: start.addingTimeInterval(Double(order) * 420 + Double(index) * 100)
+                    completedAt: start.addingTimeInterval(
+                        Double(order) * exerciseSpacing + setMarks[index]
+                    )
                 )
             )
         }

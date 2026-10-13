@@ -233,7 +233,7 @@ work at all.
 BodVod is free. No subscription, no account, no ads, no data collection, and nothing
 gated behind payment.
 
-If it is useful to you, there is a tip jar near the top of Settings, paid through the
+If it is useful to you, there is a tip jar in Settings > App, right after Theme, paid through the
 App Store. It is entirely optional, unlocks nothing, and the app is identical either
 way. The app offers it once, after a finished workout at least two weeks and three
 workouts in, and never again.

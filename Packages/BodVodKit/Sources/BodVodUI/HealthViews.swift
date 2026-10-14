@@ -17,9 +17,9 @@ struct HealthSettings: View {
                 caption(
                     "Optional. BodVod can read your sleep, heart rate variability (HRV), "
                         + "resting heart rate and workouts from Apple Health to adjust the "
-                        + "plan. Apple Watch records all of these. Garmin Connect, WHOOP and "
-                        + "other apps add what they share with Apple Health; turn that on in "
-                        + "their own settings."
+                        + "plan. Apple Watch records all of these. Fitbit, Garmin, WHOOP and "
+                        + "other apps add what they share with Apple Health; see Works with, "
+                        + "below."
                 )
                 caption(
                     "Read on this phone each time BodVod opens. Nothing is saved by BodVod "
@@ -58,6 +58,8 @@ struct HealthSettings: View {
             }
             .card(padding: 12)
 
+            sources
+
             if isOn {
                 readings
                 VStack(alignment: .leading, spacing: 8) {
@@ -85,6 +87,23 @@ struct HealthSettings: View {
                 .card(padding: 12)
             }
         }
+    }
+
+    /// Where each kind of wearable's data comes from, and what reaches Apple Health.
+    /// None of them needs anything set up in BodVod.
+    private var sources: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Works with")
+            ForEach(HealthSource.all) { source in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(source.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    caption(source.detail)
+                }
+            }
+        }
+        .card(padding: 12)
     }
 
     @ViewBuilder private var readings: some View {
@@ -157,11 +176,43 @@ struct HealthSettings: View {
     }
 }
 
+/// A wearable whose data can reach BodVod through Apple Health.
+private struct HealthSource: Identifiable {
+    let name: String
+    let detail: String
+    var id: String { name }
+
+    /// What each one shares, as its maker documents it. Each line says what is
+    /// missing, so an empty reading in Last read is not a surprise.
+    static let all: [HealthSource] = [
+        HealthSource(
+            name: "Apple Watch",
+            detail: "Shares everything BodVod reads. Nothing to turn on."
+        ),
+        HealthSource(
+            name: "Fitbit and Pixel Watch",
+            detail: "In the Google Health app (version 5.05 or later), open Connections, "
+                + "then Apps and services, and add Apple Health. Shares sleep, heart rate "
+                + "and workouts, but not HRV."
+        ),
+        HealthSource(
+            name: "Garmin",
+            detail: "In Garmin Connect, turn on Apple Health under Connected Apps. Shares "
+                + "sleep and workouts, but not HRV or resting heart rate."
+        ),
+        HealthSource(
+            name: "WHOOP",
+            detail: "In the WHOOP app, turn on Apple Health under its integrations. "
+                + "Shares sleep, resting heart rate and workouts, but not HRV."
+        ),
+    ]
+}
+
 // MARK: - Today
 
 /// "Was this today's workout?", for a strength workout from today that Apple Health
-/// has and BodVod does not: recorded on an Apple Watch, a Garmin or a WHOOP while the
-/// phone stayed in the bag. Shown once per workout, and only then.
+/// has and BodVod does not: recorded on an Apple Watch, a Fitbit, a Garmin or a WHOOP
+/// while the phone stayed in the bag. Shown once per workout, and only then.
 struct HealthWorkoutPrompt: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel

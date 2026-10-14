@@ -64,8 +64,8 @@ extension AppModel {
 
     // MARK: A strength workout BodVod did not log
 
-    /// A strength workout from today in Health (Apple Watch, Garmin, WHOOP) that is
-    /// not in BodVod, for Today to ask about once. `nil` while a workout is open.
+    /// A strength workout from today in Health (Apple Watch, Fitbit, Garmin, WHOOP)
+    /// that is not in BodVod, for Today to ask about once. `nil` while a workout is open.
     public var outsideStrengthWorkoutToAsk: OutsideWorkout? {
         guard activeSession == nil, let health = healthReading else { return nil }
         return health.strengthWorkoutToAsk(

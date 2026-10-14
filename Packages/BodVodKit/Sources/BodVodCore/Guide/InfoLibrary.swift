@@ -1342,10 +1342,20 @@ public enum InfoLibrary {
                         ]
                     ),
                     InfoSection(
+                        heading: "Lifts you already do",
+                        body: "Until you log them, plans lean toward these over lifts you "
+                            + "have never done, whatever your experience level. After that, "
+                            + "your log decides."
+                    ),
+                    InfoSection(
                         heading: "Yours",
                         facts: [
                             InfoFact(label: "Age", value: band?.displayName ?? "not set"),
                             InfoFact(label: "Gender", value: gender?.displayName ?? "not set"),
+                            InfoFact(label: "Lifts you already do",
+                                     value: profile.familiarExerciseIDs.isEmpty
+                                        ? "none given"
+                                        : "\(profile.familiarExerciseIDs.count)"),
                         ]
                     ),
                     InfoSection(

@@ -1027,6 +1027,10 @@ public enum WorkoutGenerator {
             let days = date.timeIntervalSince(last.date) / (24 * 3600)
             // Saturating at a fortnight: past that it is simply "not recently".
             novelty = min(max(days / 14, 0), 1)
+        } else if profile.familiarExerciseIDs.contains(exercise.id) {
+            // A lift you said you already do: neutral, like one done a week ago, so
+            // early plans start from lifts you know rather than ones to learn.
+            novelty = 0.5
         } else {
             // Never done is never a reward: at most *neutral*, and less than that for
             // someone still settling in.
@@ -1073,6 +1077,7 @@ public enum WorkoutGenerator {
                 axis: axis,
                 patternBalance: patternBalance,
                 novelty: novelty,
+                familiar: profile.familiarExerciseIDs.contains(exercise.id),
                 history: history,
                 date: date
             )
@@ -1091,6 +1096,7 @@ public enum WorkoutGenerator {
         axis: PushPullAxis,
         patternBalance: Double,
         novelty: Double,
+        familiar: Bool,
         history: [WorkoutSession],
         date: Date
     ) -> String {
@@ -1126,7 +1132,11 @@ public enum WorkoutGenerator {
         } else if ProgressionEngine.lastPerformance(
             of: exercise.id, in: history, before: date
         ) == nil {
-            clauses.append("never logged, so no load history yet")
+            clauses.append(
+                familiar
+                    ? "a lift you already do, not logged here yet"
+                    : "never logged, so no load history yet"
+            )
         }
 
         guard !clauses.isEmpty else {

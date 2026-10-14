@@ -45,7 +45,13 @@ struct BodVodDemoApp: App {
             unavailable = Self.storageProblem(for: error)
         }
         // Seeded, so the demo has weeks of history to look at from the first run.
-        model = AppModel(store: store, seedsSampleHistory: true, storageUnavailableReason: unavailable)
+        model = AppModel(
+            store: store,
+            // The sample history's lifter, so its loads and bodyweight agree.
+            profile: UserProfile(goal: .hypertrophy, experience: .intermediate, bodyweightKg: 78),
+            seedsSampleHistory: true,
+            storageUnavailableReason: unavailable
+        )
     }
 
     /// What to tell the user when the store cannot be opened. Never the raw error,

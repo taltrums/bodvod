@@ -52,11 +52,11 @@ struct OnboardingView: View {
     private let keys = BackupKeyManager()
 
     enum Page: Hashable {
-        case welcome, aboutYou, training, recent, howItWorks, logging, backups, privacy
+        case welcome, aboutYou, training, recent, lifts, howItWorks, logging, backups, privacy
     }
 
     private var pages: [Page] {
-        let questions: [Page] = model == nil ? [] : [.aboutYou, .training, .recent]
+        let questions: [Page] = model == nil ? [] : [.aboutYou, .training, .recent, .lifts]
         if questionsOnly { return questions }
         return [.welcome] + questions + [.howItWorks, .logging, .backups, .privacy]
     }
@@ -115,6 +115,7 @@ struct OnboardingView: View {
         case .aboutYou: aboutYou
         case .training: training
         case .recent: recent
+        case .lifts: lifts
         case .howItWorks: howItWorks
         case .logging: logging
         case .backups: backups
@@ -327,6 +328,39 @@ struct OnboardingView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                    }
+                }
+            }
+            .card(padding: 12)
+        }
+    }
+
+    private var lifts: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            hero("dumbbell", "Lifts you already do")
+            paragraph(
+                "Pick any you do regularly. Your first plans will start from these "
+                    + "rather than lifts that are new to you. None of these? Skip it."
+            )
+
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(FamiliarLifts.groups, id: \.title) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        questionLabel(group.title)
+                        LazyVGrid(columns: columns(2), spacing: 8) {
+                            ForEach(group.exerciseIDs, id: \.self) { id in
+                                if let name = model?.catalog.exercise(id: id)?.name {
+                                    let selected = answers.familiarExercises.contains(id)
+                                    choiceChip(name, selected: selected) {
+                                        if selected {
+                                            answers.familiarExercises.remove(id)
+                                        } else {
+                                            answers.familiarExercises.insert(id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

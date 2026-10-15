@@ -396,7 +396,7 @@ public struct OnboardingAnswers: Sendable, Hashable {
             if trimmed.isEmpty {
                 updated.setBodyweight(nil)
             } else if let value = NumberEntry.decimal(trimmed) {
-                updated.setBodyweight(Mass.canonical(value, from: updated.units))
+                updated.recordBodyweight(Mass.canonical(value, from: updated.units), on: date)
             }
         }
 

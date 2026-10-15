@@ -328,6 +328,8 @@ public struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 SettingsRowDivider()
+                row("Reminders", symbolName: "bell") { ReminderSettings(model: model) }
+                SettingsRowDivider()
                 if lock != nil {
                     row("Privacy", symbolName: "lock") { privacyGroup }
                     SettingsRowDivider()

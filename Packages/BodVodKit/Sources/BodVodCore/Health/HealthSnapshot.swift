@@ -3,9 +3,11 @@ import Foundation
 /// What Apple Health had to say, read on the phone a moment ago.
 ///
 /// Optional in every part. Someone with an Apple Watch has all of it; someone whose
-/// Garmin or WHOOP shares into Apple Health has some of it (Garmin Connect shares
-/// sleep and workouts but not HRV or resting heart rate; WHOOP shares sleep, resting
-/// heart rate and workouts but not HRV); someone with no wearable has none of it.
+/// Fitbit, Garmin or WHOOP shares into Apple Health has some of it (Google Health,
+/// for Fitbit and Pixel Watch, shares sleep, heart rate and workouts but not HRV;
+/// Garmin Connect shares sleep and workouts but not HRV or resting heart rate; WHOOP
+/// shares sleep, resting heart rate and workouts but not HRV); someone with no
+/// wearable has none of it.
 /// Each signal is used only when it is there.
 ///
 /// Never saved. ``UserProfile/health`` holds it in memory only, it is left out of
@@ -27,7 +29,8 @@ public struct HealthSnapshot: Sendable, Hashable {
     /// Average of the 30 days before, under the same rule as ``hrvBaselineMs``.
     public var restingHeartRateBaseline: Double?
     /// Workouts from the last week recorded by anything other than BodVod: the
-    /// Workout app on Apple Watch, Garmin Connect, WHOOP, Strava and the like.
+    /// Workout app on Apple Watch, Google Health, Garmin Connect, WHOOP, Strava and
+    /// the like.
     public var workouts: [OutsideWorkout]
 
     public init(

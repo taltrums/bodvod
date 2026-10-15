@@ -66,10 +66,8 @@ struct BodySettings: View {
                         placeholder: "—",
                         width: 72
                     ) { text in
-                        // Empty is an answer: "don't use one".
-                        if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                            return model.setBodyweight(nil)
-                        }
+                        // Required, like in onboarding: an empty field snaps back to
+                        // the last bodyweight when you leave it.
                         guard let value = NumberEntry.decimal(text) else { return false }
                         let kg = Mass.canonical(value, from: units)
                         guard range.contains(kg) else { return false }
@@ -91,7 +89,7 @@ struct BodySettings: View {
     }
 }
 
-/// Age and gender. Both optional, and each only nudges the plan.
+/// Age and gender. Both required, like in onboarding, and each only nudges the plan.
 struct AboutYouSettings: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
@@ -111,10 +109,8 @@ struct AboutYouSettings: View {
                     allowsDecimal: false,
                     width: 72
                 ) { text in
-                    // Empty is an answer: "not saying".
-                    if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                        return model.setAge(nil)
-                    }
+                    // Required: an empty field snaps back to the last age when you
+                    // leave it.
                     guard let age = NumberEntry.whole(text) else { return false }
                     return model.setAge(age)
                 }
@@ -128,7 +124,11 @@ struct AboutYouSettings: View {
                     get: { model.profile.gender },
                     set: { model.setGender($0) }
                 )) {
-                    Text("Not set").tag(Gender?.none)
+                    // Only for a profile from before gender was asked; once one is
+                    // chosen it can be changed but not cleared.
+                    if model.profile.gender == nil {
+                        Text("Not set").tag(Gender?.none)
+                    }
                     ForEach(Gender.allCases, id: \.self) { gender in
                         Text(gender.displayName).tag(Gender?.some(gender))
                     }
@@ -137,7 +137,7 @@ struct AboutYouSettings: View {
                 .labelsHidden()
             }
             SettingsNote(
-                "Optional. From 50 the plan leans a little toward lifts that are easier on "
+                "\"Prefer not to say\" is fine for gender. From 50 the plan leans a little toward lifts that are easier on "
                     + "your joints; under 18 and from 65 it keeps to lifts at your level. "
                     + "Tap ⓘ for the rest."
             )

@@ -240,7 +240,7 @@ struct LimitationsNotice: View {
                     + "something is off-limits, rule out the exercise or the muscle in "
                     + "Settings → Injuries and limits — it will then never be offered.")
                 bullet("Its numbers are general estimates.", "Recovery half-lives and "
-                    + "volume landmarks are based on training research. They describe "
+                    + "volume landmarks are general starting points. They describe "
                     + "people in general, not you specifically, which is why they are all "
                     + "adjustable.")
 

@@ -46,7 +46,7 @@ public enum WorkoutFocus: String, CaseIterable, Sendable, Hashable {
     /// What the focus covers, in words.
     public var summary: String {
         switch self {
-        case .auto: "Picked from what you have recovered from and what this week still needs"
+        case .auto: "Picked from estimated recovery and what this week still needs"
         case .push: "Chest, shoulders, and triceps"
         case .pull: "Back, rear delts, biceps, and forearms"
         case .legs: "Quads, hamstrings, glutes, calves, and lower back"

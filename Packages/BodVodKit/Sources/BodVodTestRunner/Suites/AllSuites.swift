@@ -25,4 +25,5 @@ let allSuites: [TestSuite] = [
     progressSuite,
     shareSuite,
     tipPromptSuite,
+    characterSuite,
 ]

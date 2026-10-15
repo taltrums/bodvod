@@ -11,6 +11,7 @@ public struct TodayView: View {
     private let onOpenWorkout: () -> Void
     /// The exercise just ruled out from a plan card, kept for its Undo.
     @State private var justExcluded: Exercise?
+    @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
         self.model = model
@@ -26,6 +27,9 @@ public struct TodayView: View {
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     problems
                     questPanel
+                }
+                if showsCharacter {
+                    TrainingCharacterCard(form: model.trainingForm)
                 }
                 HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 ReadinessRow(model: model)

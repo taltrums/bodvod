@@ -215,8 +215,8 @@ public enum InfoLibrary {
         switch topic {
         case .howPlansWork:
             return InfoContent(
-                summary: "Each session is chosen fresh from what you have recovered from "
-                    + "and what this week still needs, then fitted to your session length.",
+                summary: "Each session is chosen fresh from an estimate of what has recovered, "
+                    + "based on what you log, and what this week still needs, then fitted to your session length.",
                 sections: [
                     InfoSection(
                         heading: "What each exercise is scored on",
@@ -884,8 +884,8 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Where the numbers come from",
-                        body: "Rough estimates based on training research, scaled by "
-                            + "experience. They describe people in general, not you."
+                        body: "General starting points, scaled by experience and adjustable "
+                            + "to you. They describe people in general, not you."
                     ),
                 ],
                 related: [.effectiveSets, .deload, .experience]

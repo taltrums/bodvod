@@ -135,9 +135,10 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             hero("figure.strengthtraining.traditional", "Welcome to BodVod")
             paragraph(
-                "BodVod plans each workout from what your body has recovered from and "
-                    + "what this week still needs — and it shows its reasoning next to "
-                    + "every number, so you can tell when it is wrong."
+                "BodVod plans each workout from an estimate of what has recovered, "
+                    + "based on what you log, and what this week still needs — and it "
+                    + "shows its reasoning next to every number, so you can tell when it "
+                    + "is wrong."
             )
             point("iphone", "Everything stays on this phone",
                   "No account, no cloud, no tracking. Nothing is uploaded.")

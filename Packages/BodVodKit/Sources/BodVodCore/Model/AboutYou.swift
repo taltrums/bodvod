@@ -209,6 +209,16 @@ public enum FamiliarLifts {
         ]),
         Group(title: "Core", exerciseIDs: ["plank"]),
     ]
+
+    /// Whether a lift's working weight is worth asking for: it has a real weight,
+    /// and it is not a bodyweight lift where "the weight" could mean added or
+    /// assisted.
+    public static func takesStartingWeight(_ exercise: Exercise) -> Bool {
+        exercise.loadStyle.tracksWeight && exercise.loadStyle != .bodyweightLoadable
+    }
+
+    /// Working weights the app accepts, in kilograms. Anything outside is a typo.
+    public static let startingWeightRangeKg: ClosedRange<Double> = 1...500
 }
 
 extension UserProfile {
@@ -273,6 +283,14 @@ public struct OnboardingAnswers: Sendable, Hashable {
     public var recentWhen: RecentTrainingWhen
     /// Exercise ids of lifts you already do. Added to any earlier answer.
     public var familiarExercises: Set<String>
+    /// Typed working weights by exercise id, in ``units`` (or the profile's units).
+    /// Only lifts in ``familiarExercises`` are saved; blank or unreadable text is
+    /// left out.
+    public var startingWeights: [String: String]
+    /// What you train with.
+    public var equipment: EquipmentPreset?
+    /// How long a workout should be, in minutes.
+    public var sessionMinutes: Int?
 
     public init(
         age: String? = nil,
@@ -284,7 +302,10 @@ public struct OnboardingAnswers: Sendable, Hashable {
         daysPerWeek: Int? = nil,
         recentParts: Set<BodyPart> = [],
         recentWhen: RecentTrainingWhen = .twoOrThreeDaysAgo,
-        familiarExercises: Set<String> = []
+        familiarExercises: Set<String> = [],
+        startingWeights: [String: String] = [:],
+        equipment: EquipmentPreset? = nil,
+        sessionMinutes: Int? = nil
     ) {
         self.age = age
         self.gender = gender
@@ -296,6 +317,20 @@ public struct OnboardingAnswers: Sendable, Hashable {
         self.recentParts = recentParts
         self.recentWhen = recentWhen
         self.familiarExercises = familiarExercises
+        self.startingWeights = startingWeights
+        self.equipment = equipment
+        self.sessionMinutes = sessionMinutes
+    }
+
+    /// Workout lengths offered, in minutes. The same range as Today's control.
+    public static let sessionMinutesRange: ClosedRange<Int> = 20...120
+
+    /// Whether typed working-weight text would be accepted in `units`. Empty counts.
+    public static func isValidStartingWeight(_ text: String, units: UnitSystem) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return true }
+        guard let value = NumberEntry.decimal(trimmed) else { return false }
+        return FamiliarLifts.startingWeightRangeKg.contains(Mass.canonical(value, from: units))
     }
 
     /// Whether typed age text would be accepted. Empty counts: it means "not saying".
@@ -339,6 +374,13 @@ public struct OnboardingAnswers: Sendable, Hashable {
         if let experience { updated.experience = experience }
         if let daysPerWeek { updated.daysPerWeek = min(max(daysPerWeek, 1), 7) }
         if let gender { updated.gender = gender }
+        if let equipment { updated.setAvailableEquipment(equipment.equipment) }
+        if let sessionMinutes {
+            updated.sessionMinutes = min(
+                max(sessionMinutes, Self.sessionMinutesRange.lowerBound),
+                Self.sessionMinutesRange.upperBound
+            )
+        }
 
         if let age {
             let trimmed = age.trimmingCharacters(in: .whitespaces)
@@ -364,6 +406,14 @@ public struct OnboardingAnswers: Sendable, Hashable {
             )
         }
         updated.familiarExerciseIDs.formUnion(familiarExercises)
+        for (id, text) in startingWeights where familiarExercises.contains(id) {
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            guard let value = NumberEntry.decimal(trimmed) else { continue }
+            let kg = Mass.canonical(value, from: updated.units)
+            if FamiliarLifts.startingWeightRangeKg.contains(kg) {
+                updated.startingWeightsKg[id] = kg
+            }
+        }
         return updated
     }
 }

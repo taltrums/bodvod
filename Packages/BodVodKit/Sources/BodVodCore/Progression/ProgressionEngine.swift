@@ -271,7 +271,9 @@ public enum ProgressionEngine {
     ///
     /// Deliberately returns no weight rather than guessing one. The app can ask, or
     /// the user can warm up and find out; inventing a starting load from population
-    /// averages is how you hand a beginner a weight that hurts them.
+    /// averages is how you hand a beginner a weight that hurts them. The one
+    /// exception is a working weight you gave yourself during onboarding: that is
+    /// your number, not a guess, so it is used, snapped to what can be loaded.
     private static func firstPrescription(
         exercise: Exercise,
         range: RepRange,
@@ -284,7 +286,13 @@ public enum ProgressionEngine {
             sets: 3,
             reps: range.midpoint,
             repRange: range,
-            weightKg: nil,
+            weightKg: FamiliarLifts.takesStartingWeight(exercise)
+                ? profile.startingWeightsKg[exercise.id].flatMap {
+                    PlateMath.nearestLoadable(
+                        targetKg: $0, style: exercise.loadStyle, profile: profile.equipment
+                    )
+                }
+                : nil,
             targetRIR: targetRIR,
             restSeconds: rest,
             reason: .noHistory,

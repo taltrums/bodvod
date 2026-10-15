@@ -166,7 +166,8 @@ struct OnboardingView: View {
 
     // MARK: Questions
     //
-    // Age, gender and bodyweight are needed to go on; everything else is optional.
+    // Age, gender and bodyweight are needed to go on; everything else is optional or
+    // starts from what the profile already has.
     // What is shown is the profile as it stands until you change
     // it, and only what you change is saved: see `OnboardingAnswers`.
 
@@ -261,6 +262,9 @@ struct OnboardingView: View {
         let goal = answers.goal ?? model?.profile.goal ?? .hypertrophy
         let experience = answers.experience ?? model?.profile.experience ?? .intermediate
         let days = answers.daysPerWeek ?? model?.profile.daysPerWeek ?? 4
+        let minutes = answers.sessionMinutes ?? model?.profile.sessionMinutes ?? 60
+        let gear = answers.equipment
+            ?? model.flatMap { EquipmentPreset.matching($0.profile.equipment.available) }
 
         return VStack(alignment: .leading, spacing: 14) {
             hero("target", "What are you training for?")
@@ -303,6 +307,35 @@ struct OnboardingView: View {
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     }
                     .fixedSize()
+                }
+
+                questionRow("Workout length") {
+                    Stepper(value: Binding(
+                        get: { minutes },
+                        set: { answers.sessionMinutes = $0 }
+                    ), in: OnboardingAnswers.sessionMinutesRange, step: 5) {
+                        Text("\(minutes) min")
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    }
+                    .fixedSize()
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    questionLabel("Where you train")
+                    LazyVGrid(columns: columns(3), spacing: 8) {
+                        ForEach(EquipmentPreset.allCases, id: \.self) { preset in
+                            choiceChip(preset.displayName, selected: gear == preset) {
+                                answers.equipment = preset
+                            }
+                        }
+                    }
+                    if let gear {
+                        hint(gear.summary + ".")
+                    } else {
+                        hint("Your own equipment list, from Settings.")
+                    }
                 }
             }
             .card(padding: 12)
@@ -387,7 +420,44 @@ struct OnboardingView: View {
                 }
             }
             .card(padding: 12)
+
+            if !weighedLifts.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    questionLabel("Working weight, if you know it")
+                    hint("What you lift for a normal set; for dumbbells, one dumbbell. Your "
+                        + "first workouts start from it instead of a blank. Leave any you're "
+                        + "not sure of empty.")
+                    ForEach(weighedLifts, id: \.id) { exercise in
+                        questionRow(exercise.name) {
+                            numberField(
+                                Binding(
+                                    get: { answers.startingWeights[exercise.id] ?? "" },
+                                    set: { answers.startingWeights[exercise.id] = $0 }
+                                ),
+                                decimal: true
+                            )
+                            Text(units.abbreviation)
+                                .font(.caption)
+                                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        }
+                        if let text = answers.startingWeights[exercise.id],
+                           !OnboardingAnswers.isValidStartingWeight(text, units: units)
+                        {
+                            hint("That doesn't look like a working weight.")
+                        }
+                    }
+                }
+                .card(padding: 12)
+            }
         }
+    }
+
+    /// Picked lifts with a weight worth asking for, in the order they are offered.
+    private var weighedLifts: [Exercise] {
+        FamiliarLifts.groups.flatMap(\.exerciseIDs)
+            .filter(answers.familiarExercises.contains)
+            .compactMap { model?.catalog.exercise(id: $0) }
+            .filter(FamiliarLifts.takesStartingWeight)
     }
 
     private func experienceHint(_ level: ExperienceLevel) -> String {

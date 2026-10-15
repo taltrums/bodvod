@@ -387,6 +387,11 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// done, and they are allowed whatever your experience level, since you already
     /// know them. Once logged, your history takes over.
     public var familiarExerciseIDs: Set<String>
+    /// Working weights you said you use, by exercise id, in kilograms.
+    ///
+    /// Used only for a lift's first prescription, so it starts from your number
+    /// rather than a blank. Once you log the lift, your log takes over.
+    public var startingWeightsKg: [String: Double]
 
     public init(
         goal: TrainingGoal = .hypertrophy,
@@ -405,7 +410,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         birthYear: Int? = nil,
         gender: Gender? = nil,
         recentTraining: RecentTraining? = nil,
-        familiarExerciseIDs: Set<String> = []
+        familiarExerciseIDs: Set<String> = [],
+        startingWeightsKg: [String: Double] = [:]
     ) {
         self.goal = goal
         self.experience = experience
@@ -426,6 +432,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.gender = gender
         self.recentTraining = recentTraining
         self.familiarExerciseIDs = familiarExerciseIDs
+        self.startingWeightsKg = startingWeightsKg
     }
 }
 
@@ -434,7 +441,7 @@ extension UserProfile {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
         case readinessReports, warmUpSets
-        case birthYear, gender, recentTraining, familiarExerciseIDs
+        case birthYear, gender, recentTraining, familiarExerciseIDs, startingWeightsKg
     }
 
     public init(from decoder: any Decoder) throws {
@@ -467,6 +474,8 @@ extension UserProfile {
         recentTraining = try? c.decodeIfPresent(RecentTraining.self, forKey: .recentTraining)
         familiarExerciseIDs = (try? c.decodeIfPresent(
             Set<String>.self, forKey: .familiarExerciseIDs)) ?? []
+        startingWeightsKg = (try? c.decodeIfPresent(
+            [String: Double].self, forKey: .startingWeightsKg)) ?? [:]
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range

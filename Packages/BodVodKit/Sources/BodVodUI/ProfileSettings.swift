@@ -85,7 +85,59 @@ struct BodySettings: View {
             .card(padding: 12)
 
             AboutYouSettings(model: model)
+            FamiliarLiftSettings(model: model)
         }
+    }
+}
+
+/// The lifts you said you already do, from onboarding, and a way to change them.
+struct FamiliarLiftSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Lifts you already do", info: .aboutYou)
+            ForEach(FamiliarLifts.groups, id: \.title) { group in
+                Text(group.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2),
+                    spacing: 6
+                ) {
+                    ForEach(group.exerciseIDs, id: \.self) { id in
+                        if let name = model.catalog.exercise(id: id)?.name {
+                            let isOn = model.profile.familiarExerciseIDs.contains(id)
+                            Button {
+                                model.setFamiliar(id, !isOn)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if isOn {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 10, weight: .bold))
+                                    }
+                                    Text(name)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .tint(isOn ? Theme.accent.resolve(scheme)
+                                : Theme.inkMuted.resolve(scheme))
+                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            SettingsNote(
+                "Until you log them, plans lean toward these over lifts you have never done."
+            )
+        }
+        .card(padding: 12)
     }
 }
 

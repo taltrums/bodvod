@@ -33,6 +33,9 @@ What's here:
   already logged stay put), supersets that send you straight to the partner exercise
   and rest after the round, warm-up sets that build up to heavy lifts in weights you
   can load, and a rest alert when the phone is locked
+- A character on Today (Kai, Mira, Ember or Pebble) that grows a little at a time as
+  you train on your planned days and eases off more slowly when you don't, ranked E
+  to S. It follows your log over the last four weeks, not your body
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
 - A daily "how do you feel" report and rest-day override — the one input that is not
@@ -233,8 +236,8 @@ work at all.
 BodVod is free. No subscription, no account, no ads, no data collection, and nothing
 gated behind payment.
 
-If it is useful to you, there is a tip jar in Settings > App, right after Theme, paid through the
-App Store. It is entirely optional, unlocks nothing, and the app is identical either
+If it is useful to you, there is a tip jar in Settings > App, right after Theme and
+Character, paid through the App Store. It is entirely optional, unlocks nothing, and the app is identical either
 way. The app offers it once, after a finished workout at least two weeks and three
 workouts in, and never again.
 

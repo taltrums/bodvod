@@ -208,6 +208,8 @@ public struct SettingsView: View {
     @AppStorage(HealthPreferences.enabledKey) private var usesAppleHealth = false
     /// The theme's name, shown on its row.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
+    /// The character's name, shown on its row.
+    @AppStorage(TrainingCharacter.storageKey) private var storedCharacter = TrainingCharacter.kai.rawValue
     /// The tip jar, opened from its row.
     @State private var showsTipJar = false
 
@@ -317,6 +319,14 @@ public struct SettingsView: View {
             SettingsRowGroup {
                 row("Theme", symbolName: "paintpalette", value: AppTheme(stored: storedTheme).name) {
                     AppearanceSettings()
+                }
+                SettingsRowDivider()
+                row(
+                    "Character",
+                    symbolName: "figure.stand",
+                    value: TrainingCharacter(stored: storedCharacter).name
+                ) {
+                    TrainingCharacterSettings(model: model)
                 }
                 SettingsRowDivider()
                 // A sheet rather than a pushed page: the tip jar is also the one-time

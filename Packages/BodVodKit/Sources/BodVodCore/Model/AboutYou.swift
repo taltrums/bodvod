@@ -3,7 +3,8 @@ import Foundation
 // What the first-launch questions ask about you: age, gender, what you trained in
 // the days before you installed the app, and which lifts you already do.
 //
-// Every answer is optional and stays on the phone. Each one nudges the plan a little
+// Age, gender and bodyweight are asked for before onboarding goes on; the rest is
+// optional. Every answer stays on the phone. Each one nudges the plan a little
 // rather than reshaping it: training mostly responds the same way whoever you are,
 // so the log you build up still does most of the work.
 
@@ -310,6 +311,24 @@ public struct OnboardingAnswers: Sendable, Hashable {
         guard !trimmed.isEmpty else { return true }
         guard let value = NumberEntry.decimal(trimmed) else { return false }
         return UserProfile.bodyweightRangeKg.contains(Mass.canonical(value, from: units))
+    }
+
+    /// Whether age, gender and bodyweight are all answered, counting what `profile`
+    /// already holds for any left untouched. Onboarding needs these three before it
+    /// moves on. "Prefer not to say" is an answer.
+    public func hasRequiredAnswers(given profile: UserProfile, on date: Date) -> Bool {
+        let hasAge: Bool = if let age {
+            !age.trimmingCharacters(in: .whitespaces).isEmpty && Self.isValidAge(age)
+        } else {
+            profile.age(on: date) != nil
+        }
+        let hasBodyweight: Bool = if let bodyweight {
+            !bodyweight.trimmingCharacters(in: .whitespaces).isEmpty
+                && Self.isValidBodyweight(bodyweight, units: units ?? profile.units)
+        } else {
+            profile.bodyweightKg != nil
+        }
+        return hasAge && hasBodyweight && (gender ?? profile.gender) != nil
     }
 
     /// `profile` with the touched answers written in.

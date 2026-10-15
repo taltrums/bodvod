@@ -186,6 +186,42 @@ let aboutYouSuite = TestSuite(
                           "typed in the units picked alongside it")
         },
 
+        TestCase("onboarding needs age, gender and bodyweight to go on") { t in
+            let blank = UserProfile()
+            t.expect(!OnboardingAnswers().hasRequiredAnswers(given: blank, on: aboutNow),
+                     "nothing answered")
+            t.expect(
+                OnboardingAnswers(age: "30", gender: .preferNotToSay, bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "all three, with prefer not to say"
+            )
+            t.expect(
+                !OnboardingAnswers(age: "30", bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "no gender"
+            )
+            t.expect(
+                !OnboardingAnswers(age: " ", gender: .man, bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "a blank age"
+            )
+            t.expect(
+                !OnboardingAnswers(age: "30", gender: .man, bodyweight: "7")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "a bodyweight that is a typo"
+            )
+
+            var known = UserProfile(bodyweightKg: 80)
+            known.setAge(40, on: aboutNow)
+            known.gender = .woman
+            t.expect(OnboardingAnswers().hasRequiredAnswers(given: known, on: aboutNow),
+                     "already in the profile")
+            t.expect(
+                !OnboardingAnswers(bodyweight: "").hasRequiredAnswers(given: known, on: aboutNow),
+                "clearing one stops it"
+            )
+        },
+
         TestCase("onboarding input checks") { t in
             t.expect(OnboardingAnswers.isValidAge(""), "blank is fine")
             t.expect(OnboardingAnswers.isValidAge("35"), "35")

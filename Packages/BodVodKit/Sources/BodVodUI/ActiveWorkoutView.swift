@@ -40,6 +40,9 @@ public struct ActiveWorkoutView: View {
     @State private var isSaving = false
     /// The one-time tip prompt. See ``TipPrompt``.
     @State private var showsTipPrompt = false
+    /// The exercise whose note is being written, if any, and the text so far.
+    @State private var notingExercise: Exercise?
+    @State private var noteDraft = ""
 
     public init(model: AppModel) {
         self.model = model
@@ -98,6 +101,23 @@ public struct ActiveWorkoutView: View {
         }
         .sheet(isPresented: $showsTipPrompt) {
             TipJarView(asks: true)
+        }
+        .alert(
+            notingExercise?.name ?? "Note",
+            isPresented: Binding(
+                get: { notingExercise != nil },
+                set: { if !$0 { notingExercise = nil } }
+            )
+        ) {
+            TextField("Seat height, grip, a cue that helps", text: $noteDraft)
+            Button("Save") {
+                if let id = notingExercise?.id {
+                    model.setNote(noteDraft, for: id)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Shown on this exercise in every workout. Leave it empty to remove it.")
         }
     }
 
@@ -265,12 +285,27 @@ public struct ActiveWorkoutView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if let note = model.profile.exerciseNotes[entry.exerciseID] {
+                Label(note, systemImage: "note.text")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Your note: \(note)")
+            }
+
             if let exercise {
                 HStack(spacing: 16) {
                     Button {
                         selectedGuide = exercise
                     } label: {
                         Label("Form guide", systemImage: "book.pages")
+                            .font(Theme.caption.weight(.semibold))
+                    }
+                    Button {
+                        noteDraft = model.profile.exerciseNotes[exercise.id] ?? ""
+                        notingExercise = exercise
+                    } label: {
+                        Label("Note", systemImage: "square.and.pencil")
                             .font(Theme.caption.weight(.semibold))
                     }
                     // Right where the exercise is, not in the menu: finding the bench
@@ -314,6 +349,21 @@ public struct ActiveWorkoutView: View {
                         }
                     }
                 )
+            }
+
+            // How to load the bar for the next set to do, so there is no maths
+            // between sets.
+            if let exercise,
+               let next = entry.sets.first(where: { !$0.isCompleted }),
+               let loading = PlateMath.loadingSummary(
+                   for: next.weightKg, style: exercise.loadStyle,
+                   equipment: model.profile.equipment, units: model.profile.units
+               )
+            {
+                Label(loading, systemImage: "circle.circle")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .accessibilityLabel("Plates for the next set. \(loading)")
             }
 
             Button {

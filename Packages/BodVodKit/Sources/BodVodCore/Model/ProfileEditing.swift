@@ -130,3 +130,17 @@ public enum NumberEntry {
         return Int(trimmed)
     }
 }
+
+extension UserProfile {
+    /// Longest note kept on an exercise. A line or two, read mid-workout.
+    public static let exerciseNoteLimit = 200
+
+    /// Set or clear your note on an exercise. Whitespace-only clears it; anything
+    /// past ``exerciseNoteLimit`` characters is cut.
+    public mutating func setNote(_ text: String, for exerciseID: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        exerciseNotes[exerciseID] = trimmed.isEmpty
+            ? nil
+            : String(trimmed.prefix(Self.exerciseNoteLimit))
+    }
+}

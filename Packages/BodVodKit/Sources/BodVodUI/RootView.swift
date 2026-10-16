@@ -352,6 +352,8 @@ public struct SettingsView: View {
                     LimitationsNotice()
                 }
                 SettingsRowDivider()
+                row("Privacy policy", symbolName: "hand.raised") { PrivacyPolicyView() }
+                SettingsRowDivider()
                 row("About this build", symbolName: "info.circle") { aboutGroup }
             }
         }

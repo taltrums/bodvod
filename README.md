@@ -246,6 +246,10 @@ external link is the exercise-illustration attribution in a form guide, which op
 in your browser; the app does not fetch media or make network requests. See
 [docs/SECURITY.md](docs/SECURITY.md) for the precise wording of what that does and does not mean.
 
+The privacy policy is in Settings > App > Privacy policy and in [PRIVACY.md](PRIVACY.md).
+What the app needs for the EU, UK, US and other App Store markets, and what is left to
+do in App Store Connect, is in [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
+
 Exercise form guides use offline illustrations from RepDB, under its free-tier
 in-app license. The source credit, [Exercise data by RepDB (repdb.co)](https://repdb.co),
 is also shown in each guide; license terms are included at

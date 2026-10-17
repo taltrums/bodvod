@@ -186,6 +186,42 @@ let aboutYouSuite = TestSuite(
                           "typed in the units picked alongside it")
         },
 
+        TestCase("onboarding needs age, gender and bodyweight to go on") { t in
+            let blank = UserProfile()
+            t.expect(!OnboardingAnswers().hasRequiredAnswers(given: blank, on: aboutNow),
+                     "nothing answered")
+            t.expect(
+                OnboardingAnswers(age: "30", gender: .preferNotToSay, bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "all three, with prefer not to say"
+            )
+            t.expect(
+                !OnboardingAnswers(age: "30", bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "no gender"
+            )
+            t.expect(
+                !OnboardingAnswers(age: " ", gender: .man, bodyweight: "70")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "a blank age"
+            )
+            t.expect(
+                !OnboardingAnswers(age: "30", gender: .man, bodyweight: "7")
+                    .hasRequiredAnswers(given: blank, on: aboutNow),
+                "a bodyweight that is a typo"
+            )
+
+            var known = UserProfile(bodyweightKg: 80)
+            known.setAge(40, on: aboutNow)
+            known.gender = .woman
+            t.expect(OnboardingAnswers().hasRequiredAnswers(given: known, on: aboutNow),
+                     "already in the profile")
+            t.expect(
+                !OnboardingAnswers(bodyweight: "").hasRequiredAnswers(given: known, on: aboutNow),
+                "clearing one stops it"
+            )
+        },
+
         TestCase("onboarding input checks") { t in
             t.expect(OnboardingAnswers.isValidAge(""), "blank is fine")
             t.expect(OnboardingAnswers.isValidAge("35"), "35")
@@ -256,6 +292,82 @@ let aboutYouSuite = TestSuite(
                 OnboardingAnswers().applied(to: existing, on: aboutNow).familiarExerciseIDs,
                 ["push-up"], "no answer, no change"
             )
+        },
+
+        TestCase("a working weight you gave starts that lift, until you log it") { t in
+            guard let bench = aboutCatalog.exercise(id: "barbell-bench-press"),
+                  let pushUp = aboutCatalog.exercise(id: "push-up")
+            else { return t.fail("lifts missing from the catalog") }
+            var profile = UserProfile()
+            profile.familiarExerciseIDs = [bench.id, pushUp.id]
+            profile.startingWeightsKg = [bench.id: 60, pushUp.id: 20]
+
+            func first(_ exercise: Exercise, _ history: [WorkoutSession] = []) -> Prescription {
+                ProgressionEngine.prescribe(
+                    exercise: exercise, history: history, profile: profile,
+                    catalog: aboutCatalog, asOf: aboutNow
+                )
+            }
+            let start = first(bench)
+            t.expectEqual(start.reason, .noHistory, "still a first time")
+            t.expectClose(start.weightKg ?? 0, 60, tolerance: 0.01, "your number")
+            t.expect(first(pushUp).weightKg == nil, "no weight for a push-up")
+            t.expect(
+                ProgressionEngine.prescribe(
+                    exercise: bench, history: [], profile: UserProfile(),
+                    catalog: aboutCatalog, asOf: aboutNow
+                ).weightKg == nil,
+                "no number given, no weight"
+            )
+
+            let logged = WorkoutSession(
+                startedAt: aboutDaysAgo(3),
+                endedAt: aboutDaysAgo(3).addingTimeInterval(3000),
+                entries: [ExerciseEntry(
+                    exerciseID: bench.id, order: 0,
+                    sets: [SetRecord(kind: .working, reps: 8, weightKg: 80, rir: 2,
+                                     isCompleted: true, completedAt: aboutDaysAgo(3))]
+                )]
+            )
+            t.expect(first(bench, [logged]).reason != .noHistory, "your log takes over")
+        },
+
+        TestCase("onboarding sets equipment, workout length and working weights") { t in
+            var existing = UserProfile(sessionMinutes: 45)
+            existing.familiarExerciseIDs = []
+            let answers = OnboardingAnswers(
+                familiarExercises: ["barbell-bench-press", "barbell-back-squat"],
+                startingWeights: [
+                    "barbell-bench-press": "60",
+                    "barbell-back-squat": "9000",
+                    "leg-press": "100",
+                ],
+                equipment: .homeGym,
+                sessionMinutes: 300
+            )
+            let updated = answers.applied(to: existing, on: aboutNow)
+            t.expectEqual(EquipmentPreset.matching(updated.equipment.available), .homeGym,
+                          "home gym")
+            t.expectEqual(updated.sessionMinutes, 120, "kept to the offered range")
+            t.expectEqual(updated.startingWeightsKg["barbell-bench-press"], 60, "bench")
+            t.expect(updated.startingWeightsKg["barbell-back-squat"] == nil, "a typo is left out")
+            t.expect(updated.startingWeightsKg["leg-press"] == nil, "only lifts you picked")
+
+            let untouched = OnboardingAnswers().applied(to: existing, on: aboutNow)
+            t.expectEqual(untouched.sessionMinutes, 45, "no answer, no change")
+            t.expectEqual(untouched.equipment, existing.equipment, "equipment kept")
+
+            let pounds = OnboardingAnswers(
+                units: .imperial,
+                familiarExercises: ["barbell-bench-press"],
+                startingWeights: ["barbell-bench-press": "135"]
+            ).applied(to: existing, on: aboutNow)
+            t.expectClose(pounds.startingWeightsKg["barbell-bench-press"] ?? 0,
+                          Mass.kg(fromPounds: 135), tolerance: 0.01, "typed in pounds")
+
+            t.expect(OnboardingAnswers.isValidStartingWeight("", units: .metric), "blank")
+            t.expect(OnboardingAnswers.isValidStartingWeight("62,5", units: .metric), "62,5")
+            t.expect(!OnboardingAnswers.isValidStartingWeight("abc", units: .metric), "words")
         },
 
         TestCase("sample workouts from older builds are recognised, real ones are not") { t in

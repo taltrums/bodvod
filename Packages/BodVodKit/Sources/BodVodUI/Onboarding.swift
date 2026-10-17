@@ -27,7 +27,7 @@ enum Onboarding {
     }
 }
 
-/// The first-launch introduction: a few optional questions about you, what BodVod
+/// The first-launch introduction: a few questions about you, what BodVod
 /// does, how to feed it, and — the part that matters most — how backups and the
 /// recovery key keep your history safe.
 ///
@@ -63,6 +63,22 @@ struct OnboardingView: View {
 
     private var pageCount: Int { pages.count }
 
+    /// Age, gender and bodyweight are answered, or not asked on this run.
+    private var hasRequiredAnswers: Bool {
+        guard let model, pages.contains(.aboutYou) else { return true }
+        return answers.hasRequiredAnswers(given: model.profile, on: model.asOf)
+    }
+
+    /// Skipping is held back until the required answers are in, so it can't jump past
+    /// them.
+    private var canSkip: Bool { hasRequiredAnswers }
+
+    /// Next waits on the About you page until its answers are in.
+    private var canGoOn: Bool {
+        guard pages.indices.contains(page), pages[page] == .aboutYou else { return true }
+        return hasRequiredAnswers
+    }
+
     var body: some View {
         Group {
             if isBuildingPlan, let model {
@@ -82,7 +98,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                if page < pageCount - 1 {
+                if page < pageCount - 1, canSkip {
                     Button("Skip") { finish() }
                         .buttonStyle(.plain)
                         .font(.caption)
@@ -151,7 +167,9 @@ struct OnboardingView: View {
 
     // MARK: Questions
     //
-    // Every one optional. What is shown is the profile as it stands until you change
+    // Age, gender and bodyweight are needed to go on; everything else is optional or
+    // starts from what the profile already has.
+    // What is shown is the profile as it stands until you change
     // it, and only what you change is saved: see `OnboardingAnswers`.
 
     private var units: UnitSystem {
@@ -162,8 +180,8 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             hero("person.crop.circle", "A little about you")
             paragraph(
-                "All optional. It helps BodVod choose exercises that suit you, and it stays "
-                    + "on this phone."
+                "BodVod uses these to choose exercises that suit you. They stay on this "
+                    + "phone, and you can change them later in Settings."
             )
 
             VStack(alignment: .leading, spacing: 14) {
@@ -182,7 +200,7 @@ struct OnboardingView: View {
                 }
                 if let age = answers.age, !OnboardingAnswers.isValidAge(age) {
                     hint("Enter an age from \(UserProfile.ageRange.lowerBound) to "
-                        + "\(UserProfile.ageRange.upperBound), or leave it blank.")
+                        + "\(UserProfile.ageRange.upperBound).")
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -233,6 +251,11 @@ struct OnboardingView: View {
                 }
             }
             .card(padding: 12)
+
+            if !hasRequiredAnswers {
+                hint("Add your age, gender and bodyweight to continue. \"Prefer not to say\" "
+                    + "is fine for gender.")
+            }
         }
     }
 
@@ -240,6 +263,9 @@ struct OnboardingView: View {
         let goal = answers.goal ?? model?.profile.goal ?? .hypertrophy
         let experience = answers.experience ?? model?.profile.experience ?? .intermediate
         let days = answers.daysPerWeek ?? model?.profile.daysPerWeek ?? 4
+        let minutes = answers.sessionMinutes ?? model?.profile.sessionMinutes ?? 60
+        let gear = answers.equipment
+            ?? model.flatMap { EquipmentPreset.matching($0.profile.equipment.available) }
 
         return VStack(alignment: .leading, spacing: 14) {
             hero("target", "What are you training for?")
@@ -283,6 +309,35 @@ struct OnboardingView: View {
                     }
                     .fixedSize()
                 }
+
+                questionRow("Workout length") {
+                    Stepper(value: Binding(
+                        get: { minutes },
+                        set: { answers.sessionMinutes = $0 }
+                    ), in: OnboardingAnswers.sessionMinutesRange, step: 5) {
+                        Text("\(minutes) min")
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    }
+                    .fixedSize()
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    questionLabel("Where you train")
+                    LazyVGrid(columns: columns(3), spacing: 8) {
+                        ForEach(EquipmentPreset.allCases, id: \.self) { preset in
+                            choiceChip(preset.displayName, selected: gear == preset) {
+                                answers.equipment = preset
+                            }
+                        }
+                    }
+                    if let gear {
+                        hint(gear.summary + ".")
+                    } else {
+                        hint("Your own equipment list, from Settings.")
+                    }
+                }
             }
             .card(padding: 12)
 
@@ -298,7 +353,7 @@ struct OnboardingView: View {
             hero("calendar.badge.clock", "Trained in the last week?")
             paragraph(
                 "If you remember, pick up to \(limit) body parts you worked recently. Your "
-                    + "first plans will give them time to recover. Not sure? Skip it."
+                    + "first plans will give them time to recover. Not sure? Tap Next."
             )
 
             VStack(alignment: .leading, spacing: 14) {
@@ -341,7 +396,7 @@ struct OnboardingView: View {
             hero("dumbbell", "Lifts you already do")
             paragraph(
                 "Pick any you do regularly. Your first plans will start from these "
-                    + "rather than lifts that are new to you. None of these? Skip it."
+                    + "rather than lifts that are new to you. None of these? Tap Next."
             )
 
             VStack(alignment: .leading, spacing: 14) {
@@ -366,7 +421,44 @@ struct OnboardingView: View {
                 }
             }
             .card(padding: 12)
+
+            if !weighedLifts.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    questionLabel("Working weight, if you know it")
+                    hint("What you lift for a normal set; for dumbbells, one dumbbell. Your "
+                        + "first workouts start from it instead of a blank. Leave any you're "
+                        + "not sure of empty.")
+                    ForEach(weighedLifts, id: \.id) { exercise in
+                        questionRow(exercise.name) {
+                            numberField(
+                                Binding(
+                                    get: { answers.startingWeights[exercise.id] ?? "" },
+                                    set: { answers.startingWeights[exercise.id] = $0 }
+                                ),
+                                decimal: true
+                            )
+                            Text(units.abbreviation)
+                                .font(.caption)
+                                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        }
+                        if let text = answers.startingWeights[exercise.id],
+                           !OnboardingAnswers.isValidStartingWeight(text, units: units)
+                        {
+                            hint("That doesn't look like a working weight.")
+                        }
+                    }
+                }
+                .card(padding: 12)
+            }
         }
+    }
+
+    /// Picked lifts with a weight worth asking for, in the order they are offered.
+    private var weighedLifts: [Exercise] {
+        FamiliarLifts.groups.flatMap(\.exerciseIDs)
+            .filter(answers.familiarExercises.contains)
+            .compactMap { model?.catalog.exercise(id: $0) }
+            .filter(FamiliarLifts.takesStartingWeight)
     }
 
     private func experienceHint(_ level: ExperienceLevel) -> String {
@@ -618,6 +710,7 @@ struct OnboardingView: View {
                         .padding(.horizontal, 12)
                 }
                 .buttonStyle(.primaryCompact)
+                .disabled(!canGoOn)
             }
         }
         .padding(Theme.gutter)

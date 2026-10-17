@@ -66,10 +66,8 @@ struct BodySettings: View {
                         placeholder: "—",
                         width: 72
                     ) { text in
-                        // Empty is an answer: "don't use one".
-                        if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                            return model.setBodyweight(nil)
-                        }
+                        // Required, like in onboarding: an empty field snaps back to
+                        // the last bodyweight when you leave it.
                         guard let value = NumberEntry.decimal(text) else { return false }
                         let kg = Mass.canonical(value, from: units)
                         guard range.contains(kg) else { return false }
@@ -87,11 +85,63 @@ struct BodySettings: View {
             .card(padding: 12)
 
             AboutYouSettings(model: model)
+            FamiliarLiftSettings(model: model)
         }
     }
 }
 
-/// Age and gender. Both optional, and each only nudges the plan.
+/// The lifts you said you already do, from onboarding, and a way to change them.
+struct FamiliarLiftSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Lifts you already do", info: .aboutYou)
+            ForEach(FamiliarLifts.groups, id: \.title) { group in
+                Text(group.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2),
+                    spacing: 6
+                ) {
+                    ForEach(group.exerciseIDs, id: \.self) { id in
+                        if let name = model.catalog.exercise(id: id)?.name {
+                            let isOn = model.profile.familiarExerciseIDs.contains(id)
+                            Button {
+                                model.setFamiliar(id, !isOn)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    if isOn {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 10, weight: .bold))
+                                    }
+                                    Text(name)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .tint(isOn ? Theme.accent.resolve(scheme)
+                                : Theme.inkMuted.resolve(scheme))
+                            .accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            SettingsNote(
+                "Until you log them, plans lean toward these over lifts you have never done."
+            )
+        }
+        .card(padding: 12)
+    }
+}
+
+/// Age and gender. Both required, like in onboarding, and each only nudges the plan.
 struct AboutYouSettings: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
@@ -111,10 +161,8 @@ struct AboutYouSettings: View {
                     allowsDecimal: false,
                     width: 72
                 ) { text in
-                    // Empty is an answer: "not saying".
-                    if text.trimmingCharacters(in: .whitespaces).isEmpty {
-                        return model.setAge(nil)
-                    }
+                    // Required: an empty field snaps back to the last age when you
+                    // leave it.
                     guard let age = NumberEntry.whole(text) else { return false }
                     return model.setAge(age)
                 }
@@ -128,7 +176,11 @@ struct AboutYouSettings: View {
                     get: { model.profile.gender },
                     set: { model.setGender($0) }
                 )) {
-                    Text("Not set").tag(Gender?.none)
+                    // Only for a profile from before gender was asked; once one is
+                    // chosen it can be changed but not cleared.
+                    if model.profile.gender == nil {
+                        Text("Not set").tag(Gender?.none)
+                    }
                     ForEach(Gender.allCases, id: \.self) { gender in
                         Text(gender.displayName).tag(Gender?.some(gender))
                     }
@@ -137,7 +189,7 @@ struct AboutYouSettings: View {
                 .labelsHidden()
             }
             SettingsNote(
-                "Optional. From 50 the plan leans a little toward lifts that are easier on "
+                "\"Prefer not to say\" is fine for gender. From 50 the plan leans a little toward lifts that are easier on "
                     + "your joints; under 18 and from 65 it keeps to lifts at your level. "
                     + "Tap ⓘ for the rest."
             )

@@ -1344,8 +1344,9 @@ public enum InfoLibrary {
                     InfoSection(
                         heading: "Lifts you already do",
                         body: "Until you log them, plans lean toward these over lifts you "
-                            + "have never done, whatever your experience level. After that, "
-                            + "your log decides."
+                            + "have never done, whatever your experience level, and a working "
+                            + "weight you gave is where a lift's first workout starts. After "
+                            + "that, your log decides."
                     ),
                     InfoSection(
                         heading: "Yours",

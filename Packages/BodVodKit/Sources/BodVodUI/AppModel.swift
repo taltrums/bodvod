@@ -1064,6 +1064,18 @@ public final class AppModel {
     }
 
     /// Write in what the first-launch questions collected.
+    /// Mark a lift as one you already do, or not.
+    public func setFamiliar(_ exerciseID: String, _ isFamiliar: Bool) {
+        var updated = profile
+        if isFamiliar {
+            updated.familiarExerciseIDs.insert(exerciseID)
+        } else {
+            updated.familiarExerciseIDs.remove(exerciseID)
+            updated.startingWeightsKg[exerciseID] = nil
+        }
+        apply(updated)
+    }
+
     public func adopt(_ answers: OnboardingAnswers) {
         apply(answers.applied(to: profile, on: asOf))
     }

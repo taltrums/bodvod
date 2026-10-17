@@ -81,6 +81,24 @@ struct BodySettings: View {
                         + "where you move your own weight. Each workout keeps the bodyweight it "
                         + "started with."
                 )
+
+                let trend = model.profile.bodyweightTrend(days: 90, before: model.asOf)
+                if trend.count >= 2 {
+                    TrendLineChart(
+                        points: trend.map {
+                            TrendPoint(id: UUID(), date: $0.day, value: $0.kg)
+                        },
+                        seriesName: "Bodyweight",
+                        units: units,
+                        height: 100
+                    )
+                    .padding(.top, 4)
+                    SettingsNote("Your weigh-ins from the last 90 days, one a day.")
+                } else {
+                    SettingsNote(
+                        "Update it here when you weigh yourself and a trend builds up."
+                    )
+                }
             }
             .card(padding: 12)
 
@@ -680,3 +698,110 @@ struct WorkoutSettings: View {
         .card(padding: 12)
     }
 }
+
+// MARK: - Reminders
+
+/// Workout reminders: off by default, on the days and at the time you choose.
+struct ReminderSettings: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    @State private var schedule = WorkoutReminders.schedule
+    /// Set when reminders are on but the phone isn't allowing notifications.
+    @State private var isBlocked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Workout reminders")
+
+            Toggle("Remind me to train", isOn: Binding(
+                get: { schedule.isOn },
+                set: { isOn in
+                    var updated = schedule
+                    updated.isOn = isOn
+                    // First time on: start from the days you said you train.
+                    if isOn,
+                       UserDefaults.standard.data(forKey: WorkoutReminders.storageKey) == nil
+                    {
+                        updated.weekdays = WorkoutReminderSchedule.suggestedWeekdays(
+                            daysPerWeek: model.profile.daysPerWeek
+                        )
+                    }
+                    save(updated)
+                }
+            ))
+            .font(.caption)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+
+            if schedule.isOn {
+                HStack(spacing: 6) {
+                    ForEach(WorkoutReminderSchedule.weekOrder, id: \.self) { day in
+                        let isOn = schedule.weekdays.contains(day)
+                        Button {
+                            var updated = schedule
+                            if isOn {
+                                updated.weekdays.remove(day)
+                            } else {
+                                updated.weekdays.insert(day)
+                            }
+                            save(updated)
+                        } label: {
+                            Text(WorkoutReminderSchedule.initial(of: day))
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .background(
+                                    Circle().fill(isOn
+                                        ? Theme.accent.resolve(scheme)
+                                        : Theme.surfaceRaised.resolve(scheme))
+                                )
+                                .foregroundStyle(isOn
+                                    ? Color.white
+                                    : Theme.inkSecondary.resolve(scheme))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(WorkoutReminderSchedule.name(of: day))
+                        .accessibilityAddTraits(isOn ? .isSelected : [])
+                    }
+                }
+
+                DatePicker("Time", selection: Binding(
+                    get: {
+                        Calendar.current.date(
+                            bySettingHour: schedule.hour, minute: schedule.minute,
+                            second: 0, of: Date()
+                        ) ?? Date()
+                    },
+                    set: { date in
+                        var updated = schedule
+                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                        updated.hour = parts.hour ?? updated.hour
+                        updated.minute = parts.minute ?? updated.minute
+                        save(updated)
+                    }
+                ), displayedComponents: .hourAndMinute)
+                .font(.caption)
+            }
+
+            if isBlocked {
+                SettingsNote(
+                    "Notifications are off for BodVod. Allow them in the Settings app for "
+                        + "reminders to arrive."
+                )
+            }
+            SettingsNote(
+                "A notification on the days you pick. It's scheduled on this phone and "
+                    + "nothing is sent anywhere."
+            )
+        }
+        .card(padding: 12)
+    }
+
+    private func save(_ updated: WorkoutReminderSchedule) {
+        schedule = updated
+        Task {
+            let allowed = await WorkoutReminders.apply(updated)
+            isBlocked = updated.isOn && !allowed
+        }
+    }
+}
+

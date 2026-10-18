@@ -80,6 +80,29 @@ public final class AppModel {
     public var focus: WorkoutFocus = .auto {
         didSet { recompute() }
     }
+    /// Where you are training today, when it is not your usual place: the park, the
+    /// beach. Planned for with that place's equipment instead of yours. Like the
+    /// focus it is not saved, and it is only for the day it was picked on, so
+    /// tomorrow's plan starts from your usual place again.
+    public var todaysPlace: EquipmentPreset? {
+        get {
+            guard let pick = placePick,
+                  Calendar.current.isDate(pick.day, inSameDayAs: asOf)
+            else { return nil }
+            return pick.place
+        }
+        set {
+            placePick = newValue.map { (place: $0, day: asOf) }
+            recompute()
+        }
+    }
+    private var placePick: (place: EquipmentPreset, day: Date)?
+
+    /// The profile today's workout is planned with: yours, with today's place's
+    /// equipment when you are training somewhere else.
+    public var planningProfile: UserProfile {
+        profile.training(at: todaysPlace)
+    }
 
     public let catalog: ExerciseCatalog
     /// Why the catalog failed to load, when it did. Surfaced rather than swallowed:
@@ -431,7 +454,7 @@ public final class AppModel {
             origin: .generated
         )
         if profile.warmUpSets {
-            session.addWarmUps(catalog: catalog, equipment: profile.equipment)
+            session.addWarmUps(catalog: catalog, equipment: planningProfile.equipment)
         }
         activeSession = session
     }
@@ -496,12 +519,12 @@ public final class AppModel {
         guard activeSession == nil else { return }
 
         var session = template.instantiate(
-            profile: profile, history: sessions, catalog: catalog,
+            profile: planningProfile, history: sessions, catalog: catalog,
             recovery: recovery, asOf: asOf
         )
         session.startedAt = now
         if profile.warmUpSets {
-            session.addWarmUps(catalog: catalog, equipment: profile.equipment)
+            session.addWarmUps(catalog: catalog, equipment: planningProfile.equipment)
         }
         guard !session.entries.isEmpty else {
             storeError = "Nothing in \"\(template.name)\" is available with your current "
@@ -602,7 +625,7 @@ public final class AppModel {
         )
         session.entries.append(entry)
         if profile.warmUpSets, !isLoggingPastWorkout {
-            session.addWarmUps(toEntry: entry.id, catalog: catalog, equipment: profile.equipment)
+            session.addWarmUps(toEntry: entry.id, catalog: catalog, equipment: planningProfile.equipment)
         }
         activeSession = session
     }
@@ -611,7 +634,7 @@ public final class AppModel {
     /// ``ProgressionEngine`` as of the workout's own clock. `sets` overrides how many.
     private func prescribedEntry(for exercise: Exercise, order: Int, sets: Int? = nil) -> ExerciseEntry {
         let prescription = ProgressionEngine.prescribe(
-            exercise: exercise, history: sessions, profile: profile,
+            exercise: exercise, history: sessions, profile: planningProfile,
             catalog: catalog, recovery: recovery, asOf: workoutClock
         )
         return ExerciseEntry(
@@ -644,7 +667,7 @@ public final class AppModel {
               let exercise = catalog.exercise(id: entry.exerciseID)
         else { return [] }
         return ExerciseAlternatives.alternatives(
-            to: exercise, profile: profile, catalog: catalog,
+            to: exercise, profile: planningProfile, catalog: catalog,
             excluding: Set(session.entries.map(\.exerciseID)).union(swappedOut),
             missing: missing,
             limit: limit
@@ -673,7 +696,7 @@ public final class AppModel {
         guard session.swapEntry(id: entryID, with: replacement) else { return }
         if profile.warmUpSets, !isLoggingPastWorkout {
             session.addWarmUps(
-                toEntry: replacement.id, catalog: catalog, equipment: profile.equipment
+                toEntry: replacement.id, catalog: catalog, equipment: planningProfile.equipment
             )
         }
         activeSession = session
@@ -1019,6 +1042,13 @@ public final class AppModel {
         apply(updated)
     }
 
+    /// Change where you usually train, and with it your equipment.
+    public func setPlace(_ place: EquipmentPreset) {
+        var updated = profile
+        updated.setPlace(place)
+        apply(updated)
+    }
+
     /// Change how the bar, plates, or dumbbells load. Which equipment is available
     /// goes through ``setAvailableEquipment(_:)`` instead, which keeps the loading
     /// usable.
@@ -1211,7 +1241,7 @@ public final class AppModel {
 
         let currentIDs = Set(plan.map(\.exercise.id))
         let alternatives = WorkoutGenerator.personalizationCandidates(
-            profile: profile,
+            profile: planningProfile,
             history: sessions,
             catalog: catalog,
             recovery: recovery,
@@ -1334,7 +1364,7 @@ public final class AppModel {
 
         plan = buildPlan()
         focusSuggestion = WorkoutGenerator.suggestedFocus(
-            profile: profile, history: sessions, catalog: catalog,
+            profile: planningProfile, history: sessions, catalog: catalog,
             recovery: recovery, asOf: asOf
         )
         recalibrated = FatigueModel.recalibrate(
@@ -1350,7 +1380,7 @@ public final class AppModel {
     /// loads and rep targets; this layer only derives presentation details.
     private func buildPlan(aiPreferredExerciseIDs: Set<String> = []) -> [PlannedExercise] {
         let workout = WorkoutGenerator.generate(
-            profile: profile, history: sessions, catalog: catalog,
+            profile: planningProfile, history: sessions, catalog: catalog,
             recovery: recovery, asOf: asOf,
             focus: focus,
             aiPreferredExerciseIDs: aiPreferredExerciseIDs
@@ -1374,9 +1404,9 @@ public final class AppModel {
                 guard exercise.loadStyle.usesPlatesPerSide,
                       let weight = pick.prescription.weightKg
                 else { return nil }
-                let bar = exercise.loadStyle == .barbell ? profile.equipment.barbellKg : 0
+                let bar = exercise.loadStyle == .barbell ? planningProfile.equipment.barbellKg : 0
                 return PlateMath.solve(
-                    targetKg: weight, barKg: bar, plates: profile.equipment.plates
+                    targetKg: weight, barKg: bar, plates: planningProfile.equipment.plates
                 )
             }()
 

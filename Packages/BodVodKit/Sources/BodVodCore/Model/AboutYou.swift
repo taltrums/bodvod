@@ -374,7 +374,7 @@ public struct OnboardingAnswers: Sendable, Hashable {
         if let experience { updated.experience = experience }
         if let daysPerWeek { updated.daysPerWeek = min(max(daysPerWeek, 1), 7) }
         if let gender { updated.gender = gender }
-        if let equipment { updated.setAvailableEquipment(equipment.equipment) }
+        if let equipment { updated.setPlace(equipment) }
         if let sessionMinutes {
             updated.sessionMinutes = min(
                 max(sessionMinutes, Self.sessionMinutesRange.lowerBound),

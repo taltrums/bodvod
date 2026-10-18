@@ -170,6 +170,12 @@ extension Equipment {
         .abWheel, .kettlebell, .weightPlate, .box,
     ]
 
+    /// What many parks and outdoor workout areas have: bars to hang from and push on,
+    /// a bench, and something to step up onto.
+    public static let park: Set<Equipment> = [
+        .none, .pullUpBar, .dipStation, .flatBench, .box,
+    ]
+
     /// A well-stocked commercial gym: assume everything is on hand.
     public static let fullGym: Set<Equipment> = Set(Equipment.allCases)
 }

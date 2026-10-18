@@ -399,6 +399,10 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// Your bodyweight over time, one entry a day, oldest first. See
     /// ``recordBodyweight(_:on:)``.
     public var bodyweightLog: [BodyweightEntry]
+    /// The place you picked for where you train, when you picked one. Kept because two
+    /// places can have the same equipment (the beach and bodyweight only); see
+    /// ``usualPlace``, which is what to read.
+    public var trainingPlace: EquipmentPreset?
 
     public init(
         goal: TrainingGoal = .hypertrophy,
@@ -420,7 +424,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         familiarExerciseIDs: Set<String> = [],
         startingWeightsKg: [String: Double] = [:],
         exerciseNotes: [String: String] = [:],
-        bodyweightLog: [BodyweightEntry] = []
+        bodyweightLog: [BodyweightEntry] = [],
+        trainingPlace: EquipmentPreset? = nil
     ) {
         self.goal = goal
         self.experience = experience
@@ -444,6 +449,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.startingWeightsKg = startingWeightsKg
         self.exerciseNotes = exerciseNotes
         self.bodyweightLog = bodyweightLog
+        self.trainingPlace = trainingPlace
     }
 }
 
@@ -453,7 +459,7 @@ extension UserProfile {
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
         case readinessReports, warmUpSets
         case birthYear, gender, recentTraining, familiarExerciseIDs, startingWeightsKg
-        case exerciseNotes, bodyweightLog
+        case exerciseNotes, bodyweightLog, trainingPlace
     }
 
     public init(from decoder: any Decoder) throws {
@@ -492,6 +498,7 @@ extension UserProfile {
             [String: String].self, forKey: .exerciseNotes)) ?? [:]
         bodyweightLog = (try? c.decodeIfPresent(
             [BodyweightEntry].self, forKey: .bodyweightLog)) ?? []
+        trainingPlace = try? c.decodeIfPresent(EquipmentPreset.self, forKey: .trainingPlace)
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range

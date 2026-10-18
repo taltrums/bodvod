@@ -59,6 +59,33 @@ extension UserProfile {
         )
     }
 
+    /// Train at a place: its usual equipment becomes yours, and the place is kept so
+    /// the beach still reads as the beach rather than bodyweight only.
+    public mutating func setPlace(_ place: EquipmentPreset) {
+        trainingPlace = place
+        setAvailableEquipment(place.equipment)
+    }
+
+    /// Where you usually train: the place you picked while your equipment still
+    /// matches it, otherwise the first place with exactly your equipment, or `nil`
+    /// for a custom set.
+    public var usualPlace: EquipmentPreset? {
+        let owned = equipment.available.subtracting([.none])
+        if let trainingPlace, trainingPlace.equipment.subtracting([.none]) == owned {
+            return trainingPlace
+        }
+        return EquipmentPreset.matching(equipment.available)
+    }
+
+    /// This profile as it would be for a workout at `place`: the place's equipment in
+    /// place of yours, everything else the same. `nil` keeps your own equipment.
+    public func training(at place: EquipmentPreset?) -> UserProfile {
+        guard let place, place != usualPlace else { return self }
+        var away = self
+        away.setPlace(place)
+        return away
+    }
+
     /// Set or clear your bodyweight. A value outside ``bodyweightRangeKg`` is refused,
     /// returning `false`, and the old one is kept.
     @discardableResult

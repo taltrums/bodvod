@@ -265,7 +265,7 @@ struct OnboardingView: View {
         let days = answers.daysPerWeek ?? model?.profile.daysPerWeek ?? 4
         let minutes = answers.sessionMinutes ?? model?.profile.sessionMinutes ?? 60
         let gear = answers.equipment
-            ?? model.flatMap { EquipmentPreset.matching($0.profile.equipment.available) }
+            ?? model?.profile.usualPlace
 
         return VStack(alignment: .leading, spacing: 14) {
             hero("target", "What are you training for?")

@@ -49,7 +49,12 @@ public struct ActiveWorkoutView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
                 if let session = model.activeSession {
-                    header(session)
+                    // Record detection scans the saved history. Resolve it once per
+                    // body update and share it with the header and exercise rows.
+                    let activeRecords = model.activeRecords
+                    let recordExerciseIDs = Set(activeRecords.map(\.exerciseID))
+                    let orderedEntries = session.orderedEntries
+                    header(session, activeRecords: activeRecords)
                     if let supersetCue {
                         supersetCueCard(supersetCue)
                     }
@@ -58,8 +63,15 @@ public struct ActiveWorkoutView: View {
                             stopRest()
                         }
                     }
-                    ForEach(session.orderedEntries) { entry in
-                        entryCard(entry)
+                    ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
+                        entryCard(
+                            entry,
+                            session: session,
+                            following: index + 1 < orderedEntries.count
+                                ? orderedEntries[index + 1]
+                                : nil,
+                            hasActiveRecord: recordExerciseIDs.contains(entry.exerciseID)
+                        )
                     }
                     addExerciseControl
                     finishControls(session)
@@ -109,7 +121,10 @@ public struct ActiveWorkoutView: View {
 
     // MARK: Header
 
-    private func header(_ session: WorkoutSession) -> some View {
+    private func header(
+        _ session: WorkoutSession,
+        activeRecords: [PersonalRecord]
+    ) -> some View {
         let total = totalSets(session)
         return VStack(alignment: .leading, spacing: Theme.gutter) {
             VStack(alignment: .leading, spacing: 12) {
@@ -161,17 +176,16 @@ public struct ActiveWorkoutView: View {
 
             // Records are detected live, not at the end: a PR only feels like one
             // in the moment the set goes down.
-            let earned = model.activeRecords
-            if !earned.isEmpty {
+            if !activeRecords.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(
-                        earned.count == 1
+                        activeRecords.count == 1
                             ? "1 new record"
-                            : "\(earned.count) new records"
+                            : "\(activeRecords.count) new records"
                     )
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    ForEach(earned, id: \.slotID) { record in
+                    ForEach(activeRecords, id: \.slotID) { record in
                         RecordRow(
                             record: record,
                             exerciseName: model.exerciseName(for: record),
@@ -189,7 +203,7 @@ public struct ActiveWorkoutView: View {
             }
         }
         // A record lands with a tap you can feel, the moment the set goes down.
-        .sensoryFeedback(.success, trigger: model.activeRecords.count) { old, new in
+        .sensoryFeedback(.success, trigger: activeRecords.count) { old, new in
             new > old
         }
     }
@@ -208,13 +222,14 @@ public struct ActiveWorkoutView: View {
 
     // MARK: Exercise
 
-    private func entryCard(_ entry: ExerciseEntry) -> some View {
+    private func entryCard(
+        _ entry: ExerciseEntry,
+        session: WorkoutSession,
+        following: ExerciseEntry?,
+        hasActiveRecord: Bool
+    ) -> some View {
         let exercise = model.catalog.exercise(id: entry.exerciseID)
-        let session = model.activeSession
-        let supersetLabel = session?.supersetLabel(for: entry.id)
-        let following = session.flatMap { current in
-            current.orderedEntries.drop { $0.id != entry.id }.dropFirst().first
-        }
+        let supersetLabel = session.supersetLabel(for: entry.id)
         // Linking with the next exercise means something only when it is not already
         // in this superset.
         let canLinkNext = following.map {
@@ -236,7 +251,7 @@ public struct ActiveWorkoutView: View {
                         symbolName: "link"
                     )
                 }
-                if !model.activeRecords(forExercise: entry.exerciseID).isEmpty {
+                if hasActiveRecord {
                     StatusChip(
                         text: "PR", tint: Theme.statusWarning, symbolName: "trophy.fill"
                     )

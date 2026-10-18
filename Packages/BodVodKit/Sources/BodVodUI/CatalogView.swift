@@ -23,7 +23,9 @@ public struct CatalogView: View {
         if let region {
             found = found.filter { $0.regions.contains(region) }
         }
-        return found.sorted { $0.name < $1.name }
+        // ExerciseCatalog keeps the full list alphabetical, and search results
+        // already carry their prefix-match ranking. Filtering preserves either order.
+        return found
     }
 
     public var body: some View {

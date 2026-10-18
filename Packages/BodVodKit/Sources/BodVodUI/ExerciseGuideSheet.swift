@@ -227,17 +227,21 @@ private struct ExercisePoseImages: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let exercise: Exercise
+    private let references: ExerciseGuideImageReferences?
     @State private var startImage: Image?
     @State private var peakImage: Image?
     @State private var mainImage: Image?
+    @State private var isLoading: Bool
     private let note: String?
 
     init(exercise: Exercise) {
         self.exercise = exercise
         let references = ExerciseGuideMedia.references(for: exercise.id)
-        _startImage = State(initialValue: references?.start.flatMap(ExerciseGuideMedia.loadImage))
-        _peakImage = State(initialValue: references?.peak.flatMap(ExerciseGuideMedia.loadImage))
-        _mainImage = State(initialValue: references?.main.flatMap(ExerciseGuideMedia.loadImage))
+        self.references = references
+        _startImage = State(initialValue: nil)
+        _peakImage = State(initialValue: nil)
+        _mainImage = State(initialValue: nil)
+        _isLoading = State(initialValue: references != nil)
         note = references?.note
     }
 
@@ -260,8 +264,14 @@ private struct ExercisePoseImages: View {
                         peakImage: peakImage
                     )
                 }
-            } else if let image = startImage ?? mainImage {
+            } else if let image = startImage ?? mainImage ?? peakImage {
                 poseCard(image, label: "Movement")
+            } else if isLoading {
+                ProgressView("Loading movement reference")
+                    .frame(maxWidth: .infinity, minHeight: 122)
+                    .padding(10)
+                    .background(Theme.surfaceRaised.resolve(scheme))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
             } else {
                 VStack(spacing: 7) {
                     Image(systemName: "figure.strengthtraining.traditional")
@@ -293,6 +303,27 @@ private struct ExercisePoseImages: View {
             .font(.caption2)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
+        .task(id: exercise.id) {
+            startImage = nil
+            peakImage = nil
+            mainImage = nil
+            isLoading = references != nil
+            guard let references else {
+                isLoading = false
+                return
+            }
+
+            async let startData = ExerciseGuideMedia.loadData(named: references.start)
+            async let peakData = ExerciseGuideMedia.loadData(named: references.peak)
+            async let mainData = ExerciseGuideMedia.loadData(named: references.main)
+            let (start, peak, main) = await (startData, peakData, mainData)
+            guard !Task.isCancelled else { return }
+
+            startImage = ExerciseGuideMedia.makeImage(from: start)
+            peakImage = ExerciseGuideMedia.makeImage(from: peak)
+            mainImage = ExerciseGuideMedia.makeImage(from: main)
+            isLoading = false
+        }
     }
 
     private func poseCard(_ image: Image, label: String) -> some View {
@@ -319,7 +350,7 @@ private struct ExercisePoseImages: View {
 /// picture pauses it, and tapping a phase holds that position.
 private struct ExercisePoseLoop: View {
     static let startLabel = "Start"
-    static let peakLabel = "Mid-rep"
+    static let peakLabel = "End position"
     private static let holdSeconds = 1.1
     private static let fadeSeconds = 0.45
 
@@ -440,15 +471,26 @@ private enum ExerciseGuideMedia {
     }
 
     @MainActor
-    static func loadImage(named name: String) -> Image? {
+    static func loadData(named name: String?) async -> Data? {
+        guard let name else { return nil }
         guard let url = Bundle.module.url(
             forResource: name,
             withExtension: "webp",
             subdirectory: "ExerciseGuides"
-        ), let data = try? Data(contentsOf: url) else {
+        ) else {
             return nil
         }
 
+        // Resource reads happen away from the UI actor so opening a form guide
+        // does not synchronously block the sheet animation.
+        return await Task.detached(priority: .userInitiated) {
+            try? Data(contentsOf: url)
+        }.value
+    }
+
+    @MainActor
+    static func makeImage(from data: Data?) -> Image? {
+        guard let data else { return nil }
         #if canImport(UIKit)
         guard let image = UIImage(data: data) else { return nil }
         return Image(uiImage: image)

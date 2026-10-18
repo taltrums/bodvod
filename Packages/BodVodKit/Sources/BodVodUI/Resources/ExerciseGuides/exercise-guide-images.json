@@ -241,14 +241,12 @@
     "peak": "dumbbell-reverse-fly-peak"
   },
   "cable-rear-delt-fly": {
-    "start": "dumbbell-reverse-fly-start",
-    "peak": "dumbbell-reverse-fly-peak",
-    "note": "Shown with dumbbells. With cables, your arms follow the same wide arc."
+    "start": "cable-reverse-fly-start",
+    "peak": "cable-reverse-fly-peak"
   },
   "reverse-pec-deck": {
-    "start": "dumbbell-reverse-fly-start",
-    "peak": "dumbbell-reverse-fly-peak",
-    "note": "Shown with dumbbells. On the machine, your arms follow the same wide arc."
+    "start": "machine-reverse-fly-start",
+    "peak": "machine-reverse-fly-peak"
   },
   "upright-row": {
     "start": "upright-row-start",
@@ -340,7 +338,7 @@
   "chest-dip": {
     "start": "dips-start",
     "peak": "dips-peak",
-    "note": "Shown upright. Lean your torso forward about 30\u00b0 to put the work on your chest."
+    "note": "Shown upright. Lean your torso forward about 30° to put the work on your chest."
   },
   "weighted-chest-dip": {
     "start": "weighted-dips-start",
@@ -427,9 +425,8 @@
     "peak": "db-skull-crusher-peak"
   },
   "overhead-cable-triceps-extension": {
-    "start": "overhead-tricep-extension-start",
-    "peak": "overhead-tricep-extension-peak",
-    "note": "Shown with a dumbbell. Facing away from the cable, your arms move the same way."
+    "start": "cable-overhead-tricep-extension-start",
+    "peak": "cable-overhead-tricep-extension-peak"
   },
   "dumbbell-overhead-triceps-extension": {
     "start": "overhead-tricep-extension-start",
@@ -529,9 +526,9 @@
     "peak": "wide-grip-seated-cable-row-peak"
   },
   "machine-row": {
-    "start": "chest-supported-smith-machine-row-start",
-    "peak": "chest-supported-smith-machine-row-peak",
-    "note": "Shown on a Smith machine. On a row machine, pull the handles back the same way."
+    "start": "chest-supported-machine-row-start",
+    "peak": "chest-supported-machine-row-peak",
+    "note": "Shown on a plate-loaded machine. A stack machine works the same way."
   },
   "t-bar-row": {
     "start": "t-bar-row-start",
@@ -673,5 +670,86 @@
     "start": "tricep-pushdown-start",
     "peak": "tricep-pushdown-peak",
     "note": "Shown on a cable. With the band anchored overhead, push down the same way."
+  },
+  "sled-push": {
+    "main": "sled-push-main"
+  },
+  "landmine-row": {
+    "start": "t-bar-row-start",
+    "peak": "t-bar-row-peak",
+    "note": "Shown with both hands on a handle. Holding the end of the bar in one hand, row it along your side the same way."
+  },
+  "dumbbell-squeeze-press": {
+    "start": "close-grip-db-bench-press-start",
+    "peak": "close-grip-db-bench-press-peak",
+    "note": "Keep the dumbbells pressed together the whole time, palms facing each other."
+  },
+  "bodyweight-reverse-lunge": {
+    "start": "bodyweight-reverse-lunge-start",
+    "peak": "bodyweight-reverse-lunge-peak"
+  },
+  "bodyweight-walking-lunge": {
+    "start": "walking-lunge-start",
+    "peak": "walking-lunge-peak",
+    "note": "Shown as one lunge. Step through into the next one instead of stepping back."
+  },
+  "lateral-lunge": {
+    "start": "side-lunge-start",
+    "peak": "side-lunge-peak"
+  },
+  "bodyweight-bulgarian-split-squat": {
+    "start": "bulgarian-split-squat-start",
+    "peak": "bulgarian-split-squat-peak",
+    "note": "Shown with dumbbells. Without them, move the same way."
+  },
+  "bench-step-up": {
+    "start": "step-ups-start",
+    "peak": "step-ups-peak",
+    "note": "Shown on a box. A sturdy bench works the same way."
+  },
+  "jump-squat": {
+    "start": "jump-squat-start",
+    "peak": "jump-squat-peak"
+  },
+  "single-leg-calf-raise": {
+    "start": "single-leg-calf-raise-start",
+    "peak": "single-leg-calf-raise-peak"
+  },
+  "bodyweight-single-leg-romanian-deadlift": {
+    "start": "single-leg-romanian-deadlift-peak",
+    "peak": "single-leg-romanian-deadlift-start",
+    "note": "Shown with dumbbells. Without them, let your arms hang or reach forward."
+  },
+  "knee-push-up": {
+    "start": "knee-push-ups-start",
+    "peak": "knee-push-ups-peak"
+  },
+  "wide-push-up": {
+    "start": "wide-grip-push-ups-start",
+    "peak": "wide-grip-push-ups-peak"
+  },
+  "archer-push-up": {
+    "start": "archer-push-ups-start",
+    "peak": "archer-push-ups-peak"
+  },
+  "low-bar-inverted-row": {
+    "start": "inverted-row-start",
+    "peak": "inverted-row-peak"
+  },
+  "flutter-kick": {
+    "start": "flutter-kicks-start",
+    "peak": "flutter-kicks-peak"
+  },
+  "bird-dog": {
+    "start": "bird-dog-start",
+    "peak": "bird-dog-peak"
+  },
+  "bodyweight-russian-twist": {
+    "start": "russian-twist-start",
+    "peak": "russian-twist-peak"
+  },
+  "toes-to-bar": {
+    "start": "hanging-pike-start",
+    "peak": "hanging-pike-peak"
   }
 }

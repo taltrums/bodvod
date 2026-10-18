@@ -3,7 +3,7 @@ import Foundation
 
 // A focus narrows *which* exercises are eligible; choosing among them is still the
 // generator's ordinary work. Tested against the real catalog, like the generator,
-// because the question is whether 177 real exercises get filed where a lifter would
+// because the question is whether 193 real exercises get filed where a lifter would
 // file them.
 
 private let focusCatalog = ExerciseCatalog.bundled

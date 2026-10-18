@@ -495,6 +495,83 @@
         "execution": "Extend the neck through a comfortable range, lower slowly.",
         "mistake": "Forcing end-range extension — stop well short of any pinching."
       }
+    },
+    {
+      "id": "flutter-kick",
+      "name": "Flutter Kick",
+      "aliases": ["flutter kicks"],
+      "pattern": "anti_extension",
+      "mechanics": "isolation",
+      "loadStyle": "time_or_distance",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "restSeconds": 60,
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Lie on your back, legs straight and lifted a little off the ground, lower back pressed down.",
+        "execution": "Kick the legs up and down in small, quick alternating movements for time.",
+        "mistake": "Letting the lower back arch off the ground; raise the legs higher if it does."
+      }
+    },
+    {
+      "id": "bird-dog",
+      "name": "Bird Dog",
+      "pattern": "anti_rotation",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "abs", "fraction": 0.8, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "glutes", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "On hands and knees, hands under the shoulders and knees under the hips.",
+        "execution": "Reach one arm forward and the opposite leg back until both are level with the body, hold for a breath, then switch.",
+        "mistake": "Lifting the leg too high so the lower back arches and the hips tip."
+      }
+    },
+    {
+      "id": "bodyweight-russian-twist",
+      "name": "Bodyweight Russian Twist",
+      "aliases": ["russian twist no weight"],
+      "pattern": "rotation",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "obliques", "fraction": 1.0, "role": "primary"},
+        {"muscle": "abs", "fraction": 0.5, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Sit with knees bent, lean back a little with a long spine, hands together.",
+        "execution": "Turn the shoulders from side to side, following the hands with your eyes.",
+        "mistake": "Only moving the arms, so the trunk never rotates."
+      }
+    },
+    {
+      "id": "toes-to-bar",
+      "name": "Toes-to-Bar",
+      "pattern": "spinal_flexion",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["pull_up_bar"],
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "abs", "fraction": 1.0, "role": "primary"},
+        {"muscle": "obliques", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "forearms", "fraction": 0.4, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hang from the bar with straight arms and active shoulders.",
+        "execution": "Curl the hips up and bring the feet to touch the bar, then lower slowly.",
+        "mistake": "Swinging into each rep so momentum does the lifting instead of the abs."
+      }
     }
   ]
 }

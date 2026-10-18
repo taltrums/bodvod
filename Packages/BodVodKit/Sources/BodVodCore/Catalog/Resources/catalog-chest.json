@@ -501,6 +501,68 @@
         "execution": "Lower it back over your head with soft elbows until you feel the stretch, then pull it back over your chest.",
         "mistake": "Overreaching into a range your shoulders cannot control — stop where the stretch is strong, not painful."
       }
+    },
+    {
+      "id": "knee-push-up",
+      "name": "Knee Push-Up",
+      "aliases": ["kneeling push up"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.45, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Hands slightly wider than the shoulders, knees down, body straight from head to knees.",
+        "execution": "Lower your chest toward the ground, then press back up.",
+        "mistake": "Bending at the hips, which turns it into a nod instead of a push-up."
+      }
+    },
+    {
+      "id": "wide-push-up",
+      "name": "Wide Push-Up",
+      "aliases": ["wide grip push up"],
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "front_delts", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "triceps", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.3, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hands a little wider than a normal push-up, body in one straight line.",
+        "execution": "Lower until the chest is close to the ground, then press back up.",
+        "mistake": "Flaring the elbows straight out to the sides, which strains the front of the shoulder."
+      }
+    },
+    {
+      "id": "archer-push-up",
+      "name": "Archer Push-Up",
+      "pattern": "horizontal_push",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "advanced",
+      "contributions": [
+        {"muscle": "chest", "fraction": 1.0, "role": "primary"},
+        {"muscle": "triceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "front_delts", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.35, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hands very wide, fingers turned out slightly.",
+        "execution": "Lower toward one hand while the other arm straightens out to the side, press back up, then switch sides.",
+        "mistake": "Letting the hips twist toward the working side instead of staying level."
+      }
     }
   ]
 }

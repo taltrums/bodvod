@@ -156,5 +156,21 @@ let extrasSuite = TestSuite(
                 }
             }
         },
+
+        TestCase("the park and the beach have lifts for every part of a workout") { t in
+            let catalog = ExerciseCatalog.bundled
+            func patterns(_ place: EquipmentPreset) -> Set<MovementPattern> {
+                Set(catalog.exercises(availableWith: place.equipment).map(\.pattern))
+            }
+            for pattern in [MovementPattern.squat, .lunge, .singleLegHinge, .ankleExtension,
+                            .horizontalPush, .spinalFlexion, .rotation] {
+                t.expect(patterns(.beach).contains(pattern),
+                         "the beach has \(pattern.displayName)")
+            }
+            for pattern in [MovementPattern.horizontalPull, .verticalPull, .lunge] {
+                t.expect(patterns(.park).contains(pattern),
+                         "the park has \(pattern.displayName)")
+            }
+        },
     ]
 )

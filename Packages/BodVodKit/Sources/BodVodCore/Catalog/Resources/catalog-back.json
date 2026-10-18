@@ -649,6 +649,28 @@
         "execution": "Raise the arms off the floor, driving the shoulder blades down and together.",
         "mistake": "Shrugging the shoulders toward the ears rather than pulling them down your back."
       }
+    },
+    {
+      "id": "low-bar-inverted-row",
+      "name": "Low-Bar Inverted Row",
+      "aliases": ["australian pull up", "park row"],
+      "pattern": "horizontal_pull",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["pull_up_bar"],
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "upper_back", "fraction": 1.0, "role": "primary"},
+        {"muscle": "lats", "fraction": 0.7, "role": "primary"},
+        {"muscle": "biceps", "fraction": 0.5, "role": "secondary"},
+        {"muscle": "rear_delts", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.25, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Hang under a bar at about waist height, like the low bars in many parks, heels on the ground and body straight.",
+        "execution": "Pull your chest to the bar, squeezing the shoulder blades together, then lower under control.",
+        "mistake": "Letting the hips sag so the chest never reaches the bar."
+      }
     }
   ]
 }

@@ -2,7 +2,7 @@ import BodVodCore
 import Foundation
 
 // The generator is tested against the *real* catalog, not fixtures. Its whole job is
-// choosing well from 177 exercises, and a three-exercise fixture cannot show whether
+// choosing well from 193 exercises, and a three-exercise fixture cannot show whether
 // it does.
 
 private let genCatalog = ExerciseCatalog.bundled

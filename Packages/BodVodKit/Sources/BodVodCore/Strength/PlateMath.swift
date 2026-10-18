@@ -330,3 +330,36 @@ public enum PlateMath {
         return snapped > 0 ? snapped : nil
     }
 }
+
+extension PlateMath {
+    /// How to load a barbell for `weightKg`, as one line to read mid-workout:
+    /// "Each side: 20 + 2×5 + 1.25", or `nil` when there is nothing to load (not a
+    /// barbell lift, no weight yet, or the bare bar).
+    ///
+    /// Plates are named in the units you train in. When the plates on hand cannot
+    /// make the exact weight, the line says what the bar will actually weigh.
+    public static func loadingSummary(
+        for weightKg: Double,
+        style: LoadStyle,
+        equipment: EquipmentProfile,
+        units: UnitSystem
+    ) -> String? {
+        guard style == .barbell, weightKg > equipment.barbellKg,
+              let solution = solve(
+                  targetKg: weightKg, barKg: equipment.barbellKg, plates: equipment.plates
+              ),
+              !solution.perSide.isEmpty
+        else { return nil }
+
+        let plates = solution.perSide.map { load in
+            let plate = Mass.display(load.weightKg, in: units)
+                .formatted(.number.precision(.fractionLength(0...2)))
+            return load.count > 1 ? "\(load.count)×\(plate)" : plate
+        }
+        var summary = "Each side: " + plates.joined(separator: " + ")
+        if abs(solution.totalKg - weightKg) > 0.01 {
+            summary += " (\(Mass.formatted(solution.totalKg, in: units)) on the bar)"
+        }
+        return summary
+    }
+}

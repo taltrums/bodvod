@@ -1033,7 +1033,14 @@ public final class AppModel {
     @discardableResult
     public func setBodyweight(_ kg: Double?) -> Bool {
         var updated = profile
-        guard updated.setBodyweight(kg) else { return false }
+        if let kg {
+            // Noted against today, so the weigh-ins build a trend.
+            guard updated.recordBodyweight(kg, on: followsWallClock ? Date() : asOf) else {
+                return false
+            }
+        } else {
+            guard updated.setBodyweight(nil) else { return false }
+        }
         apply(updated)
         return true
     }
@@ -1064,6 +1071,13 @@ public final class AppModel {
     }
 
     /// Write in what the first-launch questions collected.
+    /// Set or clear your note on an exercise.
+    public func setNote(_ text: String, for exerciseID: String) {
+        var updated = profile
+        updated.setNote(text, for: exerciseID)
+        apply(updated)
+    }
+
     /// Mark a lift as one you already do, or not.
     public func setFamiliar(_ exerciseID: String, _ isFamiliar: Bool) {
         var updated = profile

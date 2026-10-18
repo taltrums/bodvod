@@ -450,8 +450,9 @@
     "peak": "diamond-push-ups-peak"
   },
   "dumbbell-triceps-kickback": {
-    "start": "tricep-kickback-start",
-    "peak": "tricep-kickback-peak"
+    "start": "one-arm-kettlebell-tricep-kickback-start",
+    "peak": "one-arm-kettlebell-tricep-kickback-peak",
+    "note": "Shown with a kettlebell. A dumbbell moves the same way."
   },
   "barbell-wrist-curl": {
     "start": "barbell-wrist-curl-start",

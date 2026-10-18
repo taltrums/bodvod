@@ -42,8 +42,10 @@ Some form guides offer a video from YouTube. BodVod uses YouTube API Services to
 show it. Nothing is loaded from YouTube until you tap to play. When you do, the
 video is streamed from YouTube in its own player inside the app, and YouTube
 (Google) receives the information any embedded video sends, such as your IP address,
-device and browser details, and what you watch. YouTube may place or read cookies or
-similar technology on your device, and may show content or ads from third parties.
+device and browser details, and what you watch. While the video is open, YouTube may
+place or read cookies or similar technology, and may show content or ads from third
+parties. BodVod uses YouTube's privacy-enhanced player and clears those cookies when
+you close the video.
 Google handles this under its own privacy policy, not BodVod's:
 <https://policies.google.com/privacy>. BodVod doesn't send your workouts, profile, or
 health readings to YouTube, and doesn't receive anything back about you. If you

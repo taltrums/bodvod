@@ -44,6 +44,24 @@ struct TermsOfUseView: View {
             "Exercise pictures come from RepDB (repdb.co) and are used under its licence. "
                 + "Theme and character names in BodVod are original.",
         ]),
+        LegalSection(
+            title: "YouTube videos",
+            paragraphs: [
+                "Some form guides show videos from YouTube in YouTube's own player. By "
+                    + "playing them, you agree to the YouTube Terms of Service.",
+                "Videos are picked to match each exercise, but they belong to their "
+                    + "creators and BodVod doesn't control them. If a video shows "
+                    + "something different from the written steps, follow the steps and "
+                    + "your own judgement. A video may also stop being available at any "
+                    + "time.",
+            ],
+            links: [
+                LegalLink(
+                    title: "YouTube Terms of Service",
+                    url: URL(string: "https://www.youtube.com/t/terms")!
+                ),
+            ]
+        ),
         LegalSection(title: "Changes to the app", paragraphs: [
             "BodVod is provided as it is. Features may change, and the developer may stop "
                 + "updating the app. Effort goes into getting suggestions and numbers "

@@ -6,15 +6,17 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "October 16, 2026"
+    static let effectiveDate = "October 18, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
             "BodVod is a workout tracker made by Mohd Talha, an individual developer. "
                 + "It has no account and no server. Your workouts, profile, and settings "
                 + "stay on your phone, and nothing is sent to BodVod or to anyone else. "
-                + "The app has no analytics, advertising, or tracking, and does not "
-                + "access contacts or location. The developer cannot see your data.",
+                + "The app has no analytics, advertising, or tracking of its own, and "
+                + "does not access contacts or location. The developer cannot see your "
+                + "data. The one time BodVod goes online for content is when you choose "
+                + "to play an exercise video, which comes from YouTube.",
         ]),
         LegalSection(title: "Data stored on your device", paragraphs: [
             "BodVod stores workout sessions, routines, exercise settings, check-ins, "
@@ -38,6 +40,29 @@ struct PrivacyPolicyView: View {
                 + "you have already answered about on the Today screen. You can remove "
                 + "BodVod's access at any time in the Health app under Sharing, then Apps.",
         ]),
+        LegalSection(
+            title: "Exercise videos from YouTube",
+            paragraphs: [
+                "Some form guides offer a video from YouTube. BodVod uses YouTube API "
+                    + "Services to show it. Nothing is loaded from YouTube until you tap "
+                    + "to play. When you do, the video is streamed from YouTube in its own "
+                    + "player inside the app, and YouTube (Google) receives the "
+                    + "information any embedded video sends, such as your IP address, "
+                    + "device and browser details, and what you watch. YouTube may place "
+                    + "or read cookies or similar technology on your device, and may show "
+                    + "content or ads from third parties.",
+                "Google handles this under its own privacy policy, not BodVod's. BodVod "
+                    + "doesn't send your workouts, profile, or health readings to "
+                    + "YouTube, and doesn't receive anything back about you. If you don't "
+                    + "play videos, YouTube is never contacted.",
+            ],
+            links: [
+                LegalLink(
+                    title: "Google Privacy Policy",
+                    url: URL(string: "https://policies.google.com/privacy")!
+                ),
+            ]
+        ),
         LegalSection(title: "On-device suggestions", paragraphs: [
             "On iPhones with Apple Intelligence turned on, BodVod can ask Apple's "
                 + "on-device model to choose between a few exercises. It gives the model "
@@ -91,7 +116,9 @@ struct PrivacyPolicyView: View {
             "European Economic Area, United Kingdom, and Switzerland: your data is "
                 + "handled on your own device and under your control. BodVod reads "
                 + "Apple Health only after you turn it on and allow it, and you can "
-                + "withdraw that at any time. You can contact the developer with "
+                + "withdraw that at any time. Playing a YouTube video is also your "
+                + "choice, and Google is responsible for what it receives when you do. "
+                + "You can contact the developer with "
                 + "questions, and you have the right to complain to your local data "
                 + "protection authority.",
             "United States: BodVod does not sell or share personal information, does "
@@ -100,7 +127,8 @@ struct PrivacyPolicyView: View {
                 + "laws such as Washington's My Health My Data Act or Nevada's consumer "
                 + "health data law. Health-related information stays on your phone.",
             "Other countries: the same applies wherever you use BodVod. Nothing is "
-                + "collected by the developer, and your data stays on your device.",
+                + "collected by the developer, and your data stays on your device. "
+                + "Playing a YouTube video works the same way everywhere.",
         ]),
         LegalSection(title: "Children", paragraphs: [
             "BodVod is not made for children under 13. It does not collect personal "
@@ -129,6 +157,14 @@ struct PrivacyPolicyView: View {
 struct LegalSection: Identifiable {
     let title: String
     let paragraphs: [String]
+    var links: [LegalLink] = []
+    var id: String { title }
+}
+
+/// A web page a legal section points to, such as another company's policy.
+struct LegalLink: Identifiable {
+    let title: String
+    let url: URL
     var id: String { title }
 }
 
@@ -156,6 +192,11 @@ struct LegalPage: View {
                             .font(Theme.body)
                             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(section.links) { link in
+                        Link(link.title, destination: link.url)
+                            .font(Theme.body)
+                            .foregroundStyle(Theme.accent.resolve(scheme))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

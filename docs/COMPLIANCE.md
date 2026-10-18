@@ -27,6 +27,7 @@ mostly about saying so clearly and filling in the App Store forms that match.
 | Children's privacy (COPPA, GDPR Art. 8, UK Children's Code) | US, EU, UK | Age entry starts at 13 (`UserProfile.ageRange`), nothing is collected, policy says the app is not made for under-13s |
 | HealthKit rules (Guideline 5.1.3) | All markets | Read-only, opt-in, not stored, not in iCloud, not used for ads; purpose string in the Info.plist build settings |
 | Purpose strings for every permission | All markets | Camera, microphone, photo add, Face ID, Health are set in `project.pbxproj` |
+| YouTube API Services rules (Developer Policies III.A) | All markets | Privacy policy says the app uses YouTube API Services, links Google's Privacy Policy, and mentions cookies and third-party content; the terms say playing a video means agreeing to YouTube's Terms of Service and link them; nothing loads before the user taps play |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | All markets | No tracking, no collected data types, UserDefaults reason CA92.1. No other required-reason APIs are used (checked for file timestamps, disk space, boot time, keyboards) |
 | Not a medical device (EU MDR, UK MDR, US FDA general wellness) | EU, UK, US | Copy describes suggestions and estimates, says it is not medical advice, and makes no diagnosis or treatment claims (`LimitationsNotice`, onboarding, policy). Keep new copy that way |
 | Third-party content credit | All markets | RepDB credit in each form guide and the README, licence in `Resources/ExerciseGuides/LICENSE-DATA.md` |
@@ -50,9 +51,17 @@ mostly about saying so clearly and filling in the App Store forms that match.
    which means your name, address, phone number, and email are shown on the EU
    App Store page. If you don't want your home address shown, use a business
    address or a virtual office before declaring.
-4. **Fill in App Privacy as "Data Not Collected".** App Store Connect > App
-   Privacy. That matches the empty `NSPrivacyCollectedDataTypes` in the manifest.
-   Apple processes tip purchases, which you don't declare as your own collection.
+4. **Fill in App Privacy.** App Store Connect > App Privacy. BodVod itself
+   collects nothing, but Apple counts data that a third party collects through
+   your app, and the embedded YouTube player sends Google the viewer's IP address,
+   device details and viewing activity once a video is played. So "Data Not
+   Collected" no longer fits. Declare **Identifiers > Device ID** and **Usage Data >
+   Product Interaction**, both *not linked* to the user, for **App Functionality**.
+   Whether to also tick **Third-Party Advertising** (YouTube can show ads on some
+   embedded videos) is your call; ticking it is the cautious answer, but it can
+   also mean Apple expects an App Tracking Transparency prompt, so check Apple's
+   current guidance before choosing. Apple processes tip purchases, which you don't
+   declare as your own collection.
 5. **Answer the age rating questions.** Apple's ratings now include 13+, 16+ and
    18+. Answer "no" to the content questions that don't apply and mention that the
    app includes health and fitness topics and in-app purchases. A 13+ rating
@@ -86,7 +95,10 @@ mostly about saying so clearly and filling in the App Store forms that match.
 - **EU or UK representative (GDPR Art. 27):** only needed when processing EU or UK
   residents' personal data, which the developer doesn't do.
 - **Cookie or consent banner (ePrivacy):** the app stores nothing beyond what it
-  needs to work and reads Apple Health only with the system permission.
+  needs to work and reads Apple Health only with the system permission. YouTube's
+  player sets its own cookies, so it stays unloaded until the user taps play, with
+  a line next to the button saying the video comes from YouTube and linking
+  Google's Privacy Policy. That tap is the consent, so no separate banner is needed.
 - **European Accessibility Act:** microenterprises (under 10 people and €2 million
   turnover) are exempt from its service duties. The app already has accessibility
   labels on its controls and pictures, and that's worth keeping up.

@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective October 16, 2026
+Effective October 18, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -11,8 +11,9 @@ together.
 BodVod is a workout tracker made by Mohd Talha, an individual developer. It has no
 account and no server. Your workouts, profile, and settings stay on your phone, and
 nothing is sent to BodVod or to anyone else. The app has no analytics, advertising,
-or tracking, and does not access contacts or location. The developer cannot see
-your data.
+or tracking of its own, and does not access contacts or location. The developer
+cannot see your data. The one time BodVod goes online for content is when you choose
+to play an exercise video, which comes from YouTube.
 
 ## Data stored on your device
 
@@ -34,6 +35,19 @@ them in exports, send them anywhere, or write anything to Apple Health. It keeps
 only whether the setting is on and the identifiers of workouts you have already
 answered about on the Today screen. You can remove BodVod's access at any time in
 the Health app under Sharing, then Apps.
+
+## Exercise videos from YouTube
+
+Some form guides offer a video from YouTube. BodVod uses YouTube API Services to
+show it. Nothing is loaded from YouTube until you tap to play. When you do, the
+video is streamed from YouTube in its own player inside the app, and YouTube
+(Google) receives the information any embedded video sends, such as your IP address,
+device and browser details, and what you watch. YouTube may place or read cookies or
+similar technology on your device, and may show content or ads from third parties.
+Google handles this under its own privacy policy, not BodVod's:
+<https://policies.google.com/privacy>. BodVod doesn't send your workouts, profile, or
+health readings to YouTube, and doesn't receive anything back about you. If you
+don't play videos, YouTube is never contacted.
 
 ## On-device suggestions
 
@@ -100,8 +114,9 @@ for, correct, or erase.
 **European Economic Area, United Kingdom, and Switzerland.** Your data is handled
 on your own device and under your control. BodVod reads Apple Health only after you
 turn it on and allow it, and you can withdraw that at any time in the Health app or
-in Settings. You can contact the developer with questions, and you have the right
-to complain to your local data protection authority.
+in Settings. Playing a YouTube video is also your choice, and Google is responsible
+for what it receives when you do. You can contact the developer with questions, and
+you have the right to complain to your local data protection authority.
 
 **United States.** BodVod does not sell or share personal information, does not use
 it for targeted advertising or profiling, and does not collect, share, or sell
@@ -110,7 +125,8 @@ Data Act or Nevada's consumer health data law. Health-related information you en
 or allow BodVod to read stays on your phone.
 
 **Other countries.** The same applies wherever you use BodVod: nothing is collected
-by the developer, and your data stays on your device.
+by the developer, and your data stays on your device. Playing a YouTube video works
+the same way everywhere, as described above.
 
 ## Children
 

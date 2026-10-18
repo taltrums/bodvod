@@ -356,6 +356,8 @@ public struct SettingsView: View {
                 SettingsRowDivider()
                 row("Privacy policy", symbolName: "hand.raised") { PrivacyPolicyView() }
                 SettingsRowDivider()
+                row("Terms of use", symbolName: "doc.text") { TermsOfUseView() }
+                SettingsRowDivider()
                 row("About this build", symbolName: "info.circle") { aboutGroup }
             }
         }

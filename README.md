@@ -247,6 +247,7 @@ in your browser; the app does not fetch media or make network requests. See
 [docs/SECURITY.md](docs/SECURITY.md) for the precise wording of what that does and does not mean.
 
 The privacy policy is in Settings > App > Privacy policy and in [PRIVACY.md](PRIVACY.md).
+The terms of use are in Settings > App > Terms of use and in [TERMS.md](TERMS.md).
 What the app needs for the EU, UK, US and other App Store markets, and what is left to
 do in App Store Connect, is in [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 

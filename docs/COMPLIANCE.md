@@ -20,6 +20,7 @@ mostly about saying so clearly and filling in the App Store forms that match.
 | Requirement | Where it applies | How BodVod meets it |
 |---|---|---|
 | Privacy policy inside the app (App Store Guideline 5.1.1(i)) | All markets | Settings > App > Privacy policy (`PrivacyPolicyView.swift`), same text as `PRIVACY.md` |
+| Terms of use alongside Apple's standard licence | All markets | Settings > App > Terms of use (`TermsOfUseView.swift`), same text as `TERMS.md`: health and safety, tips, liability that keeps local consumer rights |
 | Say who is responsible and how to reach them (GDPR Art. 13, UK GDPR) | EU/EEA, UK | Policy names Mohd Talha and points to the App Store support link |
 | Explain user rights and the right to complain | EU/EEA, UK | "Your rights" section |
 | "We don't sell or share" and consumer health data statement | US states (California, Washington, Nevada, Connecticut and others) | "Your rights" section |
@@ -38,6 +39,9 @@ mostly about saying so clearly and filling in the App Store forms that match.
    same text somewhere public (a GitHub Pages site from a public repo, a Notion
    page, or your own site) and put that address in App Store Connect > App
    Information > Privacy Policy URL.
+   Publish `TERMS.md` next to it. Keep Apple's standard licence selected under
+   App Information > License Agreement (the default), and add a link to the terms
+   at the end of the App Store description.
 2. **Set a public support URL with a contact email.** The policy and the EU trader
    rules both point people there. GitHub issues on a private repo won't work.
 3. **Declare trader status for the EU (Digital Services Act).** App Store Connect >

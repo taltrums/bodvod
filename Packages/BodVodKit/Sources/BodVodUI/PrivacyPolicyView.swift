@@ -6,25 +6,17 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    @Environment(\.colorScheme) private var scheme
-
     static let effectiveDate = "October 16, 2026"
 
-    private struct PolicySection: Identifiable {
-        let title: String
-        let paragraphs: [String]
-        var id: String { title }
-    }
-
-    private let sections: [PolicySection] = [
-        PolicySection(title: "The short version", paragraphs: [
+    private let sections: [LegalSection] = [
+        LegalSection(title: "The short version", paragraphs: [
             "BodVod is a workout tracker made by Mohd Talha, an individual developer. "
                 + "It has no account and no server. Your workouts, profile, and settings "
                 + "stay on your phone, and nothing is sent to BodVod or to anyone else. "
                 + "The app has no analytics, advertising, or tracking, and does not "
                 + "access contacts or location. The developer cannot see your data.",
         ]),
-        PolicySection(title: "Data stored on your device", paragraphs: [
+        LegalSection(title: "Data stored on your device", paragraphs: [
             "BodVod stores workout sessions, routines, exercise settings, check-ins, "
                 + "notes, profile answers, and app settings in the app's own storage on "
                 + "your phone. Profile answers include your age, gender, bodyweight, "
@@ -34,7 +26,7 @@ struct PrivacyPolicyView: View {
                 + "set starting weights. iOS encrypts this storage while the phone is "
                 + "locked.",
         ]),
-        PolicySection(title: "Apple Health", paragraphs: [
+        LegalSection(title: "Apple Health", paragraphs: [
             "Apple Health is optional and off until you turn it on in Settings. When "
                 + "it is on, BodVod reads sleep, heart rate variability, resting heart "
                 + "rate, and workouts from Apple Health on your device, including what "
@@ -46,18 +38,18 @@ struct PrivacyPolicyView: View {
                 + "you have already answered about on the Today screen. You can remove "
                 + "BodVod's access at any time in the Health app under Sharing, then Apps.",
         ]),
-        PolicySection(title: "On-device suggestions", paragraphs: [
+        LegalSection(title: "On-device suggestions", paragraphs: [
             "On iPhones with Apple Intelligence turned on, BodVod can ask Apple's "
                 + "on-device model to choose between a few exercises. It gives the model "
                 + "your goal, experience, age range, today's check-in and note, and "
                 + "recent exercises. Your gender and bodyweight are not given to it. "
                 + "This runs on the phone, and BodVod sends none of it anywhere.",
         ]),
-        PolicySection(title: "Notifications", paragraphs: [
+        LegalSection(title: "Notifications", paragraphs: [
             "Rest timer alerts, and workout reminders if you turn them on, are "
                 + "scheduled on the phone. Nothing about them is sent anywhere.",
         ]),
-        PolicySection(title: "Camera, photos, and sharing a workout", paragraphs: [
+        LegalSection(title: "Camera, photos, and sharing a workout", paragraphs: [
             "Sharing a workout is optional. The share card or video is made on the "
                 + "device and shows workout facts only: the exercises, sets, volume, "
                 + "time, and records, never your bodyweight, readiness, or notes. It "
@@ -70,7 +62,7 @@ struct PrivacyPolicyView: View {
                 + "copies are removed when the next share begins or when you delete "
                 + "your data.",
         ]),
-        PolicySection(title: "Tips", paragraphs: [
+        LegalSection(title: "Tips", paragraphs: [
             "The tip jar is optional. Opening it asks the App Store for the tips' "
                 + "prices, and leaving a tip is a normal App Store purchase made with "
                 + "your Apple Account; Apple's privacy policy applies to it. BodVod sees "
@@ -78,21 +70,21 @@ struct PrivacyPolicyView: View {
                 + "one-time offer after a workout is timed on your phone from the "
                 + "install date and your workout count.",
         ]),
-        PolicySection(title: "Backups, exports, and files", paragraphs: [
+        LegalSection(title: "Backups, exports, and files", paragraphs: [
             "BodVod does not sync your data to a BodVod cloud service. Your device's "
                 + "own iCloud or computer backup may include app data; that is "
                 + "controlled by your device settings and Apple. Import and export "
                 + "happen only when you choose a file or destination, and you choose "
                 + "where an export goes.",
         ]),
-        PolicySection(title: "Retention and deletion", paragraphs: [
+        LegalSection(title: "Retention and deletion", paragraphs: [
             "Your data stays on the device until you delete it or remove BodVod. "
                 + "Settings can delete every saved workout and routine; it asks first, "
                 + "and your settings stay. Deleting the app removes everything BodVod "
                 + "stored on the phone. Data in a device backup may remain there "
                 + "according to your backup provider's settings.",
         ]),
-        PolicySection(title: "Your rights", paragraphs: [
+        LegalSection(title: "Your rights", paragraphs: [
             "You can see, change, export, and delete your data in the app at any time. "
                 + "Because the developer does not receive any of it, there is no copy "
                 + "held elsewhere to ask for, correct, or erase.",
@@ -110,18 +102,18 @@ struct PrivacyPolicyView: View {
             "Other countries: the same applies wherever you use BodVod. Nothing is "
                 + "collected by the developer, and your data stays on your device.",
         ]),
-        PolicySection(title: "Children", paragraphs: [
+        LegalSection(title: "Children", paragraphs: [
             "BodVod is not made for children under 13. It does not collect personal "
                 + "information from anyone. The age you give is used on the phone to "
                 + "choose suitable exercises.",
         ]),
-        PolicySection(title: "Health information", paragraphs: [
+        LegalSection(title: "Health information", paragraphs: [
             "BodVod suggests workouts and estimates recovery from what you log. It is "
                 + "not a medical device and is not medical advice. Training carries a "
                 + "risk of injury, so speak to a qualified professional if you have a "
                 + "health condition or are unsure whether an exercise suits you.",
         ]),
-        PolicySection(title: "Changes and contact", paragraphs: [
+        LegalSection(title: "Changes and contact", paragraphs: [
             "If this policy changes, the new version will appear here with a new "
                 + "effective date. For privacy questions, contact Mohd Talha through "
                 + "the support link on BodVod's App Store page.",
@@ -129,8 +121,27 @@ struct PrivacyPolicyView: View {
     ]
 
     var body: some View {
+        LegalPage(effectiveDate: Self.effectiveDate, sections: sections)
+    }
+}
+
+/// One headed section of the privacy policy or the terms of use.
+struct LegalSection: Identifiable {
+    let title: String
+    let paragraphs: [String]
+    var id: String { title }
+}
+
+/// A legal text shown as plain cards, one per section, readable offline.
+struct LegalPage: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let effectiveDate: String
+    let sections: [LegalSection]
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Theme.gutter) {
-            Text("Effective \(Self.effectiveDate)")
+            Text("Effective \(effectiveDate)")
                 .font(.caption)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
 

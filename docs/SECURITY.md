@@ -30,7 +30,7 @@ security work from drifting into theatre.
 | Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB and sidecars at `completeUnlessOpen` ✅ |
 | Workout history | Read from a backup file left in iCloud Drive or email | Yes | `.bodvod` backups sealed with AES-GCM ✅ |
 | Everything | Third-party SDK exfiltration | **Eliminated** | Zero external dependencies ✅ |
-| Everything | Network interception | **Eliminated** | No networking code exists ✅ |
+| Everything | Network interception | **Eliminated** for app data | No networking code sends app data; the only web content is YouTube's player, loaded on a tap ✅ |
 | App integrity | Malicious import file | Yes | Size checked before reading, schema version before decoding, full validation before any write ✅ |
 | Backup key | Key lost, data unrecoverable | Yes — the most likely *real* failure | Displayable recovery key with a typo-catching checksum ✅ |
 | Workout history | Database silently damaged | Yes | `quick_check` on every open; refused and left untouched ✅ |
@@ -48,7 +48,8 @@ Stated so the boundary is a decision rather than an oversight:
   and `VACUUM`s, which was measured to take recoverable records from 34-of-36 to zero.
   What remains out of scope is recovery from unlinked disk blocks or SSD
   wear-levelling spare area, which no application-level control can reach.
-- **Traffic analysis.** There is no traffic.
+- **Traffic analysis.** The app sends no traffic of its own. Watching a video demo
+  tells YouTube that this video was watched, from this IP address.
 
 ## Controls that are true today
 
@@ -61,9 +62,10 @@ all, so this is structurally enforced rather than merely observed.
 
 ### No networking
 
-✅ **The app makes no network requests.** No `URLSession`, no sockets, no analytics,
-no crash reporting, no remotely-fetched exercise images. Nothing is uploaded, and
-there is no code path that could upload anything.
+✅ **The app makes no network requests of its own.** No `URLSession`, no sockets, no
+analytics, no crash reporting, no remotely-fetched exercise images. Nothing is
+uploaded, and there is no code path that could upload anything. The one exception is
+the video demo below, which is YouTube's page, not a request the app makes.
 
 This is the single largest security property here, and it is nearly free: it follows
 from there being nothing to synchronise.
@@ -73,6 +75,16 @@ from there being nothing to synchronise.
 connect to the host, and sends nothing — no identifier, no training data. The host
 learns your IP because your *browser* requested a page, exactly as if you had typed
 the address. The destination is shown in the UI before you tap.
+
+⚠️ **Video demos load YouTube's player, and only once tapped.** Some exercise guides
+have a "Watch a video demo" card (`Sources/BodVodUI/ExerciseVideoDemo.swift`). The card
+is drawn locally with no thumbnail, so opening a guide contacts nobody. Tapping it
+loads YouTube's embedded player from `youtube-nocookie.com` in a web view with a
+non-persistent data store, so no cookies or storage outlive the sheet. YouTube then
+learns your IP, device details and which video you watched, under Google's privacy
+policy, which the card links to before the tap. The embed URL carries only the video
+id and standard player parameters; no workout, profile or health data goes in it, and
+links out of the player open in the system browser.
 
 ⚠️ **The tip jar talks to the App Store, through StoreKit, and only once opened.**
 Opening it (`Sources/BodVodUI/TipJar.swift`) asks Apple for the tips' local prices,
@@ -84,7 +96,7 @@ closed. The one-time prompt is decided on the device from the install date and t
 number of saved workouts, and that decision goes nowhere.
 
 The app bundles guide illustrations locally, so it does not fetch them. `grep` for
-`URLSession` still returns nothing. This is called out precisely because an earlier
+`URLSession` still returns nothing; `WKWebView` appears only in the video demo. This is called out precisely because an earlier
 version of this document claimed an absolute ("no networking code anywhere, and no
 plan to add any") and quietly stopped being true — the same failure this file has
 already had to correct twice.

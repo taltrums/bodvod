@@ -233,6 +233,7 @@ private struct ExercisePoseImages: View {
     @State private var mainImage: Image?
     @State private var isLoading: Bool
     private let note: String?
+    private let video: ExerciseGuideVideo?
 
     init(exercise: Exercise) {
         self.exercise = exercise
@@ -243,6 +244,11 @@ private struct ExercisePoseImages: View {
         _mainImage = State(initialValue: nil)
         _isLoading = State(initialValue: references != nil)
         note = references?.note
+        video = references?.video
+    }
+
+    private var hasPicture: Bool {
+        startImage != nil || peakImage != nil || mainImage != nil
     }
 
     var body: some View {
@@ -272,7 +278,7 @@ private struct ExercisePoseImages: View {
                     .padding(10)
                     .background(Theme.surfaceRaised.resolve(scheme))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
-            } else {
+            } else if video == nil {
                 VStack(spacing: 7) {
                     Image(systemName: "figure.strengthtraining.traditional")
                         .font(.system(size: 34))
@@ -296,12 +302,19 @@ private struct ExercisePoseImages: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Link(
-                "Exercise data by RepDB (repdb.co)",
-                destination: URL(string: "https://repdb.co")!
-            )
-            .font(.caption2)
-            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            if hasPicture {
+                Link(
+                    "Exercise data by RepDB (repdb.co)",
+                    destination: URL(string: "https://repdb.co")!
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            }
+
+            if let video {
+                ExerciseVideoDemo(video: video, exerciseName: exercise.name)
+                    .padding(.top, hasPicture ? 4 : 0)
+            }
         }
         .task(id: exercise.id) {
             startImage = nil
@@ -449,6 +462,8 @@ private struct ExerciseGuideImageReferences: Decodable, Sendable {
     let main: String?
     /// Shown under the picture when it is a close variant rather than this exact exercise.
     let note: String?
+    /// A YouTube demo, for exercises with no picture or one the stills can't show well.
+    let video: ExerciseGuideVideo?
 }
 
 private enum ExerciseGuideMedia {

@@ -184,7 +184,11 @@
   "arnold-press": {
     "start": "seated-db-press-start",
     "peak": "seated-db-press-peak",
-    "note": "Shown as a regular seated press. For the Arnold press, start with the dumbbells in front of your collarbones, palms facing you, and turn your palms forward as you press."
+    "note": "Shown as a regular seated press. For the Arnold press, start with the dumbbells in front of your collarbones, palms facing you, and turn your palms forward as you press.",
+    "video": {
+      "id": "Tux8PGVa9wQ",
+      "channel": "Max Euceda"
+    }
   },
   "machine-shoulder-press": {
     "start": "machine-shoulder-press-start",
@@ -241,14 +245,12 @@
     "peak": "dumbbell-reverse-fly-peak"
   },
   "cable-rear-delt-fly": {
-    "start": "dumbbell-reverse-fly-start",
-    "peak": "dumbbell-reverse-fly-peak",
-    "note": "Shown with dumbbells. With cables, your arms follow the same wide arc."
+    "start": "cable-reverse-fly-start",
+    "peak": "cable-reverse-fly-peak"
   },
   "reverse-pec-deck": {
-    "start": "dumbbell-reverse-fly-start",
-    "peak": "dumbbell-reverse-fly-peak",
-    "note": "Shown with dumbbells. On the machine, your arms follow the same wide arc."
+    "start": "machine-reverse-fly-start",
+    "peak": "machine-reverse-fly-peak"
   },
   "upright-row": {
     "start": "upright-row-start",
@@ -340,7 +342,7 @@
   "chest-dip": {
     "start": "dips-start",
     "peak": "dips-peak",
-    "note": "Shown upright. Lean your torso forward about 30\u00b0 to put the work on your chest."
+    "note": "Shown upright. Lean your torso forward about 30° to put the work on your chest."
   },
   "weighted-chest-dip": {
     "start": "weighted-dips-start",
@@ -404,7 +406,11 @@
   "zottman-curl": {
     "start": "bicep-curl-start",
     "peak": "bicep-curl-peak",
-    "note": "Shown as a plain curl. At the top, turn your palms down and lower slowly."
+    "note": "Shown as a plain curl. At the top, turn your palms down and lower slowly.",
+    "video": {
+      "id": "FSGDM9-dZ9w",
+      "channel": "Bodybuilding.com"
+    }
   },
   "reverse-curl": {
     "start": "ez-bar-reverse-curl-start",
@@ -427,9 +433,8 @@
     "peak": "db-skull-crusher-peak"
   },
   "overhead-cable-triceps-extension": {
-    "start": "overhead-tricep-extension-start",
-    "peak": "overhead-tricep-extension-peak",
-    "note": "Shown with a dumbbell. Facing away from the cable, your arms move the same way."
+    "start": "cable-overhead-tricep-extension-start",
+    "peak": "cable-overhead-tricep-extension-peak"
   },
   "dumbbell-overhead-triceps-extension": {
     "start": "overhead-tricep-extension-start",
@@ -453,8 +458,9 @@
     "peak": "diamond-push-ups-peak"
   },
   "dumbbell-triceps-kickback": {
-    "start": "tricep-kickback-start",
-    "peak": "tricep-kickback-peak"
+    "start": "one-arm-kettlebell-tricep-kickback-start",
+    "peak": "one-arm-kettlebell-tricep-kickback-peak",
+    "note": "Shown with a kettlebell. A dumbbell moves the same way."
   },
   "barbell-wrist-curl": {
     "start": "barbell-wrist-curl-start",
@@ -466,7 +472,11 @@
     "note": "Shown with dumbbells. A barbell moves the same way."
   },
   "farmers-carry": {
-    "main": "dumbbell-farmers-walk-main"
+    "main": "dumbbell-farmers-walk-main",
+    "video": {
+      "id": "NH7Xv-7NQNQ",
+      "channel": "Buff Dudes Workouts"
+    }
   },
   "pull-up": {
     "start": "pull-up-start",
@@ -529,9 +539,9 @@
     "peak": "wide-grip-seated-cable-row-peak"
   },
   "machine-row": {
-    "start": "chest-supported-smith-machine-row-start",
-    "peak": "chest-supported-smith-machine-row-peak",
-    "note": "Shown on a Smith machine. On a row machine, pull the handles back the same way."
+    "start": "chest-supported-machine-row-start",
+    "peak": "chest-supported-machine-row-peak",
+    "note": "Shown on a plate-loaded machine. A stack machine works the same way."
   },
   "t-bar-row": {
     "start": "t-bar-row-start",
@@ -567,7 +577,11 @@
   },
   "band-pull-apart": {
     "main": "band-pull-apart-peak",
-    "note": "Start with the band in front of your chest, then pull it apart to this position."
+    "note": "Start with the band in front of your chest, then pull it apart to this position.",
+    "video": {
+      "id": "bYsgk9SrJ48",
+      "channel": "Hinge Health"
+    }
   },
   "dead-hang": {
     "main": "dead-hang-main"
@@ -589,7 +603,11 @@
   },
   "hanging-leg-raise": {
     "main": "hanging-l-sit-main",
-    "note": "This is the top position. Start from a dead hang and raise your straight legs up to here."
+    "note": "This is the top position. Start from a dead hang and raise your straight legs up to here.",
+    "video": {
+      "id": "2n4UqRIJyk4",
+      "channel": "Gerardi Performance"
+    }
   },
   "hanging-knee-raise": {
     "start": "hanging-knee-raise-start",
@@ -629,7 +647,11 @@
     "peak": "dead-bug-peak"
   },
   "hollow-body-hold": {
-    "main": "hollow-body-hold-main"
+    "main": "hollow-body-hold-main",
+    "video": {
+      "id": "jLxtFNO0r50",
+      "channel": "Hinge Health"
+    }
   },
   "v-up": {
     "start": "v-ups-start",
@@ -648,7 +670,11 @@
     "peak": "mountain-climbers-peak"
   },
   "burpee": {
-    "main": "burpees-main"
+    "main": "burpees-main",
+    "video": {
+      "id": "G2hv_NYhM-A",
+      "channel": "BuiltLean"
+    }
   },
   "cable-pull-through": {
     "start": "cable-pull-through-start",
@@ -657,7 +683,11 @@
   "dumbbell-thruster": {
     "start": "thruster-start",
     "peak": "thruster-peak",
-    "note": "Shown with a barbell. Dumbbells at your shoulders move the same way."
+    "note": "Shown with a barbell. Dumbbells at your shoulders move the same way.",
+    "video": {
+      "id": "u3wKkZjE8QM",
+      "channel": "CrossFit"
+    }
   },
   "weighted-decline-sit-up": {
     "start": "decline-crunch-start",
@@ -673,5 +703,160 @@
     "start": "tricep-pushdown-start",
     "peak": "tricep-pushdown-peak",
     "note": "Shown on a cable. With the band anchored overhead, push down the same way."
+  },
+  "sled-push": {
+    "main": "sled-push-main",
+    "video": {
+      "id": "9XRRXaUpnLk",
+      "channel": "Mind Pump TV"
+    }
+  },
+  "landmine-row": {
+    "start": "t-bar-row-start",
+    "peak": "t-bar-row-peak",
+    "note": "Shown with both hands on a handle. Holding the end of the bar in one hand, row it along your side the same way.",
+    "video": {
+      "id": "eEA6JNbT5FY",
+      "channel": "Train With Sturm"
+    }
+  },
+  "dumbbell-squeeze-press": {
+    "start": "close-grip-db-bench-press-start",
+    "peak": "close-grip-db-bench-press-peak",
+    "note": "Keep the dumbbells pressed together the whole time, palms facing each other."
+  },
+  "bodyweight-reverse-lunge": {
+    "start": "bodyweight-reverse-lunge-start",
+    "peak": "bodyweight-reverse-lunge-peak"
+  },
+  "bodyweight-walking-lunge": {
+    "start": "walking-lunge-start",
+    "peak": "walking-lunge-peak",
+    "note": "Shown as one lunge. Step through into the next one instead of stepping back."
+  },
+  "lateral-lunge": {
+    "start": "side-lunge-start",
+    "peak": "side-lunge-peak"
+  },
+  "bodyweight-bulgarian-split-squat": {
+    "start": "bulgarian-split-squat-start",
+    "peak": "bulgarian-split-squat-peak",
+    "note": "Shown with dumbbells. Without them, move the same way."
+  },
+  "bench-step-up": {
+    "start": "step-ups-start",
+    "peak": "step-ups-peak",
+    "note": "Shown on a box. A sturdy bench works the same way."
+  },
+  "jump-squat": {
+    "start": "jump-squat-start",
+    "peak": "jump-squat-peak"
+  },
+  "single-leg-calf-raise": {
+    "start": "single-leg-calf-raise-start",
+    "peak": "single-leg-calf-raise-peak"
+  },
+  "bodyweight-single-leg-romanian-deadlift": {
+    "start": "single-leg-romanian-deadlift-peak",
+    "peak": "single-leg-romanian-deadlift-start",
+    "note": "Shown with dumbbells. Without them, let your arms hang or reach forward."
+  },
+  "knee-push-up": {
+    "start": "knee-push-ups-start",
+    "peak": "knee-push-ups-peak"
+  },
+  "wide-push-up": {
+    "start": "wide-grip-push-ups-start",
+    "peak": "wide-grip-push-ups-peak"
+  },
+  "archer-push-up": {
+    "start": "archer-push-ups-start",
+    "peak": "archer-push-ups-peak"
+  },
+  "low-bar-inverted-row": {
+    "start": "inverted-row-start",
+    "peak": "inverted-row-peak"
+  },
+  "flutter-kick": {
+    "start": "flutter-kicks-start",
+    "peak": "flutter-kicks-peak"
+  },
+  "bird-dog": {
+    "start": "bird-dog-start",
+    "peak": "bird-dog-peak"
+  },
+  "bodyweight-russian-twist": {
+    "start": "russian-twist-start",
+    "peak": "russian-twist-peak"
+  },
+  "toes-to-bar": {
+    "start": "hanging-pike-start",
+    "peak": "hanging-pike-peak"
+  },
+  "meadows-row": {
+    "video": {
+      "id": "G-jU1aPVhnY",
+      "channel": "mountaindog1"
+    }
+  },
+  "reverse-hyperextension": {
+    "video": {
+      "id": "8sTWygXSCfo",
+      "channel": "Mirafit"
+    }
+  },
+  "prone-t-raise": {
+    "video": {
+      "id": "vI6kwBrkKJQ",
+      "channel": "FitFx Training"
+    }
+  },
+  "prone-y-raise": {
+    "video": {
+      "id": "juoKsTqy77E",
+      "channel": "PhysioExercise"
+    }
+  },
+  "cable-low-to-high-fly": {
+    "video": {
+      "id": "KFl3Re5UbPo",
+      "channel": "Live Lean TV Daily Exercises"
+    }
+  },
+  "machine-incline-press": {
+    "video": {
+      "id": "VesHgJR14E8",
+      "channel": "Max Euceda"
+    }
+  },
+  "cable-woodchopper": {
+    "video": {
+      "id": "PCQCwP1Xy0g",
+      "channel": "TurnFit"
+    }
+  },
+  "copenhagen-plank": {
+    "video": {
+      "id": "tj8trAmxLe0",
+      "channel": "CrossFit Invictus"
+    }
+  },
+  "weighted-neck-flexion": {
+    "video": {
+      "id": "o78kjeBJUBQ",
+      "channel": "Live Lean TV Daily Exercises"
+    }
+  },
+  "weighted-neck-extension": {
+    "video": {
+      "id": "jg3Q7bkabu4",
+      "channel": "My PT Hub"
+    }
+  },
+  "single-leg-hip-thrust": {
+    "video": {
+      "id": "GqVK-IKtZaU",
+      "channel": "Pulse8 S&C"
+    }
   }
 }

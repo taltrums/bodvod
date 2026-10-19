@@ -34,7 +34,7 @@ public struct TodayView: View {
                     }) != true,
                        let sleepHours = model.todayVeryShortSleepHours
                     {
-                        HealthSleepRestPrompt(hours: sleepHours, model: model) {
+                        HealthSleepRestPrompt(model: model, hours: sleepHours) {
                             dismissedSleepRestSuggestionDay = Calendar.current.startOfDay(
                                 for: model.asOf
                             )

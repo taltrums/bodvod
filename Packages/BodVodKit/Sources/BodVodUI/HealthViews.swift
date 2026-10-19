@@ -284,7 +284,7 @@ struct HealthSleepRestPrompt: View {
             HStack(spacing: 6) {
                 Image(systemName: "moon.zzz.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.statusWarning.resolve(scheme))
+                    .foregroundStyle(Theme.statusWarning)
                 Text("Very short sleep")
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))

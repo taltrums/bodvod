@@ -62,6 +62,15 @@ public struct HealthSnapshot: Sendable, Hashable {
     /// How far back workouts are read. Anything older has faded from every
     /// recovery curve.
     public static let workoutLookbackDays = 7
+    /// Below this, Today asks whether you would rather make it a rest day. The
+    /// generated plan is already lighter; the prompt leaves the choice to you.
+    public static let veryShortSleepHours = 5.0
+
+    /// A usable sleep reading below which Today offers a rest day.
+    public var hasVeryShortSleep: Bool {
+        guard let sleepHours, sleepHours.isFinite, sleepHours > 0 else { return false }
+        return sleepHours < Self.veryShortSleepHours
+    }
 }
 
 /// A workout recorded by another app or device, as it shows up in Apple Health.
@@ -178,9 +187,9 @@ public struct HealthReadiness: Sendable, Hashable {
     /// Each reading that counted, in plain words: "5 h 40 min asleep".
     public let reasons: [String]
 
-    /// What the plan uses until you check in yourself: half the effect your own
-    /// answer would have. A reading is a guess about how you feel; you are the one
-    /// who knows.
+    /// The fatigue multiplier uses half the effect your own answer would have.
+    /// A reading is a guess about how you feel; you are the one who knows. Rough
+    /// readings also make the prescription lighter until you check in.
     public var fatigueMultiplier: Double {
         let full = ReadinessReport(day: Date(), feeling: feeling).fatigueMultiplier
         return 1 + (full - 1) * 0.5
@@ -188,6 +197,21 @@ public struct HealthReadiness: Sendable, Hashable {
 
     public var displayName: String {
         ReadinessReport(day: Date(), feeling: feeling).displayName
+    }
+
+    /// A lighter plan for a health-inferred rough day, including when training
+    /// history is too new for the fatigue multiplier to change exercise selection.
+    public var workingSetReduction: Int {
+        switch feeling {
+        case 1: 2
+        case 2: 1
+        default: 0
+        }
+    }
+
+    /// Keep a little more effort in reserve when Health suggests a rough day.
+    public var rirIncrease: Double {
+        feeling <= 2 ? 1 : 0
     }
 }
 

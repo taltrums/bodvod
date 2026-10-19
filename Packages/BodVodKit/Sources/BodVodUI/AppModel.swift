@@ -1398,7 +1398,9 @@ public final class AppModel {
     /// extra rep a rough or wrecked self-report adds. The rest timer compares logged
     /// sets against this.
     public var todaysTargetRIR: Double {
-        profile.goal.targetRIR + (profile.readiness(on: asOf)?.rirIncrease ?? 0)
+        profile.goal.targetRIR
+            + (profile.readiness(on: asOf)?.rirIncrease
+                ?? profile.healthReadiness(on: asOf)?.rirIncrease ?? 0)
     }
 
     /// Muscles below their minimum effective volume, worst deficit first. The

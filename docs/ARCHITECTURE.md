@@ -239,25 +239,29 @@ Unless Apple Health is turned on, the app reads **no health data at all**: no sl
 resting heart rate, no HRV, no medical history. So the fatigue model is an *inference*
 from what you lifted, and this is the main channel through which reality can contradict
 it. With Apple Health on, sleep, HRV and resting heart rate suggest an answer
-(`HealthSnapshot.readiness`), which applies at half strength until you check in, and
-workouts from other apps count toward recovery (`OutsideWorkoutKind`). Both are read
-by the UI layer and handed to the engine as plain values; `BodVodCore` still imports
-no HealthKit. A poor
-report multiplies accumulated fatigue by up to 1.6 before saturation — applied before
-rather than after, so the result stays inside 0…1 by construction and a bad morning
-cannot push an already-saturated axis past 1.
+(`HealthSnapshot.readiness`). Until you check in, its fatigue effect applies at half
+strength; when it suggests a rough day, the prescription also removes one or two
+working sets per exercise and leaves one more rep in reserve. Under five hours of
+recorded sleep, Today offers a rest day, with the lighter workout still available by
+choice. Workouts from other apps count toward recovery (`OutsideWorkoutKind`). These
+readings are handed to the engine as plain values; `BodVodCore` still imports no
+HealthKit. A poor report multiplies accumulated fatigue by up to 1.6 before saturation
+— applied before rather than after, so the result stays inside 0…1 by construction
+and a bad morning cannot push an already-saturated axis past 1.
 
 The range is deliberately narrow, because a self-report is noisy and one bad morning
-should shade the plan rather than rewrite it. A rough or wrecked report also changes the
-prescription directly: one or two fewer working sets per exercise (at least one kept)
-and **one more rep in reserve on every set**, so each set is easier as well as there
-being fewer of them. Fewer sets alone still asked for the same distance from failure
-on a morning you said you felt rough. **Declaring a rest day is separate**, and
+should shade the plan rather than rewrite it. A rough or wrecked self-report, or a
+rough Health inference before check-in, changes the prescription directly: one or two
+fewer working sets per exercise (at least one kept) and **one more rep in reserve on
+every set**, so each set is easier as well as there being fewer of them. Fewer sets
+alone still asked for the same distance from failure on a morning you said you felt
+rough. **Declaring a rest day is separate**, and
 the generator honours it outright instead of scoring around it — a generator that
 answered "here are eight exercises anyway" would be ignoring the one explicit
 instruction it was given.
 
-An absent report means *no information*, not bad news: the multiplier defaults to 1.0.
+Without a report or same-day Health reading, absence means *no information*, not bad
+news: the multiplier defaults to 1.0.
 
 One question rather than a wellness questionnaire, because eight sliders get filled in
 honestly for a week and then ignored — and the model would keep consuming stale input

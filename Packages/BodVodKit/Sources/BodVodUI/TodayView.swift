@@ -11,6 +11,9 @@ public struct TodayView: View {
     private let onOpenWorkout: () -> Void
     /// The exercise just ruled out from a plan card, kept for its Undo.
     @State private var justExcluded: Exercise?
+    /// The day someone chose to keep the lighter plan, so a new day's suggestion
+    /// can still appear if Today stays open overnight.
+    @State private var dismissedSleepRestSuggestionDay: Date?
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -26,6 +29,17 @@ public struct TodayView: View {
                         .font(Theme.caption.weight(.medium))
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     problems
+                    if dismissedSleepRestSuggestionDay.map({
+                        Calendar.current.isDate($0, inSameDayAs: model.asOf)
+                    }) != true,
+                       let sleepHours = model.todayVeryShortSleepHours
+                    {
+                        HealthSleepRestPrompt(hours: sleepHours, model: model) {
+                            dismissedSleepRestSuggestionDay = Calendar.current.startOfDay(
+                                for: model.asOf
+                            )
+                        }
+                    }
                     questPanel
                 }
                 if showsCharacter {

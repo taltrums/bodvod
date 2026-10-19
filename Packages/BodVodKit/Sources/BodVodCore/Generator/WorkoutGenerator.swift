@@ -376,6 +376,12 @@ public enum WorkoutGenerator {
         aiPreferredExerciseIDs: Set<String> = []
     ) -> GeneratedWorkout {
         let readiness = profile.readiness(on: date)
+        // A check-in is the user's answer and always wins. When there is no check-in,
+        // use today's Health inference for both exercise selection and prescriptions.
+        let healthReadiness = readiness == nil ? profile.healthReadiness(on: date) : nil
+        let workingSetReduction = readiness?.workingSetReduction
+            ?? healthReadiness?.workingSetReduction ?? 0
+        let rirIncrease = readiness?.rirIncrease ?? healthReadiness?.rirIncrease ?? 0
 
         // A declared rest day is honoured outright, not scored around.
         //
@@ -512,7 +518,9 @@ public enum WorkoutGenerator {
                     catalog: catalog, recovery: recovery, asOf: date
                 )
                 let prescription = readinessAdjusted(
-                    basePrescription, report: readiness
+                    basePrescription,
+                    workingSetReduction: workingSetReduction,
+                    rirIncrease: rirIncrease
                 )
 
                 // A narrow focus has nowhere else to spend the budget, so stop a
@@ -647,6 +655,16 @@ public enum WorkoutGenerator {
                     + (report.fatigueMultiplier > 1
                         ? "is built around what is freshest."
                         : "leans into how recovered you are.")
+            )
+        }
+
+        if let healthReadiness, healthReadiness.workingSetReduction > 0 {
+            let reasons = healthReadiness.reasons.joined(separator: ", ")
+            let sets = healthReadiness.workingSetReduction
+            notes.append(
+                "Apple Health suggests a \(healthReadiness.displayName.lowercased()) day "
+                    + "from \(reasons). Today's plan removes up to \(sets) working "
+                    + "set\(sets == 1 ? "" : "s") per lift and leaves one more rep in reserve."
             )
         }
 
@@ -857,13 +875,14 @@ public enum WorkoutGenerator {
     /// the plan without silently dropping an exercise.
     private static func readinessAdjusted(
         _ prescription: Prescription,
-        report: ReadinessReport?
+        workingSetReduction: Int,
+        rirIncrease: Double
     ) -> Prescription {
-        guard let report, report.workingSetReduction > 0 || report.rirIncrease > 0 else {
+        guard workingSetReduction > 0 || rirIncrease > 0 else {
             return prescription
         }
-        let sets = max(1, prescription.sets - report.workingSetReduction)
-        let targetRIR = prescription.targetRIR + report.rirIncrease
+        let sets = max(1, prescription.sets - workingSetReduction)
+        let targetRIR = prescription.targetRIR + rirIncrease
         guard sets != prescription.sets || targetRIR != prescription.targetRIR else {
             return prescription
         }

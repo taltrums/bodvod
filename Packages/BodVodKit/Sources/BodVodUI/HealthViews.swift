@@ -66,8 +66,13 @@ struct HealthSettings: View {
                     SettingsGroupTitle(title: "How it is used")
                     caption(
                         "Sleep, HRV and resting heart rate suggest an answer for the daily "
-                            + "check-in. Until you check in, the plan uses half of that "
-                            + "suggestion's effect. Your own answer always replaces it."
+                            + "check-in. Without a check-in, a rough health reading makes the "
+                            + "plan shorter and easier, while its fatigue estimate uses half "
+                            + "the suggested effect. Your own answer always replaces it."
+                    )
+                    caption(
+                        "Under five hours of recorded sleep, Today asks whether you would "
+                            + "prefer a rest day. You can keep the lighter plan instead."
                     )
                     caption(
                         "Runs, rides and other workouts that BodVod didn't log count toward "
@@ -264,6 +269,51 @@ struct HealthWorkoutPrompt: View {
                 + "skipped and fix any numbers before saving."
         }
         return found + next
+    }
+}
+
+/// Offers a rest day after a very short night, while keeping the final choice with the user.
+struct HealthSleepRestPrompt: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    let hours: Double
+    let onKeepLighter: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.statusWarning.resolve(scheme))
+                Text("Very short sleep")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            }
+            Text(
+                "Apple Health recorded only \(HealthSnapshot.duration(hours: hours)) "
+                    + "of sleep. Today's plan is lighter; would you like to make this a rest day?"
+            )
+            .font(Theme.caption)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button("Rest today") {
+                    Task {
+                        await model.recordReadiness(
+                            feeling: model.todayHealthReadiness?.feeling ?? 1,
+                            isRestDay: true
+                        )
+                    }
+                }
+                .buttonStyle(.primaryCompact)
+
+                Button("Keep the lighter plan", action: onKeepLighter)
+                    .buttonStyle(.secondary)
+            }
+        }
+        .card(padding: 12)
+        .accessibilityElement(children: .contain)
     }
 }
 

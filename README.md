@@ -20,7 +20,7 @@ What's here:
 
 - A dependency-free Swift package that compiles and runs today
 - 21 muscles, 47 equipment types, 31 movement patterns
-- A 177-exercise catalog, hand-tagged with muscle contributions, equipment
+- A 193-exercise catalog, hand-tagged with muscle contributions, equipment
   requirements, movement pattern, skill level, and coaching cues
 - e1RM estimation blending three formulas with a confidence band, and plate
   maths that never prescribes a weight you cannot load
@@ -211,7 +211,7 @@ exercise is hand-tagged: name, pattern, mechanics, load style, equipment, muscle
 contributions, skill, cues. Systemic cost, stimulus-to-fatigue ratio, joint
 stress, default rest, and suitable rep range are all derived from pattern +
 mechanics + load style, with optional per-exercise overrides. Hand-tagging five
-more axes across 177 exercises would have guaranteed inconsistency; deriving them
+more axes across 193 exercises would have guaranteed inconsistency; deriving them
 means every barbell hinge is treated alike unless there is a stated reason not to.
 
 **The catalog is validated mechanically.** Hand-authored training data fails

@@ -230,7 +230,7 @@ struct EquipmentSettings: View {
     private static let custom = "custom"
 
     var body: some View {
-        let preset = EquipmentPreset.matching(gear.available)
+        let preset = model.profile.usualPlace
         let available = model.catalog.exercises(permittedBy: model.profile).count
 
         VStack(alignment: .leading, spacing: 8) {
@@ -245,7 +245,7 @@ struct EquipmentSettings: View {
                     get: { preset?.rawValue ?? Self.custom },
                     set: { choice in
                         if let chosen = EquipmentPreset(rawValue: choice) {
-                            model.setAvailableEquipment(chosen.equipment)
+                            model.setPlace(chosen)
                         } else {
                             showsEverything = true
                         }

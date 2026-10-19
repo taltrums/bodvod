@@ -80,7 +80,7 @@ Systemic cost, stimulus-to-fatigue ratio, joint stress, default rest, and suitab
 rep range are **derived** from pattern + mechanics + load style, with optional
 per-exercise overrides.
 
-Hand-tagging five more axes across 177 exercises would have guaranteed
+Hand-tagging five more axes across 193 exercises would have guaranteed
 inconsistency — two barbell hinges would end up with different joint-stress
 numbers for no reason. Deriving them means every barbell hinge is treated alike
 unless there is a stated reason not to, and the reason appears in the JSON as an

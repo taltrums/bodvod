@@ -1,7 +1,7 @@
 import BodVodCore
 import SwiftUI
 
-/// The exercise library: 177 hand-tagged movements, searchable and filtered by
+/// The exercise library: 193 hand-tagged movements, searchable and filtered by
 /// what you actually own.
 public struct CatalogView: View {
     @Environment(\.colorScheme) private var scheme

@@ -1,16 +1,24 @@
 import Foundation
 
-/// The quick choices in Settings → Equipment. Anything else is "Custom".
-public enum EquipmentPreset: String, CaseIterable, Sendable, Hashable {
+/// The quick choices for where you train, in onboarding, Settings → Equipment, and
+/// Today's "Where today". Each stands for the equipment usually found there. Anything
+/// else is "Custom".
+///
+/// Raw values are saved in the profile. Never rename; add new cases instead.
+public enum EquipmentPreset: String, CaseIterable, Codable, Sendable, Hashable {
     case fullGym = "full_gym"
     case homeGym = "home_gym"
     case bodyweight
+    case park
+    case beach
 
     public var displayName: String {
         switch self {
         case .fullGym: "Full gym"
         case .homeGym: "Home gym"
         case .bodyweight: "Bodyweight only"
+        case .park: "Park"
+        case .beach: "Beach"
         }
     }
 
@@ -19,6 +27,8 @@ public enum EquipmentPreset: String, CaseIterable, Sendable, Hashable {
         case .fullGym: "Everything a commercial gym has, machines included"
         case .homeGym: "Dumbbells, a bench, a pull-up bar, bands, and a kettlebell"
         case .bodyweight: "Nothing but you and the floor"
+        case .park: "Pull-up and dip bars, a bench, and a step, as many parks have"
+        case .beach: "Nothing but you and the sand"
         }
     }
 
@@ -27,10 +37,14 @@ public enum EquipmentPreset: String, CaseIterable, Sendable, Hashable {
         case .fullGym: Equipment.fullGym
         case .homeGym: Equipment.homeGym
         case .bodyweight: Equipment.bodyweightOnly
+        case .park: Equipment.park
+        case .beach: Equipment.bodyweightOnly
         }
     }
 
-    /// The preset whose equipment is exactly `available`, or `nil` for a custom set.
+    /// The first preset whose equipment is exactly `available`, or `nil` for a custom
+    /// set. The beach has the same equipment as bodyweight only, so equipment alone
+    /// reads as bodyweight only; ``UserProfile/usualPlace`` keeps which was picked.
     ///
     /// "No equipment" is ignored on both sides: it is what bodyweight exercises
     /// require, so it is always available whether or not a stored set lists it.

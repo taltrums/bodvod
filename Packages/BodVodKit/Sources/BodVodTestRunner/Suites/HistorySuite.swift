@@ -195,13 +195,17 @@ let historySuite = TestSuite(
         // MARK: - Equipment
 
         TestCase("each quick setup is recognised, and anything else is custom") { t in
-            for preset in EquipmentPreset.allCases {
+            // The beach has the same equipment as bodyweight only, so equipment alone
+            // reads as bodyweight only; the profile keeps which one was picked.
+            for preset in EquipmentPreset.allCases where preset != .beach {
                 t.expectEqual(EquipmentPreset.matching(preset.equipment), preset, preset.displayName)
                 t.expectEqual(
                     EquipmentPreset.matching(preset.equipment.subtracting([.none])), preset,
                     "\(preset.displayName) without \"no equipment\" listed"
                 )
             }
+            t.expectEqual(EquipmentPreset.matching(EquipmentPreset.beach.equipment), .bodyweight,
+                          "the beach's equipment alone reads as bodyweight only")
             t.expectEqual(
                 EquipmentPreset.matching(Equipment.homeGym.union([.barbell])), nil,
                 "a home gym with a barbell is custom"

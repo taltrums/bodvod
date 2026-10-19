@@ -33,6 +33,9 @@ public struct TodayView: View {
                 }
                 HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 ReadinessRow(model: model)
+                if model.activeSession == nil {
+                    placePicker
+                }
                 focusPicker
                 plan
                 moreLinks
@@ -154,6 +157,7 @@ public struct TodayView: View {
     private var questSummary: some View {
         let sets = model.plan.reduce(0) { $0 + $1.prescription.sets }
         let minutes = model.generated.map { Int($0.estimatedMinutes.rounded()) }
+        let place: String = model.todaysPlace.map { "\($0.displayName) · " } ?? ""
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(model.plan.count)")
@@ -173,12 +177,51 @@ public struct TodayView: View {
             }
             Text(
                 "\(sets) working sets · "
+                    + place
                     + (model.focus == .auto ? "Auto focus" : model.focus.displayName)
             )
             .font(Theme.body)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Place
+
+    /// Where today's workout happens. Your usual place comes first; any other is just
+    /// for today, and the plan is made from what is usually there.
+    private var placePicker: some View {
+        let usual = model.profile.usualPlace
+        let today = model.todaysPlace
+        let others = EquipmentPreset.allCases.filter { $0 != usual }
+        let subtitle = today.map { "Just for today. \($0.summary)." }
+            ?? "Your usual place. Training somewhere else today? Pick it."
+
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "Where today", subtitle: subtitle)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    placeButton(usual?.displayName ?? "My equipment", isSelected: today == nil) {
+                        model.todaysPlace = nil
+                    }
+                    ForEach(others, id: \.self) { place in
+                        placeButton(place.displayName, isSelected: today == place) {
+                            model.todaysPlace = place
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .sensoryFeedback(.selection, trigger: today)
+        }
+    }
+
+    private func placeButton(
+        _ title: String, isSelected: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(title, action: action)
+            .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: Focus

@@ -2,7 +2,7 @@ import BodVodCore
 import Foundation
 
 // Small helpers around a workout: plate loading, your own exercise notes, workout
-// reminders, and the bodyweight log.
+// reminders, the bodyweight log, and where you train.
 
 private let extrasNow = Date(timeIntervalSince1970: 1_750_000_000)
 
@@ -100,6 +100,77 @@ let extrasSuite = TestSuite(
                 UserProfile.self, from: try JSONEncoder().encode(profile)
             )
             t.expectEqual(restored.bodyweightLog, profile.bodyweightLog, "saved")
+        },
+
+        TestCase("a picked place is kept, even when its equipment matches another") { t in
+            var profile = UserProfile()
+            t.expectEqual(profile.usualPlace, .fullGym, "a new profile trains at a full gym")
+
+            profile.setPlace(.beach)
+            t.expectEqual(profile.usualPlace, .beach, "the beach, not bodyweight only")
+            t.expectEqual(profile.equipment.available, Equipment.bodyweightOnly, "no equipment")
+            let restored = try JSONDecoder().decode(
+                UserProfile.self, from: try JSONEncoder().encode(profile)
+            )
+            t.expectEqual(restored.usualPlace, .beach, "saved")
+
+            profile.setAvailableEquipment([.none, .dumbbell])
+            t.expectEqual(profile.usualPlace, nil, "changed equipment is custom, not the beach")
+
+            profile.setPlace(.park)
+            t.expectEqual(profile.usualPlace, .park, "the park")
+            t.expect(profile.equipment.available.contains(.pullUpBar), "with its bars")
+
+            let answers = OnboardingAnswers(equipment: .beach)
+            t.expectEqual(
+                answers.applied(to: UserProfile(), on: extrasNow).usualPlace, .beach,
+                "picked in the first-launch questions"
+            )
+        },
+
+        TestCase("profiles saved before places existed read as before") { t in
+            let old = Data(#"{"goal":"strength"}"#.utf8)
+            let profile = try JSONDecoder().decode(UserProfile.self, from: old)
+            t.expectEqual(profile.trainingPlace, nil, "no place picked")
+            t.expectEqual(profile.usualPlace, .fullGym, "read from the equipment")
+        },
+
+        TestCase("a workout somewhere else today uses only what is there") { t in
+            let catalog = ExerciseCatalog.bundled
+            let gym = UserProfile(bodyweightKg: 75)
+            t.expectEqual(gym.training(at: nil), gym, "no place keeps your own")
+            t.expectEqual(gym.training(at: .fullGym), gym, "nor does your usual place")
+
+            for place in [EquipmentPreset.park, .beach] {
+                let away = gym.training(at: place)
+                t.expectEqual(away.goal, gym.goal, "\(place.displayName): the rest is yours")
+                let picks = WorkoutGenerator.generate(
+                    profile: away, history: [], catalog: catalog, asOf: extrasNow
+                ).picks
+                t.expect(!picks.isEmpty, "\(place.displayName): still a workout")
+                for pick in picks {
+                    t.expect(
+                        pick.exercise.equipment.isSubset(of: place.equipment),
+                        "\(place.displayName): \(pick.exercise.name) needs only what is there"
+                    )
+                }
+            }
+        },
+
+        TestCase("the park and the beach have lifts for every part of a workout") { t in
+            let catalog = ExerciseCatalog.bundled
+            func patterns(_ place: EquipmentPreset) -> Set<MovementPattern> {
+                Set(catalog.exercises(availableWith: place.equipment).map(\.pattern))
+            }
+            for pattern in [MovementPattern.squat, .lunge, .singleLegHinge, .ankleExtension,
+                            .horizontalPush, .spinalFlexion, .rotation] {
+                t.expect(patterns(.beach).contains(pattern),
+                         "the beach has \(pattern.displayName)")
+            }
+            for pattern in [MovementPattern.horizontalPull, .verticalPull, .lunge] {
+                t.expect(patterns(.park).contains(pattern),
+                         "the park has \(pattern.displayName)")
+            }
         },
     ]
 )

@@ -829,6 +829,178 @@
         "execution": "Step sideways keeping constant band tension, without letting the knees cave.",
         "mistake": "Letting the feet drag together between steps, which releases the tension."
       }
+    },
+    {
+      "id": "bodyweight-reverse-lunge",
+      "name": "Bodyweight Reverse Lunge",
+      "aliases": ["reverse lunge no weight"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "glutes", "fraction": 1.0, "role": "primary"},
+        {"muscle": "quads", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.45, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.25, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand tall, feet hip-width, hands on your hips or in front of you.",
+        "execution": "Step back and lower the back knee toward the ground, then push through the front foot to stand.",
+        "mistake": "Stepping too short, so the front knee shoots forward and the hips never sit down."
+      }
+    },
+    {
+      "id": "bodyweight-walking-lunge",
+      "name": "Bodyweight Walking Lunge",
+      "aliases": ["walking lunge"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "adductors", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Find a clear stretch of ground, like a path or the firm sand near the water.",
+        "execution": "Step forward into a lunge, lower the back knee close to the ground, then bring the back foot through into the next step.",
+        "mistake": "Rushing the steps so the torso pitches forward and the back knee never gets low."
+      }
+    },
+    {
+      "id": "lateral-lunge",
+      "name": "Lateral Lunge",
+      "aliases": ["side lunge"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.7, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.6, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Stand with the feet about twice shoulder-width, toes forward.",
+        "execution": "Sit back into one hip, bending that knee while the other leg stays straight, then push back to the middle.",
+        "mistake": "Letting the bent knee cave inward instead of tracking over the toes."
+      }
+    },
+    {
+      "id": "bodyweight-bulgarian-split-squat",
+      "name": "Bodyweight Bulgarian Split Squat",
+      "aliases": ["rear foot elevated split squat"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["flat_bench"],
+      "isUnilateral": true,
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "adductors", "fraction": 0.35, "role": "secondary"},
+        {"muscle": "abs", "fraction": 0.25, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Back foot on a bench behind you, front foot far enough out that the shin stays fairly upright.",
+        "execution": "Lower straight down until the back knee is near the ground, then drive up through the front foot.",
+        "mistake": "Standing too close to the bench, which pushes the front knee far forward and cuts the depth."
+      }
+    },
+    {
+      "id": "bench-step-up",
+      "name": "Bench Step-Up",
+      "aliases": ["bodyweight step up"],
+      "pattern": "lunge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["flat_bench"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "hamstrings", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Face a sturdy bench and put one whole foot on it.",
+        "execution": "Stand up onto the bench through the top leg, then lower back down slowly.",
+        "mistake": "Pushing off the bottom foot so the top leg does little of the work."
+      }
+    },
+    {
+      "id": "jump-squat",
+      "name": "Jump Squat",
+      "aliases": ["squat jump"],
+      "pattern": "squat",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "skill": "intermediate",
+      "restSeconds": 90,
+      "contributions": [
+        {"muscle": "quads", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.6, "role": "primary"},
+        {"muscle": "calves", "fraction": 0.4, "role": "secondary"},
+        {"muscle": "hamstrings", "fraction": 0.3, "role": "secondary"}
+      ],
+      "cues": {
+        "setup": "Feet shoulder-width, arms ready to swing.",
+        "execution": "Squat to about parallel, then jump straight up and land softly back into the next squat.",
+        "mistake": "Landing stiff-legged, which sends the impact into the knees instead of the hips."
+      }
+    },
+    {
+      "id": "single-leg-calf-raise",
+      "name": "Single-Leg Calf Raise",
+      "aliases": ["one leg calf raise"],
+      "pattern": "ankle_extension",
+      "mechanics": "isolation",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "beginner",
+      "contributions": [
+        {"muscle": "calves", "fraction": 1.0, "role": "primary"}
+      ],
+      "cues": {
+        "setup": "Stand on one foot, holding something light for balance if you need to.",
+        "execution": "Rise as high onto the ball of the foot as you can, pause, then lower slowly.",
+        "mistake": "Bouncing through the bottom so the calf never works through the whole range."
+      }
+    },
+    {
+      "id": "bodyweight-single-leg-romanian-deadlift",
+      "name": "Bodyweight Single-Leg Romanian Deadlift",
+      "aliases": ["single leg rdl no weight"],
+      "pattern": "single_leg_hinge",
+      "mechanics": "compound",
+      "loadStyle": "bodyweight",
+      "equipment": ["none"],
+      "isUnilateral": true,
+      "skill": "intermediate",
+      "contributions": [
+        {"muscle": "hamstrings", "fraction": 1.0, "role": "primary"},
+        {"muscle": "glutes", "fraction": 0.8, "role": "primary"},
+        {"muscle": "lower_back", "fraction": 0.3, "role": "stabiliser"},
+        {"muscle": "abs", "fraction": 0.25, "role": "stabiliser"}
+      ],
+      "cues": {
+        "setup": "Stand on one leg with a soft knee, arms hanging or reaching forward.",
+        "execution": "Hinge at the hip as the free leg reaches back, until you feel the hamstring stretch, then stand back up.",
+        "mistake": "Opening the hips toward the ceiling instead of keeping them square to the ground."
+      }
     }
   ]
 }

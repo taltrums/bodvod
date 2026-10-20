@@ -46,6 +46,14 @@ for a refund at reportaproblem.apple.com.
 Exercise pictures come from RepDB (repdb.co) and are used under its licence. Theme
 and character names in BodVod are original.
 
+## YouTube videos
+
+Some form guides show videos from YouTube in YouTube's own player. By playing them,
+you agree to the YouTube Terms of Service: <https://www.youtube.com/t/terms>.
+Videos are picked to match each exercise, but they belong to their creators and
+BodVod doesn't control them. If a video shows something different from the written
+steps, follow the steps and your own judgement. A video may also stop being available at any time.
+
 ## Changes to the app
 
 BodVod is provided as it is. Features may change, and the developer may stop

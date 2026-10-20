@@ -241,9 +241,10 @@ Character, paid through the App Store. It is entirely optional, unlocks nothing,
 way. The app offers it once, after a finished workout at least two weeks and three
 workouts in, and never again.
 
-Opening the tip jar is the only time the app asks anything of the App Store. The one
-external link is the exercise-illustration attribution in a form guide, which opens
-in your browser; the app does not fetch media or make network requests. See
+Opening the tip jar is the only time the app asks anything of the App Store. Some
+form guides offer an exercise video from YouTube, which is loaded from YouTube only
+when you tap to play it; otherwise the app does not fetch media or make network
+requests. See
 [docs/SECURITY.md](docs/SECURITY.md) for the precise wording of what that does and does not mean.
 
 The privacy policy is in Settings > App > Privacy policy and in [PRIVACY.md](PRIVACY.md).

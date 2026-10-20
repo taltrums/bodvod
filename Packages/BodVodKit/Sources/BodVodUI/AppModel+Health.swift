@@ -57,6 +57,17 @@ extension AppModel {
         profile.healthReadiness(on: asOf)
     }
 
+    /// A very short sleep reading that has not yet been answered in today's
+    /// check-in. Today uses it to offer a rest day, while leaving the choice to you.
+    public var todayVeryShortSleepHours: Double? {
+        guard profile.readiness(on: asOf) == nil,
+              let health = profile.health,
+              Calendar.current.isDate(health.readAt, inSameDayAs: asOf),
+              health.hasVeryShortSleep
+        else { return nil }
+        return health.sleepHours
+    }
+
     /// The runs, rides and other workouts from Health that recovery is counting.
     public var countedOutsideWorkouts: [OutsideWorkout] {
         profile.outsideWorkouts(given: sessions)

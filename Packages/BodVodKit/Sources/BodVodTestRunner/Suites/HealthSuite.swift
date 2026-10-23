@@ -93,6 +93,32 @@ let healthSuite = TestSuite(
             t.expect(counted.fatigue(for: .quads) < 0.4, "a shade, not a ban")
         },
 
+        TestCase("only steps well beyond your usual day count, and only a little") { t in
+            let ordinary = HealthSnapshot(
+                readAt: healthNow, stepsYesterday: 11_000, stepsBaseline: 8_000
+            )
+            t.expect(ordinary.extraWalking == nil, "3,000 over usual is an ordinary day")
+            let noUsual = HealthSnapshot(readAt: healthNow, stepsYesterday: 25_000)
+            t.expect(noUsual.extraWalking == nil, "nothing to compare with")
+
+            var profile = UserProfile()
+            profile.health = HealthSnapshot(
+                readAt: healthNow, stepsYesterday: 28_000, stepsBaseline: 8_000
+            )
+            let walks = profile.outsideWorkouts(given: [])
+            t.expectEqual(walks.map(\.kind), [.extraWalking], "counted as extra walking")
+            t.expect(
+                walks.first.map { Calendar.current.isDate($0.end, inSameDayAs: healthNow) } == true,
+                "ends at midnight this morning"
+            )
+            let counted = FatigueModel.state(
+                at: healthNow, sessions: [], catalog: healthCatalog, outsideWorkouts: walks
+            )
+            t.expectGreater(counted.fatigue(for: .calves), 0, "calves")
+            t.expectClose(counted.fatigue(for: .biceps), 0, "arms untouched")
+            t.expect(counted.fatigue(for: .calves) < 0.3, "a shade, not a ban")
+        },
+
         TestCase("a workout BodVod logged is not counted twice") { t in
             let session = WorkoutSession(
                 startedAt: hoursAgo(3), endedAt: hoursAgo(2), title: "Logged"

@@ -4,11 +4,12 @@ import Foundation
 import HealthKit
 #endif
 
-/// Reads sleep, HRV, resting heart rate and workouts from Apple Health, on the phone.
+/// Reads sleep, HRV, resting heart rate, steps and workouts from Apple Health, on the
+/// phone.
 ///
-/// Read-only: BodVod asks to read these four and to write nothing. What comes back is
+/// Read-only: BodVod asks to read these five and to write nothing. What comes back is
 /// turned into a ``HealthSnapshot`` straight away and kept in memory; none of it is
-/// saved or sent anywhere. Apple Watch writes all four into Health. Garmin Connect,
+/// saved or sent anywhere. Apple Watch writes all five into Health. Garmin Connect,
 /// WHOOP and other apps write what they choose to share, so their data arrives the
 /// same way with nothing to connect in BodVod.
 ///
@@ -30,6 +31,7 @@ enum HealthReader {
         let store = HKHealthStore()
         try await store.requestAuthorization(toShare: Set<HKSampleType>(), read: readTypes)
         #endif
+        HealthPreferences.accessVersion = HealthPreferences.currentAccessVersion
     }
 
     /// Everything the plan uses, as of `now`.
@@ -47,6 +49,7 @@ enum HealthReader {
             .restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()),
             store: store, now: now
         )
+        let steps = try? await dailySteps(store: store, now: now)
         let workouts = (try? await outsideWorkouts(store: store, now: now)) ?? []
         return HealthSnapshot(
             readAt: now,
@@ -55,6 +58,8 @@ enum HealthReader {
             hrvBaselineMs: hrv?.baseline,
             restingHeartRate: resting?.recent,
             restingHeartRateBaseline: resting?.baseline,
+            stepsYesterday: steps?.yesterday,
+            stepsBaseline: steps?.baseline,
             workouts: workouts
         )
         #else
@@ -68,6 +73,7 @@ enum HealthReader {
             HKCategoryType(.sleepAnalysis),
             HKQuantityType(.heartRateVariabilitySDNN),
             HKQuantityType(.restingHeartRate),
+            HKQuantityType(.stepCount),
             HKObjectType.workoutType(),
         ]
     }
@@ -137,6 +143,40 @@ enum HealthReader {
         return (recent: mean(recent), baseline: baseline)
     }
 
+    /// Yesterday's steps, and the average of the 30 days before it when at least
+    /// ``HealthSnapshot/minimumBaselineDays`` of them have steps. Health's daily sums
+    /// count a step once when the phone and a watch both recorded it.
+    private static func dailySteps(
+        store: HKHealthStore, now: Date
+    ) async throws -> (yesterday: Double?, baseline: Double?) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
+              let monthBefore = calendar.date(byAdding: .day, value: -30, to: yesterday)
+        else { return (nil, nil) }
+        let predicate = HKQuery.predicateForSamples(withStart: monthBefore, end: today)
+        let descriptor = HKStatisticsCollectionQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
+            options: .cumulativeSum,
+            anchorDate: today,
+            intervalComponents: DateComponents(day: 1)
+        )
+        let days = try await descriptor.result(for: store).statistics()
+            .compactMap { day -> (start: Date, steps: Double)? in
+                guard let sum = day.sumQuantity()?.doubleValue(for: .count()), sum > 0 else {
+                    return nil
+                }
+                return (start: day.startDate, steps: sum)
+            }
+
+        let last = days.first { calendar.isDate($0.start, inSameDayAs: yesterday) }?.steps
+        let earlier = days.filter { $0.start < yesterday }.map(\.steps)
+        let baseline = earlier.count >= HealthSnapshot.minimumBaselineDays
+            ? earlier.reduce(0, +) / Double(earlier.count)
+            : nil
+        return (yesterday: last, baseline: baseline)
+    }
+
     /// The last week's workouts from every source but BodVod itself.
     private static func outsideWorkouts(store: HKHealthStore, now: Date) async throws -> [OutsideWorkout] {
         let start = now.addingTimeInterval(
@@ -199,6 +239,30 @@ enum HealthReader {
 enum HealthPreferences {
     static let enabledKey = "health.enabled"
     private static let answeredKey = "health.answeredWorkouts"
+    private static let accessVersionKey = "health.accessVersion"
+    private static let inviteShownKey = "health.inviteShown"
+
+    /// Which set of types access was last asked for. 1 was sleep, HRV, resting heart
+    /// rate and workouts; 2 added steps. Health only shows its sheet again for types
+    /// it has not asked about, so a higher number here means there is something new
+    /// to ask for.
+    static let currentAccessVersion = 2
+
+    /// 0 when access was never asked for. Someone who turned Health on before this
+    /// was kept counts as 1.
+    static var accessVersion: Int {
+        get {
+            let stored = UserDefaults.standard.integer(forKey: accessVersionKey)
+            return stored == 0 && isEnabled ? 1 : stored
+        }
+        set { UserDefaults.standard.set(newValue, forKey: accessVersionKey) }
+    }
+
+    /// Whether the Apple Health invitation has been shown on this phone.
+    static var inviteShown: Bool {
+        get { UserDefaults.standard.bool(forKey: inviteShownKey) }
+        set { UserDefaults.standard.set(newValue, forKey: inviteShownKey) }
+    }
     /// Enough for weeks of workouts; older ones fall out of the read window anyway.
     private static let answeredLimit = 50
 

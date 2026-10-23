@@ -16,8 +16,28 @@ extension AppModel {
         HealthPreferences.isEnabled
     }
 
-    /// Ask Health for read access, then read. Turning it on is the only thing that
-    /// shows Health's permission sheet.
+    /// Whether access was granted before BodVod read steps, so there is something new
+    /// to ask Health for.
+    public var asksForNewHealthAccess: Bool {
+        usesAppleHealth && HealthPreferences.accessVersion < HealthPreferences.currentAccessVersion
+    }
+
+    /// Whether to show the one-time invitation to use Apple Health: on a phone with
+    /// Health, not shown before, and either Health is off or it is on without steps.
+    public var isHealthInviteDue: Bool {
+        guard isAppleHealthAvailable, !HealthPreferences.inviteShown else { return false }
+        return !usesAppleHealth || asksForNewHealthAccess
+    }
+
+    /// Recorded as it is shown, like the tip prompt, so it never comes back however
+    /// it is closed.
+    public func markHealthInviteShown() {
+        HealthPreferences.inviteShown = true
+    }
+
+    /// Ask Health for read access, then read. Only ever called from a button you
+    /// tapped (Use Apple Health, or the invitation), so Health's permission sheet
+    /// never appears on its own.
     public func connectAppleHealth() async {
         guard isAppleHealthAvailable else { return }
         do {
@@ -69,8 +89,9 @@ extension AppModel {
     }
 
     /// The runs, rides and other workouts from Health that recovery is counting.
+    /// Extra walking from steps is counted too, but shown as steps instead.
     public var countedOutsideWorkouts: [OutsideWorkout] {
-        profile.outsideWorkouts(given: sessions)
+        profile.outsideWorkouts(given: sessions).filter { $0.kind != .extraWalking }
     }
 
     // MARK: A strength workout BodVod did not log

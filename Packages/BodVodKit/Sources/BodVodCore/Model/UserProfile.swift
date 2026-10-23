@@ -533,10 +533,12 @@ extension UserProfile {
             ?? 1.0
     }
 
-    /// Workouts from other apps and devices that BodVod did not log, for the
-    /// recovery model. Empty unless Apple Health is in use.
+    /// Workouts from other apps and devices that BodVod did not log, plus yesterday's
+    /// walking beyond your usual, for the recovery model. Empty unless Apple Health
+    /// is in use.
     public func outsideWorkouts(given sessions: [WorkoutSession]) -> [OutsideWorkout] {
-        health?.unlogged(given: sessions) ?? []
+        guard let health else { return [] }
+        return health.unlogged(given: sessions) + [health.extraWalking].compactMap { $0 }
     }
 
     /// Whether the user has declared this a rest day.

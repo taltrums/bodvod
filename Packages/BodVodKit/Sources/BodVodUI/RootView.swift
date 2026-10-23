@@ -20,6 +20,12 @@ public struct RootView: View {
     /// An install that saw the introduction before the questions about you existed is
     /// asked just those, once.
     @State private var asksQuestionsOnly = Onboarding.isComplete
+    /// The one-time Apple Health invitation, and whether it only asks for steps.
+    @State private var showsHealthInvite = false
+    @State private var invitesForSteps = false
+    /// Checked once per launch, at the first moment nothing covers the app, so it
+    /// never tries to appear over a sheet left open in a tab.
+    @State private var checkedHealthInvite = false
     /// The theme picked in Settings.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
 
@@ -111,9 +117,14 @@ public struct RootView: View {
                 // meanwhile keeps the readings (see `AppModel.profile`).
                 Task { await model.refreshHealth() }
                 Task { await lock.sceneDidBecomeActive() }
+                offerHealthInviteIfDue()
             default:
                 break
             }
+        }
+        // Unlocked, or the lock decided not to lock: the first chance to invite.
+        .onChange(of: isCovered) { _, covered in
+            if !covered { offerHealthInviteIfDue() }
         }
         // The cover, while locked — and whenever the app is not in the foreground with
         // the lock on, which is what keeps the app-switcher snapshot from showing your
@@ -139,18 +150,21 @@ public struct RootView: View {
         }
         #endif
         #if os(iOS)
-        .fullScreenCover(isPresented: introductionBinding) {
+        .fullScreenCover(isPresented: introductionBinding, onDismiss: offerHealthInviteIfDue) {
             OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
                 finishIntroduction()
             }
         }
         #else
-        .sheet(isPresented: introductionBinding) {
+        .sheet(isPresented: introductionBinding, onDismiss: offerHealthInviteIfDue) {
             OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
                 finishIntroduction()
             }
         }
         #endif
+        .sheet(isPresented: $showsHealthInvite) {
+            HealthInviteView(model: model, asksForSteps: invitesForSteps)
+        }
         .environment(lock)
         .environment(tipJar)
         // So every ⓘ explanation can use your numbers — your landmarks, your recovery
@@ -176,6 +190,18 @@ public struct RootView: View {
     private func finishIntroduction() {
         Onboarding.markComplete()
         showsIntroduction = false
+    }
+
+    /// After the introduction, never over it or over the lock. Someone who has never
+    /// turned Apple Health on is asked whether to; someone who turned it on before
+    /// steps were read is asked for steps. Once per phone, either way.
+    private func offerHealthInviteIfDue() {
+        guard !checkedHealthInvite, !showsIntroduction, !isCovered else { return }
+        checkedHealthInvite = true
+        guard model.isHealthInviteDue else { return }
+        invitesForSteps = model.asksForNewHealthAccess
+        model.markHealthInviteShown()
+        showsHealthInvite = true
     }
 
     @ViewBuilder private func screen(for tab: Tab) -> some View {

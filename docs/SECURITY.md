@@ -310,12 +310,13 @@ everything", and a picked or filmed clip is deleted as soon as the overlay is ma
 
 ### HealthKit ✅
 
-Opt-in and read-only: sleep analysis, HRV (SDNN), resting heart rate, and workouts.
-Nothing is written. Nothing is requested until "Use Apple Health" is tapped in
-Settings, and the app works fully with any or all of it denied. Readings are held in
+Opt-in and read-only: sleep analysis, HRV (SDNN), resting heart rate, step count, and
+workouts. Nothing is written. Nothing is requested until "Use Apple Health" (or "Allow
+steps") is tapped in Settings or in the one-time invitation, and the app works fully with any or all of it denied. Readings are held in
 memory only (`UserProfile.health` is left out of the profile's coding keys), so they
 never reach the database, a backup archive, or an export. `UserDefaults` keeps the
-on/off switch and the identifiers of workouts already asked about on Today.
+on/off switch, which set of types was last asked for, whether the invitation was
+shown, and the identifiers of workouts already asked about on Today.
 
 ### Watch link ⬜
 

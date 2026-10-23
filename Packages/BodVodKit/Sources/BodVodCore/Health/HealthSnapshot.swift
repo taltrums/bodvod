@@ -28,6 +28,11 @@ public struct HealthSnapshot: Sendable, Hashable {
     public var restingHeartRate: Double?
     /// Average of the 30 days before, under the same rule as ``hrvBaselineMs``.
     public var restingHeartRateBaseline: Double?
+    /// Steps yesterday, from midnight to midnight, with phone and watch counted once.
+    public var stepsYesterday: Double?
+    /// Average daily steps over the 30 days before yesterday, under the same rule
+    /// as ``hrvBaselineMs``.
+    public var stepsBaseline: Double?
     /// Workouts from the last week recorded by anything other than BodVod: the
     /// Workout app on Apple Watch, Google Health, Garmin Connect, WHOOP, Strava and
     /// the like.
@@ -40,6 +45,8 @@ public struct HealthSnapshot: Sendable, Hashable {
         hrvBaselineMs: Double? = nil,
         restingHeartRate: Double? = nil,
         restingHeartRateBaseline: Double? = nil,
+        stepsYesterday: Double? = nil,
+        stepsBaseline: Double? = nil,
         workouts: [OutsideWorkout] = []
     ) {
         self.readAt = readAt
@@ -48,13 +55,16 @@ public struct HealthSnapshot: Sendable, Hashable {
         self.hrvBaselineMs = hrvBaselineMs
         self.restingHeartRate = restingHeartRate
         self.restingHeartRateBaseline = restingHeartRateBaseline
+        self.stepsYesterday = stepsYesterday
+        self.stepsBaseline = stepsBaseline
         self.workouts = workouts
     }
 
     /// Whether anything at all came back. Nothing comes back when access was
     /// declined, which Health does not reveal, or when nothing is recorded.
     public var isEmpty: Bool {
-        sleepHours == nil && hrvMs == nil && restingHeartRate == nil && workouts.isEmpty
+        sleepHours == nil && hrvMs == nil && restingHeartRate == nil
+            && stepsYesterday == nil && workouts.isEmpty
     }
 
     /// How long a baseline has to cover, in days of readings, to be used.
@@ -113,6 +123,9 @@ public struct OutsideWorkout: Sendable, Hashable, Identifiable {
 /// The handful of activity groups that load muscles differently.
 public enum OutsideWorkoutKind: String, Sendable, Hashable, CaseIterable {
     case running, hiking, cycling, swimming, rowing, intervals, sport, strength, other
+    /// Walking well beyond your usual day, worked out from steps rather than recorded
+    /// as a workout. See ``HealthSnapshot/extraWalking``.
+    case extraWalking
 
     public var displayName: String {
         switch self {
@@ -125,6 +138,7 @@ public enum OutsideWorkoutKind: String, Sendable, Hashable, CaseIterable {
         case .sport: "sports session"
         case .strength: "strength workout"
         case .other: "workout"
+        case .extraWalking: "of extra walking"
         }
     }
 
@@ -152,6 +166,8 @@ public enum OutsideWorkoutKind: String, Sendable, Hashable, CaseIterable {
             [.quads: 0.75, .glutes: 0.75]
         case .sport:
             [.quads: 0.75, .calves: 0.75, .hamstrings: 0.5]
+        case .extraWalking:
+            [.calves: 0.5, .quads: 0.25, .glutes: 0.25]
         case .strength, .other:
             [:]
         }
@@ -164,7 +180,7 @@ public enum OutsideWorkoutKind: String, Sendable, Hashable, CaseIterable {
         case .rowing: 1.25
         case .cycling, .swimming, .sport: 1.0
         case .hiking: 0.5
-        case .other: 0.25
+        case .other, .extraWalking: 0.25
         }
     }
 }
@@ -271,6 +287,38 @@ extension HealthSnapshot {
         if h == 0 { return "\(m) min" }
         return m == 0 ? "\(h) h" : "\(h) h \(m) min"
     }
+
+    /// How far over your usual day yesterday's steps have to be before they count.
+    public static let extraStepsThreshold = 5_000.0
+    /// Roughly a minute of brisk walking.
+    static let stepsPerMinute = 100.0
+
+    /// Yesterday's walking beyond your usual, as an outside workout ending at midnight,
+    /// or `nil` when it was an ordinary day or there is no usual to compare with.
+    ///
+    /// Only the extra counts: your everyday walking is already part of how you
+    /// recover. A day with 10,000 more steps than usual counts at most like 90
+    /// minutes of it, which is about a set and a half of calf work and less for the
+    /// thighs: enough to shade the plan, not to change it.
+    public var extraWalking: OutsideWorkout? {
+        guard let steps = stepsYesterday, let usual = stepsBaseline,
+              steps.isFinite, usual.isFinite, usual > 0
+        else { return nil }
+        let extra = steps - usual
+        guard extra >= Self.extraStepsThreshold else { return nil }
+        let end = Calendar.current.startOfDay(for: readAt)
+        let minutes = extra / Self.stepsPerMinute
+        return OutsideWorkout(
+            id: Self.extraWalkingID,
+            kind: .extraWalking,
+            start: end.addingTimeInterval(-minutes * 60),
+            end: end,
+            source: "your steps"
+        )
+    }
+
+    /// One reading holds one day of steps, so a fixed id is enough.
+    private static let extraWalkingID = UUID(uuidString: "5E1F0000-0000-4000-8000-000000057E95")!
 
     /// Workouts that BodVod did not log, so counting them does not count a session
     /// twice.

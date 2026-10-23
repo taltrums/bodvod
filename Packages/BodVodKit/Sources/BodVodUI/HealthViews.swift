@@ -16,8 +16,8 @@ struct HealthSettings: View {
                 SettingsGroupTitle(title: "Apple Health")
                 caption(
                     "Optional. BodVod can read your sleep, heart rate variability (HRV), "
-                        + "resting heart rate and workouts from Apple Health to adjust the "
-                        + "plan. Apple Watch records all of these. Fitbit, Garmin, WHOOP and "
+                        + "resting heart rate, steps and workouts from Apple Health to adjust "
+                        + "the plan. Apple Watch records all of these. Fitbit, Garmin, WHOOP and "
                         + "other apps add what they share with Apple Health; see Works with, "
                         + "below."
                 )
@@ -31,7 +31,12 @@ struct HealthSettings: View {
                         Button("Read again") {
                             Task {
                                 isWorking = true
-                                await model.refreshHealth()
+                                if model.asksForNewHealthAccess {
+                                    // Turned on before steps were read: ask for them.
+                                    await model.connectAppleHealth()
+                                } else {
+                                    await model.refreshHealth()
+                                }
                                 isWorking = false
                             }
                         }
@@ -80,6 +85,10 @@ struct HealthSettings: View {
                             + "used. These are rough estimates from the activity and its length."
                     )
                     caption(
+                        "A day with a lot more steps than usual counts a little toward leg "
+                            + "recovery too. Only the steps beyond your usual day count."
+                    )
+                    caption(
                         "When a strength workout from today isn't in BodVod, Today asks whether "
                             + "it was today's plan. Apple Health doesn't say which exercises or "
                             + "sets were done, so you check them before saving."
@@ -121,6 +130,7 @@ struct HealthSettings: View {
                     "Resting heart rate",
                     comparison(health.restingHeartRate, "bpm", usual: health.restingHeartRateBaseline)
                 )
+                reading("Steps yesterday", steps(health.stepsYesterday, usual: health.stepsBaseline))
                 let workouts = model.countedOutsideWorkouts
                 reading(
                     "Other workouts, last 7 days",
@@ -173,6 +183,13 @@ struct HealthSettings: View {
         return "\(now) \(unit) (usual \(Int(usual.rounded())))"
     }
 
+    private func steps(_ value: Double?, usual: Double?) -> String? {
+        guard let value else { return nil }
+        let now = Int(value.rounded()).formatted()
+        guard let usual else { return now }
+        return "\(now) (usual \(Int(usual.rounded()).formatted()))"
+    }
+
     private func caption(_ text: String) -> some View {
         Text(text)
             .font(.caption2)
@@ -195,6 +212,10 @@ private struct HealthSource: Identifiable {
             detail: "Shares everything BodVod reads. Nothing to turn on."
         ),
         HealthSource(
+            name: "iPhone",
+            detail: "Counts your steps while you carry it. Nothing to turn on."
+        ),
+        HealthSource(
             name: "Fitbit and Pixel Watch",
             detail: "In the Google Health app (version 5.05 or later), open Connections, "
                 + "then Apps and services, and add Apple Health. Shares sleep, heart rate "
@@ -203,7 +224,7 @@ private struct HealthSource: Identifiable {
         HealthSource(
             name: "Garmin",
             detail: "In Garmin Connect, turn on Apple Health under Connected Apps. Shares "
-                + "sleep and workouts, but not HRV or resting heart rate."
+                + "sleep, steps and workouts, but not HRV or resting heart rate."
         ),
         HealthSource(
             name: "WHOOP",
@@ -211,6 +232,128 @@ private struct HealthSource: Identifiable {
                 + "Shares sleep, resting heart rate and workouts, but not HRV."
         ),
     ]
+}
+
+// MARK: - Invitation
+
+/// The one-time invitation to use Apple Health, or, for someone who turned it on
+/// before BodVod read steps, to allow steps too. Either way it is shown once and is
+/// easy to say no to; Settings has the same switch.
+struct HealthInviteView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    /// Health is already on and only steps are new.
+    let asksForSteps: Bool
+    @State private var isWorking = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Image(systemName: "heart.text.square.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(Theme.accent.resolve(scheme))
+
+                    Text(asksForSteps ? "Add your steps?" : "Use Apple Health?")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+
+                    paragraph(intro)
+                    point("moon.zzz", "Sleep, HRV and resting heart rate",
+                          "Suggest a check-in answer. A short night can make the plan lighter.")
+                    point("figure.walk", "Steps",
+                          "A day with a lot more walking than usual counts a little toward leg recovery.")
+                    if !asksForSteps {
+                        point("figure.run", "Other workouts",
+                              "Runs, rides and sessions from a watch count toward recovery.")
+                    }
+                    footnote(
+                        "Read on this phone only. BodVod saves none of it, sends nothing, "
+                            + "and writes nothing to Apple Health. Apple Health asks next "
+                            + "which types to allow."
+                    )
+
+                    Button {
+                        Task {
+                            isWorking = true
+                            await model.connectAppleHealth()
+                            isWorking = false
+                            dismiss()
+                        }
+                    } label: {
+                        Label(
+                            asksForSteps ? "Allow steps" : "Use Apple Health",
+                            systemImage: "heart.text.square"
+                        )
+                    }
+                    .buttonStyle(.primary)
+                    .disabled(isWorking)
+
+                    footnote(
+                        "BodVod won't ask again. You can change this any time in "
+                            + "Settings, Profile, Apple Health."
+                    )
+                }
+                .padding(Theme.gutter)
+            }
+            .background(Theme.plane.resolve(scheme))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Not now") { dismiss() }
+                        .disabled(isWorking)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 480)
+        #endif
+    }
+
+    private var intro: String {
+        if asksForSteps {
+            return "BodVod can now read your daily steps from Apple Health as well, to "
+                + "adjust the plan after a day with a lot of walking."
+        }
+        return "BodVod can read a few things from Apple Health to adjust each plan. "
+            + "It's optional and works without it."
+    }
+
+    private func paragraph(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func point(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.accent.resolve(scheme))
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
 }
 
 // MARK: - Today

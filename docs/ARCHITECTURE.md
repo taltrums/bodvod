@@ -243,7 +243,9 @@ it. With Apple Health on, sleep, HRV and resting heart rate suggest an answer
 strength; when it suggests a rough day, the prescription also removes one or two
 working sets per exercise and leaves one more rep in reserve. Under five hours of
 recorded sleep, Today offers a rest day, with the lighter workout still available by
-choice. Workouts from other apps count toward recovery (`OutsideWorkoutKind`). These
+choice. Workouts from other apps count toward recovery (`OutsideWorkoutKind`), and so
+does a day with at least 5,000 more steps than usual, as a little extra calf and thigh
+load (`HealthSnapshot.extraWalking`). These
 readings are handed to the engine as plain values; `BodVodCore` still imports no
 HealthKit. A poor report multiplies accumulated fatigue by up to 1.6 before saturation
 — applied before rather than after, so the result stays inside 0…1 by construction

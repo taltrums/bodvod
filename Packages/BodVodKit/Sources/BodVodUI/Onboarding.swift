@@ -159,7 +159,7 @@ struct OnboardingView: View {
             point("iphone", "Everything stays on this phone",
                   "No account, no cloud, no tracking. Nothing is uploaded.")
             point("heart.text.square", "It only knows what you log",
-                  "Plus Apple Health, only if you turn it on later in Settings. Never your "
+                  "Plus Apple Health, only if you turn it on. Never your "
                     + "medical history. It is not medical advice, "
                     + "and training carries a risk of injury — use your judgement.")
         }

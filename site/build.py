@@ -7,7 +7,8 @@ same Markdown files the app's own screens mirror, so run this after changing eit
 
     python3 site/build.py
 
-It writes site/public/, which is what gets hosted. Only the small Markdown subset those two files use is
+It writes site/public/, which is what gets hosted (the public taltrums/bodvod-site
+repository, on GitHub Pages). Only the small Markdown subset those two files use is
 handled: headings, paragraphs, **bold**, `code`, [links](url) and <url>.
 """
 
@@ -20,8 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = SITE / "public"
 
-# Shown on the support page. Set before publishing.
-SUPPORT_EMAIL = "support@example.invalid"
+# Shown on the support page. Empty until there is a support address, in which
+# case the page says one is coming instead of showing a contact box.
+SUPPORT_EMAIL = ""
 
 
 def inline(text: str) -> str:
@@ -83,13 +85,18 @@ def main() -> int:
     for name in ["index.html", "support.html"]:
         source = (SITE / name).read_text()
         title = re.search(r"<h1>(.*?)</h1>", source).group(1)
-        body = source.replace("{{email}}", html.escape(SUPPORT_EMAIL))
+        if SUPPORT_EMAIL:
+            source = re.sub(r"<!-- no-email -->.*?<!-- /no-email -->\n", "", source, flags=re.S)
+        else:
+            source = re.sub(r"<!-- email -->.*?<!-- /email -->\n", "", source, flags=re.S)
+        body = re.sub(r"<!-- /?(no-)?email -->", "", source)
+        body = body.replace("{{email}}", html.escape(SUPPORT_EMAIL))
         (OUT / name).write_text(page(title, body, name))
 
     (OUT / "icon.png").write_bytes((SITE / "icon.png").read_bytes())
 
-    if "example.invalid" in SUPPORT_EMAIL:
-        print("warning: SUPPORT_EMAIL is still the placeholder", file=sys.stderr)
+    if not SUPPORT_EMAIL:
+        print("warning: SUPPORT_EMAIL is not set yet", file=sys.stderr)
     return 0
 
 

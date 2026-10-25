@@ -343,6 +343,21 @@ public struct ActiveWorkoutView: View {
                 swapPicker(entry)
             }
 
+            // What you did last time, right above the sets, so you can see the numbers
+            // you are trying to match or beat without leaving the workout.
+            if let last = model.lastTime(of: entry.exerciseID) {
+                let summary = last.setsSummary(
+                    tracksWeight: exercise?.loadStyle.tracksWeight ?? true,
+                    units: model.profile.units
+                )
+                let when = last.date.formatted(.dateTime.day().month(.abbreviated))
+                Label("Last time, \(when): \(summary)", systemImage: "clock.arrow.circlepath")
+                    .font(Theme.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
                 SetRow(
                     number: numbers[index],

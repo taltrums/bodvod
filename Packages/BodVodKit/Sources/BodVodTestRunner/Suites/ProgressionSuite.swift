@@ -442,6 +442,32 @@ let progressionSuite = TestSuite(
             )
         },
 
+        TestCase("last time reads back as the sets were done") { t in
+            func set(_ reps: Int, _ kg: Double) -> SetRecord {
+                SetRecord(kind: .working, reps: reps, weightKg: kg, rir: 2,
+                          isCompleted: true, completedAt: daysAgo(3))
+            }
+            func summary(_ sets: [SetRecord], tracksWeight: Bool = true) -> String? {
+                let session = WorkoutSession(
+                    startedAt: daysAgo(3), endedAt: daysAgo(3).addingTimeInterval(3600),
+                    entries: [ExerciseEntry(exerciseID: "prog-bench", order: 0, sets: sets)]
+                )
+                return ProgressionEngine.lastPerformance(of: "prog-bench", in: [session], before: now)?
+                    .setsSummary(tracksWeight: tracksWeight, units: .metric)
+            }
+            t.expectEqual(summary([set(8, 80), set(8, 80), set(7, 80)]), "80 kg × 8, 8, 7")
+            t.expectEqual(
+                summary([set(8, 80), set(8, 80), set(10, 75)]), "80 kg × 8, 8 · 75 kg × 10",
+                "a drop in weight starts a new group"
+            )
+            t.expectEqual(
+                summary([set(8, 80), set(10, 75), set(8, 80)]), "80 kg × 8 · 75 kg × 10 · 80 kg × 8",
+                "groups keep the order the sets were done in"
+            )
+            t.expectEqual(summary([set(12, 0), set(10, 0)]), "12, 10 reps", "unloaded is reps only")
+            t.expectEqual(summary([set(15, 20)], tracksWeight: false), "15 reps", "no weight to show")
+        },
+
         // MARK: - Rest and presentation
 
         TestCase("rest scales with the training goal") { t in

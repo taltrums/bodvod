@@ -17,6 +17,31 @@ public struct LastPerformance: Sendable, Hashable {
     public var setCount: Int { sets.count }
 }
 
+extension LastPerformance {
+    /// What was lifted, short enough to read mid-workout: "80 kg × 8, 8, 7", or
+    /// "80 kg × 8, 8 · 75 kg × 10" when the weight changed, or "8, 8, 7 reps" for a
+    /// lift without a weight. Sets that share a weight are grouped while they run on,
+    /// so the order they were done in is kept.
+    public func setsSummary(tracksWeight: Bool, units: UnitSystem) -> String {
+        let reps = { (sets: [SetRecord]) in sets.map { "\($0.reps)" }.joined(separator: ", ") }
+        // An unloaded pull-up logged as 0 kg is a bodyweight set, not a 0 kg one.
+        guard tracksWeight, sets.contains(where: { $0.weightKg > 0 }) else {
+            return reps(sets) + (sets.count == 1 && sets.first?.reps == 1 ? " rep" : " reps")
+        }
+        // Grouped by the weight as shown, so 80 kg and 80.01 kg read as one.
+        var groups: [(weight: String, sets: [SetRecord])] = []
+        for set in sets {
+            let weight = Mass.formatted(set.weightKg, in: units)
+            if groups.last?.weight == weight {
+                groups[groups.count - 1].sets.append(set)
+            } else {
+                groups.append((weight, [set]))
+            }
+        }
+        return groups.map { "\($0.weight) × " + reps($0.sets) }.joined(separator: " · ")
+    }
+}
+
 /// Turns training history into the next prescription.
 ///
 /// **Double progression, autoregulated by reps in reserve.** Reps climb through

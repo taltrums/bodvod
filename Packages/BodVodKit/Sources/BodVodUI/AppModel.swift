@@ -609,6 +609,12 @@ public final class AppModel {
         return started
     }
 
+    /// What you did the last time you did an exercise, before the workout in progress.
+    /// Shown above its sets, so the numbers from last time are there while you log.
+    public func lastTime(of exerciseID: String) -> LastPerformance? {
+        ProgressionEngine.lastPerformance(of: exerciseID, in: sessions, before: workoutClock)
+    }
+
     /// Add an exercise to the workout in progress.
     ///
     /// Sets, reps, and load come from ``ProgressionEngine`` rather than blank fields, so

@@ -1,5 +1,8 @@
 import BodVodCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Logging a workout, set by set.
 ///
@@ -86,6 +89,20 @@ public struct ActiveWorkoutView: View {
             }
             .padding(Theme.gutter)
         }
+        .scrollDismissesKeyboard(.interactively)
+        // The number pad has no return key, so a typed weight needs a way out.
+        #if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+                    )
+                }
+            }
+        }
+        #endif
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Workout")
         .onAppear(perform: syncExercisePickerWithSession)
@@ -341,6 +358,21 @@ public struct ActiveWorkoutView: View {
 
             if swappingEntry == entry.id {
                 swapPicker(entry)
+            }
+
+            // What you did last time, right above the sets, so you can see the numbers
+            // you are trying to match or beat without leaving the workout.
+            if let last = model.lastTime(of: entry.exerciseID) {
+                let summary = last.setsSummary(
+                    tracksWeight: exercise?.loadStyle.tracksWeight ?? true,
+                    units: model.profile.units
+                )
+                let when = last.date.formatted(.dateTime.day().month(.abbreviated))
+                Label("Last time, \(when): \(summary)", systemImage: "clock.arrow.circlepath")
+                    .font(Theme.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
@@ -925,7 +957,16 @@ struct SetRow: View {
                     label: units.abbreviation,
                     value: Mass.formatted(record.weightKg, in: units, includeUnit: false),
                     onDown: { onChange(nil, max(0, record.weightKg - step), nil) },
-                    onUp: { onChange(nil, record.weightKg + step, nil) }
+                    onUp: { onChange(nil, record.weightKg + step, nil) },
+                    // Typed as well as stepped: gyms differ in what their dumbbells
+                    // and plates go up by, and +/- only moves in one size of step.
+                    onTyped: { text in
+                        guard let value = NumberEntry.decimal(text) else { return false }
+                        let kg = Mass.canonical(value, from: units)
+                        guard kg <= Self.maximumWeightKg else { return false }
+                        onChange(nil, kg, nil)
+                        return true
+                    }
                 )
             }
 
@@ -966,11 +1007,15 @@ struct SetRow: View {
         .opacity(record.isCompleted ? 0.6 : 1)
     }
 
+    /// The heaviest weight a set can be typed as, the same limit as editing history.
+    private static let maximumWeightKg = 1000.0
+
     private func stepper(
         label: String,
         value: String,
         onDown: @escaping () -> Void,
-        onUp: @escaping () -> Void
+        onUp: @escaping () -> Void,
+        onTyped: ((String) -> Bool)? = nil
     ) -> some View {
         HStack(spacing: 0) {
             Button { onDown() } label: {
@@ -985,12 +1030,16 @@ struct SetRow: View {
             .accessibilityLabel("Fewer \(label)")
 
             VStack(spacing: 0) {
-                Text(value)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                if let onTyped, !record.isCompleted {
+                    TypedValue(value: value, label: label, accept: onTyped)
+                } else {
+                    Text(value)
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
                 Text(label)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -1012,6 +1061,65 @@ struct SetRow: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.surfaceRaised.resolve(scheme))
         )
+    }
+}
+
+/// A set's number you can tap and type, styled like the stepped value it replaces.
+///
+/// The same rules as ``NumberField`` in history: a valid number is applied as it is
+/// typed, an invalid one shows in red and goes back to the last good value when you
+/// leave the field, and the model's value is followed only while you are not typing.
+struct TypedValue: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let label: String
+    let accept: (String) -> Bool
+    private let source: String
+
+    @State private var text: String
+    @State private var lastAccepted: String
+    @State private var isValid = true
+    @FocusState private var isFocused: Bool
+
+    init(value: String, label: String, accept: @escaping (String) -> Bool) {
+        self.label = label
+        self.accept = accept
+        source = value
+        _text = State(initialValue: value)
+        _lastAccepted = State(initialValue: value)
+    }
+
+    var body: some View {
+        TextField("0", text: $text)
+            .multilineTextAlignment(.center)
+            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(isValid ? Theme.inkPrimary.resolve(scheme) : Theme.statusCritical)
+            .frame(width: 44)
+            .focused($isFocused)
+            #if os(iOS)
+            .keyboardType(.decimalPad)
+            #endif
+            .accessibilityLabel("Weight in \(label)")
+            .onChange(of: text) { _, newValue in
+                isValid = accept(newValue)
+                if isValid { lastAccepted = newValue }
+            }
+            .onChange(of: isFocused) { _, focused in
+                if focused {
+                    // Selecting what is there would be nicer, but SwiftUI cannot yet;
+                    // clearing it means typing "22.5" never ends up as "2022.5".
+                    text = ""
+                } else if !isValid || text.isEmpty {
+                    text = lastAccepted
+                    isValid = true
+                }
+            }
+            .onChange(of: source) { _, value in
+                guard !isFocused, value != text else { return }
+                text = value
+                lastAccepted = value
+            }
     }
 }
 

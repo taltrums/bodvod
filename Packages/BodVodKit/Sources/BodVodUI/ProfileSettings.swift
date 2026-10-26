@@ -144,7 +144,7 @@ struct FamiliarLiftSettings: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                            .tint(isOn ? Theme.accent.resolve(scheme)
+                            .tint(isOn ? Theme.accentInk.resolve(scheme)
                                 : Theme.inkMuted.resolve(scheme))
                             .accessibilityAddTraits(isOn ? .isSelected : [])
                         }
@@ -278,7 +278,7 @@ struct EquipmentSettings: View {
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             }
-            .tint(Theme.accent.resolve(scheme))
+            .tint(Theme.accentInk.resolve(scheme))
 
             loading
         }
@@ -554,7 +554,7 @@ struct ExclusionSettings: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .tint(Theme.statusCritical)
+                    .tint(Theme.statusInk(Theme.statusCritical, scheme))
                 }
             }
         }
@@ -581,7 +581,7 @@ struct PrioritySettings: View {
                 isOn: { profile.priorityMuscles.contains($0) },
                 isEnabled: { !profile.excludedMuscles.contains($0) },
                 onSymbol: "star.fill",
-                tint: Theme.accent.resolve(scheme)
+                tint: Theme.accentInk.resolve(scheme)
             ) { muscle in
                 model.setMuscle(
                     muscle, prioritised: !model.profile.priorityMuscles.contains(muscle)

@@ -353,7 +353,7 @@ public struct ActiveWorkoutView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             }
 
             if swappingEntry == entry.id {
@@ -545,7 +545,7 @@ public struct ActiveWorkoutView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .scaledFont(11)
-                                .foregroundStyle(Theme.accent.resolve(scheme))
+                                .foregroundStyle(Theme.accentInk.resolve(scheme))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(option.name)
                                     .scaledFont(12, weight: .medium)
@@ -569,7 +569,7 @@ public struct ActiveWorkoutView: View {
                     Button("Show more") { swapLimit += 3 }
                         .scaledFont(12, weight: .semibold)
                         .buttonStyle(.plain)
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                 }
             }
         }
@@ -608,7 +608,7 @@ public struct ActiveWorkoutView: View {
                             }
                             .foregroundStyle(
                                 isMissing
-                                    ? Theme.accent.resolve(scheme)
+                                    ? Theme.accentInk.resolve(scheme)
                                     : Theme.inkSecondary.resolve(scheme)
                             )
                             .padding(.horizontal, 9)
@@ -632,7 +632,7 @@ public struct ActiveWorkoutView: View {
         HStack(spacing: 8) {
             Image(systemName: "link")
                 .scaledFont(12, weight: .semibold)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(text)
                 .font(.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
@@ -735,7 +735,7 @@ public struct ActiveWorkoutView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "plus.circle")
                                     .scaledFont(11)
-                                    .foregroundStyle(Theme.accent.resolve(scheme))
+                                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(exercise.name)
                                         .scaledFont(12, weight: .medium)
@@ -872,7 +872,7 @@ public struct ActiveWorkoutView: View {
                     Text("This throws the workout away. It has not been saved, so it "
                         + "cannot be recovered.")
                         .font(Theme.caption)
-                        .foregroundStyle(Theme.statusCritical)
+                        .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 } else if session.completedSets.isEmpty {
                     Text("Log at least one working set before finishing.")

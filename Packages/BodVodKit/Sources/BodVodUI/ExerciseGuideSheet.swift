@@ -74,7 +74,7 @@ struct ExerciseGuideSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Form guide")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(exercise.name)
                 .scaledFont(23, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -175,7 +175,7 @@ struct ExerciseGuideSheet: View {
                 .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
         }
-        .tint(Theme.accent.resolve(scheme))
+        .tint(Theme.accentInk.resolve(scheme))
         .card(padding: 12)
     }
 
@@ -442,7 +442,7 @@ private struct ExercisePoseLoop: View {
             Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(
-                    isCurrent ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme)
+                    isCurrent ? Theme.accentInk.resolve(scheme) : Theme.inkMuted.resolve(scheme)
                 )
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)

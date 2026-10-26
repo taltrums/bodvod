@@ -380,7 +380,7 @@ struct SessionDetailView: View {
                         + "backup that has it."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.statusCritical)
+                .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
                 .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -537,7 +537,7 @@ struct SessionDetailView: View {
                 // is not history.
                 Text("No working set is left, so saving deletes this workout.")
                     .font(.caption2)
-                    .foregroundStyle(Theme.statusCritical)
+                    .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(

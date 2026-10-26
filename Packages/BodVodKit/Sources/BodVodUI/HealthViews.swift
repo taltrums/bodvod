@@ -253,7 +253,7 @@ struct HealthInviteView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Image(systemName: "heart.text.square.fill")
                         .scaledFont(40)
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
 
                     Text(asksForSteps ? "Add your steps?" : "Use Apple Health?")
                         .font(.title3.weight(.semibold))
@@ -341,7 +341,7 @@ struct HealthInviteView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
                 .scaledFont(14, weight: .semibold)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -372,7 +372,7 @@ struct HealthWorkoutPrompt: View {
                 HStack(spacing: 6) {
                     Image(systemName: "applewatch")
                         .scaledFont(13, weight: .semibold)
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                     Text("Did you do today's workout?")
                         .font(Theme.headline)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -427,7 +427,7 @@ struct HealthSleepRestPrompt: View {
             HStack(spacing: 6) {
                 Image(systemName: "moon.zzz.fill")
                     .scaledFont(13, weight: .semibold)
-                    .foregroundStyle(Theme.statusWarning)
+                    .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                 Text("Very short sleep")
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -469,7 +469,7 @@ struct HealthReadinessHint: View {
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: "heart.text.square")
                 .scaledFont(11)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(text)
             .font(.caption2)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))

@@ -153,7 +153,7 @@ struct PrivacyCover: View {
             VStack(spacing: 12) {
                 Image(systemName: "lock.fill")
                     .scaledFont(28, weight: .semibold)
-                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                 Text("BodVod is locked")
                     .scaledFont(17, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))

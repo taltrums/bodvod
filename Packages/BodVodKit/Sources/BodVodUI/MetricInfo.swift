@@ -77,7 +77,7 @@ struct InfoTopicView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: topic.symbolName)
                         .scaledFont(18, weight: .semibold)
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                         .frame(width: 26)
                     Text(content.summary)
                         .scaledFont(15)
@@ -204,7 +204,7 @@ struct InfoRow: View {
         HStack(spacing: 10) {
             Image(systemName: topic.symbolName)
                 .scaledFont(13)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 22)
             Text(topic.title)
                 .font(.caption)

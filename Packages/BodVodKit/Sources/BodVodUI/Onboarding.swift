@@ -531,7 +531,7 @@ struct OnboardingView: View {
             .padding(.vertical, 6)
         }
         .buttonStyle(.bordered)
-        .tint(selected ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+        .tint(selected ? Theme.accentInk.resolve(scheme) : Theme.inkMuted.resolve(scheme))
         .disabled(!enabled)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -632,7 +632,7 @@ struct OnboardingView: View {
             if let keyMessage {
                 Text(keyMessage)
                     .font(.caption2)
-                    .foregroundStyle(Theme.statusWarning)
+                    .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -667,7 +667,7 @@ struct OnboardingView: View {
                     if let message = lock.message {
                         Text(message)
                             .font(.caption2)
-                            .foregroundStyle(Theme.statusWarning)
+                            .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -722,7 +722,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: symbol)
                 .scaledFont(30, weight: .semibold)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(title)
                 .scaledFont(26, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -742,7 +742,7 @@ struct OnboardingView: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .scaledFont(16, weight: .semibold)
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -819,7 +819,7 @@ private struct BuildingPlanView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "wand.and.stars")
                     .scaledFont(30, weight: .semibold)
-                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                     .symbolEffect(.pulse, isActive: !reduceMotion && done < steps.count)
                 Text(done < steps.count ? "Building your plan" : "Your plan is ready")
                     .scaledFont(26, weight: .semibold)
@@ -836,7 +836,7 @@ private struct BuildingPlanView: View {
                         Group {
                             if index < done {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Theme.accent.resolve(scheme))
+                                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                             } else if index == done {
                                 ProgressView().controlSize(.small)
                             } else {

@@ -92,7 +92,7 @@ struct TemplatesSection: View {
             if unavailable == template.items.count {
                 Text("None of these are available with your current equipment or exclusions.")
                     .font(.caption2)
-                    .foregroundStyle(Theme.statusCritical)
+                    .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
                     .fixedSize(horizontal: false, vertical: true)
             } else if unavailable > 0 {
                 Text(
@@ -100,7 +100,7 @@ struct TemplatesSection: View {
                         + "they will be skipped."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.statusWarning)
+                .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -133,7 +133,7 @@ struct SaveAsTemplateControl: View {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
                         .scaledFont(11)
-                        .foregroundStyle(Theme.statusGood)
+                        .foregroundStyle(Theme.statusInk(Theme.statusGood, scheme))
                     Text("Saved as a routine.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))

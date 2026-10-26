@@ -14,7 +14,7 @@ struct SettingsRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbolName)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 32, height: 32)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)

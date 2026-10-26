@@ -351,7 +351,7 @@ struct TrainingCharacterCard: View {
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text("Rank \(form.rank.letter)")
                             .font(Theme.body.weight(.semibold))
-                            .foregroundStyle(Theme.accent.resolve(scheme))
+                            .foregroundStyle(Theme.accentInk.resolve(scheme))
                             .contentTransition(.numericText())
                     }
                     Label(trendText, systemImage: trendSymbol)
@@ -591,7 +591,7 @@ struct TrainingCharacterPicker: View {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                 }
             }
             Text(character.blurb)

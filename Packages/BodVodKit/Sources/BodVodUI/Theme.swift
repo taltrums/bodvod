@@ -89,6 +89,9 @@ enum Theme {
     static var accent: ModeColor { palette.accent }
     /// Brighter step, for the one element on a screen that should catch the eye.
     static var accentBright: ModeColor { palette.accentBright }
+    /// The accent as text or an icon. The fill is tuned for the ink on top of it, which
+    /// can leave it under 4.5:1 as text on a card; this step clears it everywhere.
+    static var accentInk: ModeColor { palette.accentBright }
     /// Text and icons on an accent fill. White on the blues and reds; near-black on
     /// the golds and oranges, where white would not clear contrast.
     static var onAccent: ModeColor { palette.onAccent }
@@ -102,7 +105,7 @@ enum Theme {
     // surface it sits on, in each mode: inside the lightness band, above the chroma
     // floor, and over 3:1 contrast.
 
-    static let series = ModeColor(light: 0x1C5CAB, dark: 0x256ABF)
+    static let series = ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC)
 
     // MARK: The System
     //
@@ -125,6 +128,21 @@ enum Theme {
     static let statusWarning = Color(hex: 0xFAB219)
     static let statusSerious = Color(hex: 0xEC835A)
     static let statusCritical = Color(hex: 0xD03B3B)
+
+    /// A status colour as text, or as a small icon next to text. The four steps above
+    /// are for fills and marks; as words on the light surfaces two of them drop
+    /// under 2:1, and critical sits just under 4.5:1 on dark. These darker (light)
+    /// and brighter (dark) steps of the same hues clear 4.5:1 on every theme's
+    /// surfaces. Any other colour is returned unchanged.
+    static func statusInk(_ status: Color, _ scheme: ColorScheme) -> Color {
+        switch status {
+        case statusGood: scheme == .dark ? statusGood : Color(hex: 0x007D00)
+        case statusWarning: scheme == .dark ? statusWarning : Color(hex: 0x9D5A00)
+        case statusSerious: scheme == .dark ? statusSerious : Color(hex: 0xB04D23)
+        case statusCritical: scheme == .dark ? Color(hex: 0xE6514D) : Color(hex: 0xC73234)
+        default: status
+        }
+    }
 
     // MARK: Fatigue ramp (sequential, one hue)
     //
@@ -342,18 +360,30 @@ struct PrimaryButtonStyle: ButtonStyle {
     /// A fill other than the accent, for the rare primary action that is destructive.
     var fill: Color?
 
+    /// Disabled drops the colour altogether rather than fading it: a faded bright
+    /// yellow or gold still looks tappable.
+    private var fillColor: Color {
+        guard isEnabled else { return Theme.surfaceRaised.resolve(scheme) }
+        return fill ?? Theme.accent.resolve(scheme)
+    }
+
+    private var labelColor: Color {
+        guard isEnabled else { return Theme.inkMuted.resolve(scheme) }
+        return fill == nil ? Theme.onAccent.resolve(scheme) : Color.white
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: isFullWidth ? 17 : 15, weight: .semibold))
-            .foregroundStyle(fill == nil ? Theme.onAccent.resolve(scheme) : Color.white)
+            .foregroundStyle(labelColor)
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: isFullWidth ? 52 : 44)
             .padding(.horizontal, 16)
             .background(
                 RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
-                    .fill(fill ?? Theme.accent.resolve(scheme))
+                    .fill(fillColor)
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
+            .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -367,13 +397,13 @@ struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color?
 
     func makeBody(configuration: Configuration) -> some View {
-        let color = tint
+        let color = tint.map { Theme.statusInk($0, scheme) }
             ?? (configuration.role == .destructive
-                ? Theme.statusCritical
-                : Theme.accent.resolve(scheme))
+                ? Theme.statusInk(Theme.statusCritical, scheme)
+                : Theme.accentInk.resolve(scheme))
         return configuration.label
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(color)
+            .foregroundStyle(isEnabled ? color : Theme.inkMuted.resolve(scheme))
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: 44)
             .padding(.horizontal, 14)
             .background(
@@ -381,7 +411,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                     .fill(Theme.surfaceRaised.resolve(scheme))
             )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }

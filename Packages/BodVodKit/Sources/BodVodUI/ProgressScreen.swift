@@ -446,7 +446,7 @@ struct WeeklySetsChart: View {
             }
             .font(.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-            .tint(Theme.accent.resolve(scheme))
+            .tint(Theme.accentInk.resolve(scheme))
         }
     }
 }
@@ -499,6 +499,6 @@ struct TrendTable: View {
         }
         .font(.caption)
         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-        .tint(Theme.accent.resolve(scheme))
+        .tint(Theme.accentInk.resolve(scheme))
     }
 }

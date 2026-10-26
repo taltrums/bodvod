@@ -264,7 +264,7 @@ struct WorkoutCompleteView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "flag.checkered")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(
                 firstTimes == 1
                     ? "First time for one lift. Today's numbers are its starting point — "

@@ -274,7 +274,7 @@ public struct TodayView: View {
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Switches today's focus to \(suggestion.focus.displayName)")
@@ -353,7 +353,7 @@ public struct TodayView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "wand.and.stars")
                         .font(.system(size: 13))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                     Text(
                         "Built for "
                             + "\(generated.budgetMinutes) min · estimated "
@@ -683,7 +683,7 @@ struct PrescriptionCard: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "wand.and.stars")
                         .font(.system(size: 12))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                     Text(score.rationale)
                         .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))

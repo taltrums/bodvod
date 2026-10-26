@@ -74,13 +74,13 @@ public struct CatalogView: View {
                     Button("All") { region = nil }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .tint(region == nil ? Theme.accent.resolve(scheme)
+                        .tint(region == nil ? Theme.accentInk.resolve(scheme)
                                           : Theme.inkMuted.resolve(scheme))
                     ForEach(BodyRegion.allCases, id: \.self) { candidate in
                         Button(candidate.displayName) { region = candidate }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                            .tint(region == candidate ? Theme.accent.resolve(scheme)
+                            .tint(region == candidate ? Theme.accentInk.resolve(scheme)
                                                     : Theme.inkMuted.resolve(scheme))
                     }
                 }
@@ -129,7 +129,7 @@ struct ExerciseRow: View {
                 Text("Form guide")
             }
             .font(.caption2.weight(.medium))
-            .foregroundStyle(Theme.accent.resolve(scheme))
+            .foregroundStyle(Theme.accentInk.resolve(scheme))
             .padding(.top, 1)
         }
         .card(padding: 10)

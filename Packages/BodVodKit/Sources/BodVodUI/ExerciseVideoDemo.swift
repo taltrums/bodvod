@@ -56,7 +56,7 @@ struct ExerciseVideoDemo: View {
         HStack(spacing: 12) {
             Image(systemName: "play.circle.fill")
                 .font(.system(size: 30))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             VStack(alignment: .leading, spacing: 2) {
                 Text("Watch a video demo")
                     .font(.subheadline.weight(.semibold))

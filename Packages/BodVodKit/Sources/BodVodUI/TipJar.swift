@@ -167,7 +167,7 @@ struct TipJarView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Image(systemName: "heart.circle.fill")
                         .font(.system(size: 40))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
 
                     Text(asks ? "Enjoying BodVod?" : "Tip jar")
                         .font(.title3.weight(.semibold))
@@ -267,7 +267,7 @@ struct TipJarView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(text)
                 .font(.caption)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))

@@ -81,11 +81,12 @@ public struct RootView: View {
         // The accent lives on interaction, never on data. Resolved in the theme's own
         // mode: this view's environment still has the system's until the preference
         // below takes effect.
-        .tint(Theme.accent.resolve(theme.colorScheme))
-        .background(Theme.plane.resolve(theme.colorScheme))
-        // Each theme runs in one mode. Midnight, the default, is dark: the interface
-        // is designed for the near-black surface, and every status colour clears 3:1
-        // there rather than two of them needing the icon-and-label fallback.
+        .tint(Theme.accentInk.resolve(theme.colorScheme ?? scheme))
+        .background(Theme.plane.resolve(theme.colorScheme ?? scheme))
+        // Each theme runs in one mode, except Match iPhone, which passes nil to follow
+        // the system. Midnight, the default, is dark: the interface is designed for
+        // the near-black surface, and every status colour clears 3:1 there rather
+        // than two of them needing the icon-and-label fallback.
         .preferredColorScheme(theme.colorScheme)
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
@@ -710,7 +711,7 @@ public struct SettingsView: View {
                 if let message = lock.message {
                     Text(message)
                         .font(.caption2)
-                        .foregroundStyle(Theme.statusWarning)
+                        .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

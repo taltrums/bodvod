@@ -80,7 +80,7 @@ public struct VolumeView: View {
         Button(label) { region = value }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(region == value ? Theme.accent.resolve(scheme) : Theme.inkMuted.resolve(scheme))
+            .tint(region == value ? Theme.accentInk.resolve(scheme) : Theme.inkMuted.resolve(scheme))
     }
 
     /// Status is encoded with colour, so it gets a legend — and every row also

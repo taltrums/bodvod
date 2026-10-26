@@ -95,7 +95,7 @@ struct ReadinessRow: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(
                         feeling == value
-                            ? Theme.accent.resolve(scheme)
+                            ? Theme.accentInk.resolve(scheme)
                             : Theme.inkMuted.resolve(scheme)
                     )
                     .background(
@@ -137,7 +137,7 @@ struct ReadinessRow: View {
             HStack(spacing: 6) {
                 Image(systemName: report.symbolName)
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                 Text("Today: \(report.displayName.lowercased())")
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -250,7 +250,7 @@ struct LimitationsNotice: View {
                         + "where it matters."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.statusWarning)
+                .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             }

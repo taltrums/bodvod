@@ -199,7 +199,7 @@ struct LegalPage: View {
                     ForEach(section.links) { link in
                         Link(link.title, destination: link.url)
                             .font(Theme.body)
-                            .foregroundStyle(Theme.accent.resolve(scheme))
+                            .foregroundStyle(Theme.accentInk.resolve(scheme))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -184,6 +184,7 @@ struct FatigueLegend: View {
 /// A status chip: symbol, colour, and always a word. Hue never carries the
 /// meaning on its own.
 struct StatusChip: View {
+    @Environment(\.colorScheme) private var scheme
     let text: String
     let tint: Color
     let symbolName: String
@@ -196,7 +197,7 @@ struct StatusChip: View {
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(Theme.statusInk(tint, scheme))
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .background(tint.opacity(0.14))
@@ -245,7 +246,7 @@ struct NoticeBanner: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbolName)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.statusWarning)
+                .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
             Text(text)
                 .font(Theme.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))

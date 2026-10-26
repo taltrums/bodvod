@@ -152,10 +152,10 @@ struct PrivacyCover: View {
                 .ignoresSafeArea()
             VStack(spacing: 12) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 28, weight: .semibold))
+                    .scaledFont(28, weight: .semibold)
                     .foregroundStyle(Theme.accent.resolve(scheme))
                 Text("BodVod is locked")
-                    .font(.system(size: 17, weight: .semibold))
+                    .scaledFont(17, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if showsUnlock {
                     Button {

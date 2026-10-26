@@ -21,7 +21,7 @@ struct SettingsRow: View {
                         .fill(Theme.accent.resolve(scheme).opacity(0.15))
                 )
             Text(title)
-                .font(.system(size: 16, weight: .medium))
+                .scaledFont(16, weight: .medium)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .lineLimit(1)
             Spacer(minLength: 8)
@@ -32,7 +32,7 @@ struct SettingsRow: View {
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .padding(.horizontal, 14)

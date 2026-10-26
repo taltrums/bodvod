@@ -288,13 +288,13 @@ struct ThemeSwatch: View {
 
             HStack(spacing: 4) {
                 Text(theme.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14))
+                        .scaledFont(14)
                         .foregroundStyle(Theme.accent.resolve(scheme))
                 }
             }

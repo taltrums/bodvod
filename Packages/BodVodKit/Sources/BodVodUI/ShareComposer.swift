@@ -355,7 +355,7 @@ struct ShareComposer: View {
 
     private func primaryLabel(_ title: String, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
-            .font(.system(size: 14, weight: .semibold))
+            .scaledFont(14, weight: .semibold)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
     }

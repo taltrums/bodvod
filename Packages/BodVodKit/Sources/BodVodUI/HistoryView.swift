@@ -100,7 +100,7 @@ struct HistoryListView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(month.start, format: .dateTime.month(.wide).year())
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
                 Text(
@@ -137,7 +137,7 @@ struct SessionRow: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(HistoryFormat.title(session))
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .lineLimit(1)
                 Text(
@@ -160,7 +160,7 @@ struct SessionRow: View {
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+                .scaledFont(10, weight: .semibold)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .padding(.vertical, 8)
@@ -198,7 +198,7 @@ struct SessionDetailView: View {
                     // second dismiss would close the list too.
                     VStack(alignment: .leading, spacing: 10) {
                         Label("Workout deleted", systemImage: "trash")
-                            .font(.system(size: 15, weight: .semibold))
+                            .scaledFont(15, weight: .semibold)
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text(
                             "Records, recovery, and weekly volume no longer count it."
@@ -271,7 +271,7 @@ struct SessionDetailView: View {
             .font(.caption)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
             Text(HistoryFormat.title(session))
-                .font(.system(size: 22, weight: .semibold))
+                .scaledFont(22, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
             Text(HistoryFormat.summary(session, units: model.profile.units))
@@ -306,7 +306,7 @@ struct SessionDetailView: View {
 
         return VStack(alignment: .leading, spacing: 6) {
             Text(exercise?.name ?? entry.exerciseID)
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             let numbers = HistoryFormat.setNumbers(entry.sets)
             ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
@@ -324,7 +324,7 @@ struct SessionDetailView: View {
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .frame(width: 16, alignment: .trailing)
             Text(HistoryFormat.load(record, tracksWeight: tracksWeight, units: model.profile.units))
-                .font(.system(size: 12, weight: .medium))
+                .scaledFont(12, weight: .medium)
                 .monospacedDigit()
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             Spacer(minLength: 8)
@@ -459,7 +459,7 @@ struct SessionDetailView: View {
                         step: 0.5
                     )
                     Text(HistoryFormat.decimal(rpe))
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         .frame(width: 34, alignment: .trailing)
@@ -492,7 +492,7 @@ struct SessionDetailView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(exercise?.name ?? entry.exerciseID)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
                 Button {
@@ -660,7 +660,7 @@ struct SetEditorRow: View {
 
             Button(action: onDelete) {
                 Image(systemName: "trash")
-                    .font(.system(size: 12))
+                    .scaledFont(12)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .frame(minWidth: 28, minHeight: 28)
                     .contentShape(Rectangle())
@@ -722,7 +722,7 @@ struct NumberField: View {
             TextField(placeholder, text: $text)
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.center)
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .monospacedDigit()
                 .foregroundStyle(isValid ? Theme.inkPrimary.resolve(scheme) : Theme.statusCritical)
                 .frame(width: width)
@@ -747,7 +747,7 @@ struct NumberField: View {
                     lastAccepted = value
                 }
             Text(label)
-                .font(.system(size: 8))
+                .scaledFont(8)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
     }

@@ -57,7 +57,7 @@ struct ExerciseGuideSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .padding(10)
                     .background(Theme.surfaceRaised.resolve(scheme), in: Circle())
@@ -76,7 +76,7 @@ struct ExerciseGuideSheet: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent.resolve(scheme))
             Text(exercise.name)
-                .font(.system(size: 23, weight: .semibold))
+                .scaledFont(23, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -129,10 +129,10 @@ struct ExerciseGuideSheet: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Label(title, systemImage: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(isWarning ? Theme.statusCritical : Theme.inkPrimary.resolve(scheme))
             Text(text)
-                .font(.system(size: 15))
+                .scaledFont(15)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -172,7 +172,7 @@ struct ExerciseGuideSheet: View {
             .padding(.top, 8)
         } label: {
             Text("Training details")
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
         }
         .tint(Theme.accent.resolve(scheme))
@@ -254,7 +254,7 @@ private struct ExercisePoseImages: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text("Movement reference")
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
             if let startImage, let peakImage {
@@ -281,7 +281,7 @@ private struct ExercisePoseImages: View {
             } else if video == nil {
                 VStack(spacing: 7) {
                     Image(systemName: "figure.strengthtraining.traditional")
-                        .font(.system(size: 34))
+                        .scaledFont(34)
                     Text("A reference illustration is not available for this exercise yet.")
                         .font(.caption)
                         .multilineTextAlignment(.center)
@@ -393,7 +393,7 @@ private struct ExercisePoseLoop: View {
                 .frame(height: 230)
 
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                    .scaledFont(11, weight: .semibold)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .padding(8)
                     .background(Theme.surface.resolve(scheme).opacity(0.85), in: Circle())

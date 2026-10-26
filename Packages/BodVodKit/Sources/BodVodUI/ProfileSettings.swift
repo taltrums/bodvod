@@ -14,7 +14,7 @@ struct SettingsGroupTitle: View {
     var body: some View {
         HStack(spacing: 2) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             if let info {
                 InfoButton(topic: info)
@@ -133,7 +133,7 @@ struct FamiliarLiftSettings: View {
                                 HStack(spacing: 4) {
                                     if isOn {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 10, weight: .bold))
+                                            .scaledFont(10, weight: .bold)
                                     }
                                     Text(name)
                                         .font(.caption)
@@ -544,7 +544,7 @@ struct ExclusionSettings: View {
                             .font(.caption)
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text(exercise.primaryMuscles.map(\.displayName).joined(separator: ", "))
-                            .font(.system(size: 9))
+                            .scaledFont(9)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     }
                     Spacer(minLength: 8)
@@ -642,7 +642,7 @@ struct MuscleChips: View {
             HStack(spacing: 3) {
                 if selected {
                     Image(systemName: onSymbol)
-                        .font(.system(size: 9, weight: .semibold))
+                        .scaledFont(9, weight: .semibold)
                 }
                 Text(muscle.displayName)
                     .font(.caption2)

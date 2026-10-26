@@ -66,7 +66,7 @@ struct PastWorkoutSheet: View {
                         dismiss()
                     } label: {
                         Label("Start logging", systemImage: "square.and.pencil")
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaledFont(13, weight: .semibold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                     }

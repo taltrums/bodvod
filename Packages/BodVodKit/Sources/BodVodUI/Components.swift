@@ -34,13 +34,13 @@ struct StatTile: View {
             HStack(spacing: 6) {
                 if let accent, let symbolName {
                     Image(systemName: symbolName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                         .foregroundStyle(accent)
                 }
                 // Proportional figures: a big standalone number looks loose in
                 // tabular digits.
                 Text(value)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .scaledFont(28, weight: .bold, design: .rounded)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .contentTransition(.numericText())
                     .lineLimit(1)
@@ -123,13 +123,13 @@ struct FatigueCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(readout.muscle.displayName)
-                .font(.system(size: 10, weight: .medium))
+                .scaledFont(10, weight: .medium)
                 .lineLimit(2, reservesSpace: true)
                 .multilineTextAlignment(.leading)
             // Only the value is labelled directly, not every attribute — the
             // legend and the detail row carry the rest.
             Text("\(Int((readout.fatigue * 100).rounded()))")
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
                 .monospacedDigit()
         }
         .foregroundStyle(Theme.fatigueLabelColor(readout.fatigue, scheme))
@@ -148,7 +148,7 @@ struct FatigueCell: View {
         .overlay(alignment: .topTrailing) {
             if readout.isPriority {
                 Image(systemName: "star.fill")
-                    .font(.system(size: 7))
+                    .scaledFont(7)
                     .foregroundStyle(Theme.fatigueLabelColor(readout.fatigue, scheme))
                     .padding(3)
             }
@@ -191,9 +191,9 @@ struct StatusChip: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbolName)
-                .font(.system(size: 11, weight: .semibold))
+                .scaledFont(11, weight: .semibold)
             Text(text)
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .lineLimit(1)
         }
         .foregroundStyle(tint)
@@ -244,7 +244,7 @@ struct NoticeBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbolName)
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Theme.statusWarning)
             Text(text)
                 .font(Theme.caption)
@@ -271,13 +271,13 @@ struct RecordRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: isNew ? "trophy.fill" : "trophy")
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(isNew ? Theme.statusWarning : Theme.inkMuted.resolve(scheme))
                 .frame(width: 14)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(exerciseName)
-                    .font(.system(size: 14, weight: .medium))
+                    .scaledFont(14, weight: .medium)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(record.kind.displayName)
                     .font(.caption)
@@ -288,7 +288,7 @@ struct RecordRow: View {
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(record.formattedValue(in: units))
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, weight: .semibold)
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if let context = record.formattedContext(in: units) {

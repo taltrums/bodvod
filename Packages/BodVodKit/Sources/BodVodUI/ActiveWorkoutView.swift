@@ -175,12 +175,12 @@ public struct ActiveWorkoutView: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(session.completedSetCount)")
-                        .font(Theme.display)
+                        .scaledFont(Theme.displaySize, weight: .bold, design: .rounded)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         .contentTransition(.numericText())
                         .animation(.snappy, value: session.completedSetCount)
                     Text("of \(total) sets")
-                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .scaledFont(18, weight: .semibold, design: .rounded)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     Spacer(minLength: 8)
                     Text(Mass.formatted(session.totalVolumeLoadKg, in: model.profile.units))
@@ -478,7 +478,7 @@ public struct ActiveWorkoutView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 15, weight: .semibold))
+                .scaledFont(15, weight: .semibold)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .frame(minWidth: 32, minHeight: 32)
                 .contentShape(Rectangle())
@@ -510,7 +510,7 @@ public struct ActiveWorkoutView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(logged > 0 ? "Swap the rest for…" : "Swap for…")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer()
                 Button("Cancel") { swappingEntry = nil }
@@ -544,17 +544,17 @@ public struct ActiveWorkoutView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.system(size: 11))
+                                .scaledFont(11)
                                 .foregroundStyle(Theme.accent.resolve(scheme))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(option.name)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .scaledFont(12, weight: .medium)
                                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                                 Text(
                                     option.primaryMuscles.map(\.displayName).joined(separator: ", ")
                                         + " · " + option.pattern.displayName
                                 )
-                                .font(.system(size: 9))
+                                .scaledFont(9)
                                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                             }
                             Spacer()
@@ -567,7 +567,7 @@ public struct ActiveWorkoutView: View {
                 // A full page suggests there are more.
                 if options.count == swapLimit {
                     Button("Show more") { swapLimit += 3 }
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(12, weight: .semibold)
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.accent.resolve(scheme))
                 }
@@ -600,10 +600,10 @@ public struct ActiveWorkoutView: View {
                             HStack(spacing: 4) {
                                 if isMissing {
                                     Image(systemName: "xmark")
-                                        .font(.system(size: 9, weight: .bold))
+                                        .scaledFont(9, weight: .bold)
                                 }
                                 Text(item.displayName)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .scaledFont(12, weight: .medium)
                                     .lineLimit(1)
                             }
                             .foregroundStyle(
@@ -631,7 +631,7 @@ public struct ActiveWorkoutView: View {
     private func supersetCueCard(_ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "link")
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.accent.resolve(scheme))
             Text(text)
                 .font(.caption)
@@ -734,17 +734,17 @@ public struct ActiveWorkoutView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "plus.circle")
-                                    .font(.system(size: 11))
+                                    .scaledFont(11)
                                     .foregroundStyle(Theme.accent.resolve(scheme))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(exercise.name)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .scaledFont(12, weight: .medium)
                                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                                     Text(
                                         exercise.primaryMuscles.map(\.displayName)
                                             .joined(separator: ", ")
                                     )
-                                    .font(.system(size: 9))
+                                    .scaledFont(9)
                                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                                 }
                                 Spacer()
@@ -811,7 +811,7 @@ public struct ActiveWorkoutView: View {
                 HStack(spacing: 12) {
                     Slider(value: $reportedRPE, in: 1...10, step: 0.5)
                     Text(reportedRPE.formatted(.number.precision(.fractionLength(0...1))))
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .scaledFont(24, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         .frame(width: 48, alignment: .trailing)
@@ -938,7 +938,7 @@ struct SetRow: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(record.kind == .warmup ? "W" : "\(number)")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .scaledFont(13, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .frame(width: 16, alignment: .center)
@@ -988,7 +988,7 @@ struct SetRow: View {
             } label: {
                 Image(systemName: record.isCompleted
                     ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 30, weight: .regular))
+                    .scaledFont(30, weight: .regular)
                     .foregroundStyle(record.isCompleted
                         ? Theme.statusGood
                         : Theme.inkMuted.resolve(scheme))
@@ -1034,14 +1034,14 @@ struct SetRow: View {
                     TypedValue(value: value, label: label, accept: onTyped)
                 } else {
                     Text(value)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .scaledFont(15, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 Text(label)
-                    .font(.system(size: 10, weight: .medium))
+                    .scaledFont(10, weight: .medium)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
             .frame(minWidth: 30)
@@ -1092,7 +1092,7 @@ struct TypedValue: View {
     var body: some View {
         TextField("0", text: $text)
             .multilineTextAlignment(.center)
-            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .scaledFont(15, weight: .bold, design: .rounded)
             .monospacedDigit()
             .foregroundStyle(isValid ? Theme.inkPrimary.resolve(scheme) : Theme.statusCritical)
             .frame(width: 44)
@@ -1143,7 +1143,7 @@ struct RestTimer: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(format(remaining))
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .scaledFont(40, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(remaining > 0
                             ? Theme.inkPrimary.resolve(scheme)

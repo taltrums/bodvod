@@ -134,17 +134,17 @@ struct VolumeRow: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(readout.muscle.displayName)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if readout.isPriority {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 8))
+                        .scaledFont(8)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 }
                 Spacer(minLength: 8)
                 // The value is labelled at the data end, not on every tick.
                 Text(readout.weeklySets.formatted(.number.precision(.fractionLength(0...1))))
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if readout.isExcluded {

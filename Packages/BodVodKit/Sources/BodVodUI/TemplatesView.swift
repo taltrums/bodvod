@@ -46,7 +46,7 @@ struct TemplatesSection: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(template.name)
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(13, weight: .medium)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     Text(exerciseSummary(template))
                         .font(.caption2)
@@ -79,7 +79,7 @@ struct TemplatesSection: View {
                         confirmingDeletion = template.id
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11))
+                            .scaledFont(11)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     }
                     .buttonStyle(.plain)
@@ -132,7 +132,7 @@ struct SaveAsTemplateControl: View {
             if saved {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11))
+                        .scaledFont(11)
                         .foregroundStyle(Theme.statusInk(Theme.statusGood, scheme))
                     Text("Saved as a routine.")
                         .font(.caption2)
@@ -140,7 +140,7 @@ struct SaveAsTemplateControl: View {
                 }
             } else if isNaming {
                 Text("Name this routine")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(
                     "It keeps the exercises and how many sets you did — not the weights. "

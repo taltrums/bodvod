@@ -166,7 +166,7 @@ struct TipJarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Image(systemName: "heart.circle.fill")
-                        .font(.system(size: 40))
+                        .scaledFont(40)
                         .foregroundStyle(Theme.accentInk.resolve(scheme))
 
                     Text(asks ? "Enjoying BodVod?" : "Tip jar")
@@ -247,10 +247,10 @@ struct TipJarView: View {
                     } label: {
                         HStack {
                             Text(product.displayName)
-                                .font(.system(size: 13, weight: .medium))
+                                .scaledFont(13, weight: .medium)
                             Spacer()
                             Text(product.displayPrice)
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(13, weight: .semibold)
                                 .monospacedDigit()
                         }
                         .frame(maxWidth: .infinity)
@@ -266,7 +266,7 @@ struct TipJarView: View {
     private func note(_ text: String, symbol: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(text)
                 .font(.caption)

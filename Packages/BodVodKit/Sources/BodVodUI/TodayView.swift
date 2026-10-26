@@ -175,11 +175,11 @@ public struct TodayView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(model.plan.count)")
-                    .font(Theme.display)
+                    .scaledFont(Theme.displaySize, weight: .bold, design: .rounded)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .contentTransition(.numericText())
                 Text(model.plan.count == 1 ? "lift" : "lifts")
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .scaledFont(20, weight: .semibold, design: .rounded)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 Spacer(minLength: 8)
                 if let minutes, minutes > 0 {
@@ -268,7 +268,7 @@ public struct TodayView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "lightbulb")
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaledFont(13, weight: .semibold)
                         Text("Try \(suggestion.focus.displayName): \(suggestion.reason)")
                             .font(Theme.caption)
                             .multilineTextAlignment(.leading)
@@ -352,7 +352,7 @@ public struct TodayView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "wand.and.stars")
-                        .font(.system(size: 13))
+                        .scaledFont(13)
                         .foregroundStyle(Theme.accentInk.resolve(scheme))
                     Text(
                         "Built for "
@@ -553,7 +553,7 @@ extension TodayView {
     private func excludedNotice(_ exercise: Exercise) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "hand.raised")
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             Text(
                 "\(exercise.name) will not be suggested again. Settings → Injuries and "
@@ -608,21 +608,21 @@ struct PrescriptionCard: View {
                                 .multilineTextAlignment(.leading)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(prescription.summary(in: units))
-                                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                                    .scaledFont(20, weight: .bold, design: .rounded)
                                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                                 if let change = prescription.changeFromLastKg, abs(change) > 0.001 {
                                     Text(
                                         "\(change > 0 ? "+" : "−")"
                                             + Mass.formatted(abs(change), in: units)
                                     )
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .scaledFont(13, weight: .semibold)
                                     .foregroundStyle(change > 0 ? Theme.statusGood : Theme.statusCritical)
                                 }
                             }
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaledFont(13, weight: .semibold)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                             .rotationEffect(.degrees(isExpanded ? 180 : 0))
                     }
@@ -640,7 +640,7 @@ struct PrescriptionCard: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 15, weight: .semibold))
+                            .scaledFont(15, weight: .semibold)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                             .frame(minWidth: 32, minHeight: 32)
                             .contentShape(Rectangle())
@@ -682,7 +682,7 @@ struct PrescriptionCard: View {
             if let score = planned.score {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "wand.and.stars")
-                        .font(.system(size: 12))
+                        .scaledFont(12)
                         .foregroundStyle(Theme.accentInk.resolve(scheme))
                     Text(score.rationale)
                         .font(Theme.caption)

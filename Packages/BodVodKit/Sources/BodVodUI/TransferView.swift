@@ -66,7 +66,7 @@ struct TransferSection: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 2) {
                 Text("Your data")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 InfoButton(topic: .backups)
             }
@@ -306,7 +306,7 @@ struct TransferSection: View {
     private var recoveryEntry: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Enter the recovery key")
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             Text(
                 "This backup was sealed with another device's key. Its recovery key — the "
@@ -350,7 +350,7 @@ struct TransferSection: View {
     private var recoveryKeySection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Backup recovery key")
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             Text(
                 "Encrypted backups are sealed with a key that never leaves this device. To "
@@ -396,7 +396,7 @@ struct TransferSection: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Import this file?")
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
             if pending.plan.isEmpty {

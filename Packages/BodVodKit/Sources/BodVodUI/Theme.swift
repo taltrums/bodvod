@@ -211,14 +211,71 @@ enum Theme {
     //
     // Rounded for the big figures and screen titles — the one place the app shows a
     // little personality — and the system face everywhere text has to be read.
+    //
+    // Every size follows the iPhone's text size setting: these are text styles, and
+    // the custom sizes elsewhere go through `scaledFont`. A plain
+    // `Font.system(size:)` never grows, so it is kept for the few glyphs that sit in
+    // a fixed-size badge, and for the share card, which is an image.
 
-    /// The one hero figure on a screen.
-    static let display = Font.system(size: 48, weight: .bold, design: .rounded)
-    /// Section and card titles.
-    static let title = Font.system(size: 20, weight: .bold, design: .rounded)
-    static let headline = Font.system(size: 16, weight: .semibold)
+    /// The size of the one hero figure on a screen. Use with `scaledFont`, which
+    /// grows it with the large title.
+    static let displaySize: CGFloat = 48
+    /// Section and card titles: 20 pt at the default text size.
+    static let title = Font.system(.title3, design: .rounded, weight: .bold)
+    /// 16 pt at the default text size.
+    static let headline = Font.system(.callout, weight: .semibold)
     static let body = Font.subheadline
     static let caption = Font.footnote
+}
+
+// MARK: - Scaled type
+
+/// A system font at a chosen size that still grows and shrinks with the iPhone's
+/// text size setting, the way the built-in text styles do.
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, relativeTo style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
+}
+
+extension Font.TextStyle {
+    /// The text style whose default size is nearest `size`, so a custom size scales
+    /// at the same rate as the text around it.
+    static func nearest(to size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ..<11.5: .caption2
+        case ..<12.5: .caption
+        case ..<14: .footnote
+        case ..<15.5: .subheadline
+        case ..<16.5: .callout
+        case ..<18.5: .body
+        case ..<21: .title3
+        case ..<25: .title2
+        case ..<31: .title
+        default: .largeTitle
+        }
+    }
+}
+
+extension View {
+    /// `.font(.system(size:weight:design:))`, but following the text size setting.
+    func scaledFont(
+        _ size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default
+    ) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design, relativeTo: .nearest(to: size)))
+    }
 }
 
 // MARK: - Card chrome
@@ -295,9 +352,9 @@ struct SystemLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbolName)
-                .font(.system(size: 11, weight: .bold))
+                .scaledFont(11, weight: .bold)
             Text(text.uppercased())
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .scaledFont(11, weight: .bold, design: .monospaced)
                 .tracking(2)
         }
         .foregroundStyle(Theme.system.resolve(scheme))
@@ -374,7 +431,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: isFullWidth ? 17 : 15, weight: .semibold))
+            .scaledFont(isFullWidth ? 17 : 15, weight: .semibold)
             .foregroundStyle(labelColor)
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: isFullWidth ? 52 : 44)
             .padding(.horizontal, 16)
@@ -402,7 +459,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 ? Theme.statusInk(Theme.statusCritical, scheme)
                 : Theme.accentInk.resolve(scheme))
         return configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .scaledFont(15, weight: .semibold)
             .foregroundStyle(isEnabled ? color : Theme.inkMuted.resolve(scheme))
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: 44)
             .padding(.horizontal, 14)
@@ -424,7 +481,7 @@ struct ChipButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+            .scaledFont(14, weight: isSelected ? .semibold : .medium)
             .foregroundStyle(
                 isSelected ? Theme.onAccent.resolve(scheme) : Theme.inkSecondary.resolve(scheme)
             )

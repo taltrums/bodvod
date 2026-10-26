@@ -303,7 +303,7 @@ struct OnboardingView: View {
                         set: { answers.daysPerWeek = min(max($0, 1), 7) }
                     ), in: 1...7) {
                         Text("\(days)")
-                            .font(.system(size: 15, weight: .semibold))
+                            .scaledFont(15, weight: .semibold)
                             .monospacedDigit()
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     }
@@ -316,7 +316,7 @@ struct OnboardingView: View {
                         set: { answers.sessionMinutes = $0 }
                     ), in: OnboardingAnswers.sessionMinutesRange, step: 5) {
                         Text("\(minutes) min")
-                            .font(.system(size: 15, weight: .semibold))
+                            .scaledFont(15, weight: .semibold)
                             .monospacedDigit()
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     }
@@ -477,7 +477,7 @@ struct OnboardingView: View {
 
     private func questionLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 14, weight: .semibold))
+            .scaledFont(14, weight: .semibold)
             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
     }
 
@@ -502,7 +502,7 @@ struct OnboardingView: View {
         TextField("—", text: text)
             .textFieldStyle(.roundedBorder)
             .multilineTextAlignment(.center)
-            .font(.system(size: 15, weight: .semibold))
+            .scaledFont(15, weight: .semibold)
             .monospacedDigit()
             .frame(width: 72)
             #if os(iOS)
@@ -520,10 +520,10 @@ struct OnboardingView: View {
             HStack(spacing: 4) {
                 if selected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .scaledFont(11, weight: .bold)
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -621,7 +621,7 @@ struct OnboardingView: View {
                     Task { await revealKey() }
                 } label: {
                     Label("Show my recovery key now", systemImage: "key")
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                 }
                 .buttonStyle(.bordered)
                 Text("Or later, from Settings → Your data.")
@@ -653,7 +653,7 @@ struct OnboardingView: View {
                             set: { enabled in Task { await lock.setEnabled(enabled) } }
                         )
                     )
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(13, weight: .medium)
                     .toggleStyle(.switch)
 
                     Text(
@@ -706,7 +706,7 @@ struct OnboardingView: View {
                     }
                 } label: {
                     Text(page < pageCount - 1 ? "Next" : questionsOnly ? "Done" : "Start training")
-                        .font(.system(size: 15, weight: .semibold))
+                        .scaledFont(15, weight: .semibold)
                         .padding(.horizontal, 12)
                 }
                 .buttonStyle(.primaryCompact)
@@ -721,10 +721,10 @@ struct OnboardingView: View {
     private func hero(_ symbol: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 30, weight: .semibold))
+                .scaledFont(30, weight: .semibold)
                 .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(title)
-                .font(.system(size: 26, weight: .semibold))
+                .scaledFont(26, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -733,7 +733,7 @@ struct OnboardingView: View {
 
     private func paragraph(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 15))
+            .scaledFont(15)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -741,15 +741,15 @@ struct OnboardingView: View {
     private func point(_ symbol: String, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .scaledFont(16, weight: .semibold)
                 .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(text)
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -765,10 +765,10 @@ struct OnboardingView: View {
                 .background(Theme.accent.resolve(scheme), in: Circle())
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(text)
-                    .font(.system(size: 13))
+                    .scaledFont(13)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -818,11 +818,11 @@ private struct BuildingPlanView: View {
             Spacer()
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "wand.and.stars")
-                    .font(.system(size: 30, weight: .semibold))
+                    .scaledFont(30, weight: .semibold)
                     .foregroundStyle(Theme.accentInk.resolve(scheme))
                     .symbolEffect(.pulse, isActive: !reduceMotion && done < steps.count)
                 Text(done < steps.count ? "Building your plan" : "Your plan is ready")
-                    .font(.system(size: 26, weight: .semibold))
+                    .scaledFont(26, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .contentTransition(.opacity)
             }
@@ -846,7 +846,7 @@ private struct BuildingPlanView: View {
                         }
                         .frame(width: 22)
                         Text(step)
-                            .font(.system(size: 15))
+                            .scaledFont(15)
                             .foregroundStyle(
                                 index <= done
                                     ? Theme.inkPrimary.resolve(scheme)

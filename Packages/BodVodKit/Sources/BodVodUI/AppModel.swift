@@ -1207,6 +1207,7 @@ public final class AppModel {
             }
             try await store.save(profile: profile)
             try await store.save(recovery: recovery)
+            WorkoutCalendarStore.shared.clearWorkouts()
             activeSession = nil
             pastWorkoutMinutes = nil
             forgetSwaps()

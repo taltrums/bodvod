@@ -14,6 +14,7 @@ public struct TodayView: View {
     /// The day someone chose to keep the lighter plan, so a new day's suggestion
     /// can still appear if Today stays open overnight.
     @State private var dismissedSleepRestSuggestionDay: Date?
+    @State private var scheduleStore = WorkoutCalendarStore.shared
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -41,6 +42,7 @@ public struct TodayView: View {
                         }
                     }
                     questPanel
+                    WorkoutPlanningPrompt(store: scheduleStore)
                 }
                 if showsCharacter {
                     TrainingCharacterCard(form: model.trainingForm)
@@ -297,6 +299,13 @@ public struct TodayView: View {
     private var moreLinks: some View {
         SettingsRowGroup {
             link(
+                "Workout schedule", symbolName: "calendar.badge.clock",
+                value: upcomingWorkoutCount
+            ) {
+                WorkoutCalendarView(store: scheduleStore)
+            }
+            SettingsRowDivider()
+            link(
                 "This week", symbolName: "calendar",
                 value: "\(model.sessionsThisWeek) of \(model.profile.daysPerWeek)"
             ) {
@@ -315,6 +324,11 @@ public struct TodayView: View {
                 }
             }
         }
+    }
+
+    private var upcomingWorkoutCount: String {
+        let count = scheduleStore.workouts.filter { $0.startsAt > Date() }.count
+        return count == 0 ? "Plan ahead" : "\(count) scheduled"
     }
 
     private func link<Content: View>(

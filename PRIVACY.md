@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective October 18, 2026
+Effective October 28, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -17,12 +17,14 @@ to play an exercise video, which comes from YouTube.
 
 ## Data stored on your device
 
-BodVod stores workout sessions, routines, exercise settings, check-ins, notes,
-profile answers, and app settings in the app's own storage on your phone. Profile
-answers include your age, gender, bodyweight, goal, experience, the equipment you
-have, body parts you trained recently, lifts and weights you already use, and any
-injuries or limits you add. They are used on the phone to choose exercises and set
-starting weights. iOS encrypts this storage while the phone is locked.
+BodVod stores workout sessions, routines, exercise settings, check-ins, notes, and
+profile answers in the app's workout storage on your phone. Scheduled workouts,
+their names and notes, and reminder preferences are stored in the app's local
+settings. Profile answers include your age, gender, bodyweight, goal, experience,
+the equipment you have, body parts you trained recently, lifts and weights you
+already use, and any injuries or limits you add. They are used on the phone to
+choose exercises and set starting weights. iOS encrypts the workout storage while
+the phone is locked.
 
 ## Apple Health
 
@@ -61,8 +63,9 @@ are not given to it. This runs on the phone, and BodVod sends none of it anywher
 
 ## Notifications
 
-Rest timer alerts, and workout reminders if you turn them on, are scheduled on the
-phone. Nothing about them is sent anywhere.
+Rest timer alerts, workout reminders, and daily planning prompts are optional local
+notifications scheduled on the phone. Nothing about them is sent anywhere. You can
+turn them off in the workout schedule or in iOS Settings.
 
 ## Camera, photos, and sharing a workout
 
@@ -102,7 +105,8 @@ or share sheet, and you choose where an export goes.
 ## Retention and deletion
 
 Your data stays on the device until you delete it or remove BodVod. Settings can
-delete every saved workout and routine; it asks first, and your settings stay.
+delete every saved workout, scheduled workout, and routine; it asks first, and your
+other settings stay.
 Deleting the app removes everything BodVod stored on the phone. Export a JSON
 archive or make an encrypted backup first if you want to keep a copy of your
 workouts; routines are not included in either. Data in a device backup may remain

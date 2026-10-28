@@ -685,7 +685,9 @@ public enum InfoLibrary {
                         heading: "The calendar",
                         body: "Days gone by show what you logged and your rest days. From today "
                             + "on, they show what's planned. A planned day that passes with "
-                            + "nothing logged shows nothing: missed days aren't marked."
+                            + "nothing logged shows nothing: missed days aren't marked. The "
+                            + "week at the top of Today shows the same marks, and tapping a "
+                            + "day there from today on plans it."
                     ),
                     InfoSection(
                         heading: "The daily question",

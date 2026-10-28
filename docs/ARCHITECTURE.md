@@ -548,11 +548,13 @@ still is from MAV.
 ### Planning when you train
 
 `Schedule/TrainingSchedule.swift` and `Schedule/ScheduleReminders.swift` in Core;
-`ScheduleView.swift`, `ScheduleNotifications.swift` and `AppModel+Schedule.swift` in the
-UI. The schedule is your usual weekdays and time plus the days that differ, kept on the
-profile. The calendar (Today → Schedule) shows past days from the log and later ones
-from the plan. A planned day that passes with nothing logged shows nothing: nothing is
-ever marked missed.
+`ScheduleView.swift`, `WeekStrip.swift`, `ScheduleNotifications.swift` and
+`AppModel+Schedule.swift` in the UI. The schedule is your usual weekdays and time plus
+the days that differ, kept on the profile. The calendar (Today → Schedule) shows past
+days from the log and later ones from the plan. A planned day that passes with nothing
+logged shows nothing: nothing is ever marked missed. The current week sits at the top of
+Today with the same marks, so the plan is seen without opening anything, and today and
+the days after it open the plan-a-day sheet in one tap.
 
 **Plans are dates and clock times, not instants.** `CalendarDay` and `ClockTime` are read
 in the phone's time zone each time, so "Tuesday at 18:00" stays that through travel and

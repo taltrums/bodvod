@@ -368,6 +368,14 @@ public struct TrainingSchedule: Sendable, Hashable {
         let first = (1...7).contains(firstWeekday) ? firstWeekday : 2
         return (0..<7).map { (first - 1 + $0) % 7 + 1 }
     }
+
+    /// The seven days of the week `day` falls in, from `firstWeekday` on, as the week at
+    /// the top of Today shows them.
+    public static func days(ofWeekContaining day: CalendarDay, firstWeekday: Int) -> [CalendarDay] {
+        let order = Self.week(startingOn: firstWeekday)
+        let start = day.adding(days: -(order.firstIndex(of: day.weekday) ?? 0))
+        return (0..<7).map { start.adding(days: $0) }
+    }
 }
 
 /// What the schedule screen shows for a day.

@@ -14,8 +14,8 @@ public struct TodayView: View {
     /// The day someone chose to keep the lighter plan, so a new day's suggestion
     /// can still appear if Today stays open overnight.
     @State private var dismissedSleepRestSuggestionDay: Date?
-    /// Today, when its time is being changed from the quest panel.
-    @State private var planningToday: DayToPlan?
+    /// A day being planned from the week at the top or the quest panel.
+    @State private var dayToPlan: DayToPlan?
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -27,9 +27,7 @@ public struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
-                        .font(Theme.caption.weight(.medium))
-                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    WeekStrip(model: model) { dayToPlan = DayToPlan(day: $0) }
                     problems
                     if dismissedSleepRestSuggestionDay.map({
                         Calendar.current.isDate($0, inSameDayAs: model.asOf)
@@ -63,7 +61,7 @@ public struct TodayView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Today")
-        .sheet(item: $planningToday) { item in
+        .sheet(item: $dayToPlan) { item in
             PlanDaySheet(model: model, day: item.day)
         }
     }
@@ -220,7 +218,7 @@ public struct TodayView: View {
            let text = Self.scheduleText(model.schedule.plan(on: today))
         {
             Button {
-                planningToday = DayToPlan(day: today)
+                dayToPlan = DayToPlan(day: today)
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "clock")
@@ -272,19 +270,6 @@ public struct TodayView: View {
             }
             .card()
         }
-    }
-
-    /// The next session in a few words: "Today 18:00", "Thu 18:00".
-    private var nextSessionText: String? {
-        let schedule = model.schedule
-        guard let next = model.nextPlannedDay else { return schedule.isEmpty ? "Set up" : nil }
-        let today = model.today
-        let day = today.days(until: next) <= 1
-            ? next.name(today: today)
-            : next.formatted(.dateTime.weekday(.abbreviated))
-        return [day, schedule.plan(on: next).time?.formatted()]
-            .compactMap { $0 }
-            .joined(separator: " ")
     }
 
     // MARK: Place
@@ -388,10 +373,6 @@ public struct TodayView: View {
                 value: "\(model.sessionsThisWeek) of \(model.profile.daysPerWeek)"
             ) {
                 summary
-            }
-            SettingsRowDivider()
-            link("Schedule", symbolName: "calendar.badge.clock", value: nextSessionText) {
-                ScheduleView(model: model)
             }
             if !model.records.isEmpty {
                 SettingsRowDivider()

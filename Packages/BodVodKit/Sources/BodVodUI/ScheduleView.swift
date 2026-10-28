@@ -566,6 +566,14 @@ extension DayStatus {
         }
     }
 
+    /// Whether a workout was logged that day.
+    var isTrained: Bool {
+        switch self {
+        case .trained: true
+        default: false
+        }
+    }
+
     /// Its name in the calendar's legend.
     var legendName: String {
         switch self {

@@ -190,6 +190,20 @@ let scheduleSuite = TestSuite(
             t.expectEqual(january.adding(months: 12).first.isoString, "2028-01-01", "a year on")
         },
 
+        TestCase("the week on Today: seven days from the phone's first weekday") { t in
+            let mondayFirst = TrainingSchedule.days(ofWeekContaining: day("2026-10-28"), firstWeekday: 2)
+            t.expectEqual(mondayFirst.count, 7, "seven days")
+            t.expectEqual(mondayFirst.first?.isoString, "2026-10-26", "a Wednesday's week starts on Monday")
+            t.expectEqual(mondayFirst.last?.isoString, "2026-11-01", "and ends on Sunday, in the next month")
+            t.expectEqual(
+                TrainingSchedule.days(ofWeekContaining: day("2026-11-01"), firstWeekday: 2).first?.isoString,
+                "2026-10-26", "a Sunday is the last day of a week that starts on Monday"
+            )
+            let sundayFirst = TrainingSchedule.days(ofWeekContaining: day("2026-11-01"), firstWeekday: 1)
+            t.expectEqual(sundayFirst.first?.isoString, "2026-11-01", "and the first of one that starts on Sunday")
+            t.expectEqual(sundayFirst.last?.isoString, "2026-11-07", "through Saturday")
+        },
+
         TestCase("reminders: the question, the meal and the start, from the plan") { t in
             let found = planner().reminders(now: wednesdayMorning)
             let today = found.filter { $0.day == day("2026-10-28") }

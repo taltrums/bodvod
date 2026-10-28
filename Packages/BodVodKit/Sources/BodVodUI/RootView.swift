@@ -1,5 +1,6 @@
 import BodVodCore
 import BodVodSecurity
+import Combine
 import SwiftUI
 
 /// The app shell.
@@ -26,6 +27,8 @@ public struct RootView: View {
     /// Checked once per launch, at the first moment nothing covers the app, so it
     /// never tries to appear over a sheet left open in a tab.
     @State private var checkedHealthInvite = false
+    /// The day a reminder's "Other time…" asked to plan, once nothing covers the app.
+    @State private var plannedDay: DayToPlan?
     /// The theme picked in Settings.
     @AppStorage(AppTheme.storageKey) private var storedTheme = AppTheme.midnight.rawValue
 
@@ -117,6 +120,9 @@ public struct RootView: View {
                 // or a run may have arrived since the last read; a profile loaded
                 // meanwhile keeps the readings (see `AppModel.profile`).
                 Task { await model.refreshHealth() }
+                // Answers given from a reminder while BodVod was away, and the
+                // reminders put back in line with the plan.
+                Task { await model.refreshSchedule() }
                 Task { await lock.sceneDidBecomeActive() }
                 offerHealthInviteIfDue()
             default:
@@ -125,8 +131,25 @@ public struct RootView: View {
         }
         // Unlocked, or the lock decided not to lock: the first chance to invite.
         .onChange(of: isCovered) { _, covered in
-            if !covered { offerHealthInviteIfDue() }
+            if !covered {
+                offerHealthInviteIfDue()
+                offerDayToPlan()
+            }
         }
+        // A reminder's button tapped while BodVod is open.
+        .onReceive(
+            NotificationCenter.default.publisher(for: ScheduleStorage.didAnswer)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            Task { await model.refreshSchedule() }
+        }
+        // Midnight, or the phone's clock or time zone changing: every reminder's time
+        // is worked out again from the plan.
+        .onReceive(Self.clockChanges) { _ in
+            model.syncClock()
+            Task { await model.syncReminders() }
+        }
+        .onChange(of: model.dayToPlan) { _, _ in offerDayToPlan() }
         // The cover, while locked — and whenever the app is not in the foreground with
         // the lock on, which is what keeps the app-switcher snapshot from showing your
         // log. The overlay is in this view's own frame, so the very first frame of a
@@ -151,20 +174,23 @@ public struct RootView: View {
         }
         #endif
         #if os(iOS)
-        .fullScreenCover(isPresented: introductionBinding, onDismiss: offerHealthInviteIfDue) {
+        .fullScreenCover(isPresented: introductionBinding, onDismiss: introductionDismissed) {
             OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
                 finishIntroduction()
             }
         }
         #else
-        .sheet(isPresented: introductionBinding, onDismiss: offerHealthInviteIfDue) {
+        .sheet(isPresented: introductionBinding, onDismiss: introductionDismissed) {
             OnboardingView(lock: lock, model: model, questionsOnly: asksQuestionsOnly) {
                 finishIntroduction()
             }
         }
         #endif
-        .sheet(isPresented: $showsHealthInvite) {
+        .sheet(isPresented: $showsHealthInvite, onDismiss: offerDayToPlan) {
             HealthInviteView(model: model, asksForSteps: invitesForSteps)
+        }
+        .sheet(item: $plannedDay) { item in
+            PlanDaySheet(model: model, day: item.day)
         }
         .environment(lock)
         .environment(tipJar)
@@ -193,11 +219,38 @@ public struct RootView: View {
         showsIntroduction = false
     }
 
+    private func introductionDismissed() {
+        offerHealthInviteIfDue()
+        offerDayToPlan()
+    }
+
+    /// The time picker for the day a reminder asked about, never over the
+    /// introduction, the lock or the Apple Health invitation.
+    private func offerDayToPlan() {
+        guard let day = model.dayToPlan, !showsIntroduction, !showsHealthInvite, !isCovered
+        else { return }
+        model.dayToPlan = nil
+        plannedDay = DayToPlan(day: day)
+    }
+
+    /// The day turning over, and the phone's clock or time zone being changed, on the
+    /// main thread.
+    private static var clockChanges: AnyPublisher<Notification, Never> {
+        let center = NotificationCenter.default
+        return Publishers.Merge3(
+            center.publisher(for: .NSCalendarDayChanged),
+            center.publisher(for: .NSSystemTimeZoneDidChange),
+            center.publisher(for: .NSSystemClockDidChange)
+        )
+        .receive(on: DispatchQueue.main)
+        .eraseToAnyPublisher()
+    }
+
     /// After the introduction, never over it or over the lock. Someone who has never
     /// turned Apple Health on is asked whether to; someone who turned it on before
     /// steps were read is asked for steps. Once per phone, either way.
     private func offerHealthInviteIfDue() {
-        guard !checkedHealthInvite, !showsIntroduction, !isCovered else { return }
+        guard !checkedHealthInvite, !showsIntroduction, !isCovered, plannedDay == nil else { return }
         checkedHealthInvite = true
         guard model.isHealthInviteDue else { return }
         invitesForSteps = model.asksForNewHealthAccess
@@ -307,6 +360,8 @@ public struct SettingsView: View {
                 row("Training", symbolName: "figure.strengthtraining.traditional",
                     value: model.profile.goal.displayName) { trainingGroup }
                 SettingsRowDivider()
+                row("Schedule", symbolName: "calendar.badge.clock") { ScheduleView(model: model) }
+                SettingsRowDivider()
                 row("Body", symbolName: "figure.arms.open") { BodySettings(model: model) }
                 SettingsRowDivider()
                 row("Equipment", symbolName: "dumbbell") { EquipmentSettings(model: model) }
@@ -365,7 +420,13 @@ public struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 SettingsRowDivider()
-                row("Reminders", symbolName: "bell") { ReminderSettings(model: model) }
+                row(
+                    "Reminders",
+                    symbolName: "bell",
+                    value: model.reminderSettings.isAnyOn ? "On" : "Off"
+                ) {
+                    ReminderSettings(model: model)
+                }
                 SettingsRowDivider()
                 if lock != nil {
                     row("Privacy", symbolName: "lock") { privacyGroup }
@@ -491,6 +552,16 @@ public struct SettingsView: View {
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 }
                 .fixedSize()
+            }
+            let usualDays = model.schedule.usualWeekdays.count
+            if usualDays > 0, usualDays != model.profile.daysPerWeek {
+                Text(
+                    "Your usual week in Schedule has \(usualDays) "
+                        + (usualDays == 1 ? "day." : "days.")
+                )
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             picker("Units", selection: Binding(

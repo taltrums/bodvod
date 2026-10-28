@@ -52,6 +52,16 @@ public final class AppModel {
             if profile.health != healthReading {
                 profile.health = healthReading
             }
+            // The schedule decides only which reminders wait, so planning a day leaves
+            // today's plan, and any on-device suggestions for it, as they were.
+            if oldValue.schedule != profile.schedule {
+                var unscheduled = oldValue
+                unscheduled.schedule = profile.schedule
+                if unscheduled == profile {
+                    remindersMayHaveChanged()
+                    return
+                }
+            }
             recompute()
         }
     }
@@ -63,6 +73,11 @@ public final class AppModel {
     /// Workouts from Apple Health already answered on Today, so each is asked about
     /// once. Health's identifiers only, kept on this phone.
     var answeredHealthWorkouts: [UUID] = HealthPreferences.answeredWorkouts
+    /// Which of the schedule's reminders are on: this phone's setting, not the
+    /// profile's. See `AppModel+Schedule.swift`.
+    public internal(set) var reminderSettings: ScheduleReminderSettings = ScheduleStorage.settings
+    /// A day to open the time picker for, from a reminder's "Other time…".
+    public var dayToPlan: CalendarDay?
     public var recovery: RecoveryProfile {
         didSet { recompute() }
     }
@@ -127,7 +142,14 @@ public final class AppModel {
     /// `isCompleted == false` holding prescribed values, and logging fills in what
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
-    public internal(set) var activeSession: WorkoutSession?
+    public internal(set) var activeSession: WorkoutSession? {
+        didSet {
+            // Starting or ending one decides whether today's reminders still apply.
+            if (oldValue == nil) != (activeSession == nil) {
+                remindersMayHaveChanged()
+            }
+        }
+    }
 
     /// Gear you said is not there during this workout. Every swap after that leaves it
     /// out too, so you are not offered the dumbbells you just said you do not have.
@@ -156,6 +178,20 @@ public final class AppModel {
     public var settingsUnreadable: Bool {
         unreadable[.profile] != nil || unreadable[.recovery] != nil
     }
+
+    /// Whether the saved profile could not be read, so the one in use is a stand-in.
+    var isProfileUnreadable: Bool {
+        unreadable[.profile] != nil
+    }
+
+    /// Set once ``load()`` has read what is saved. Until then the profile is the
+    /// default one, and nothing may replace the phone's reminders from it.
+    @ObservationIgnored var hasLoaded = false
+    /// What the reminders looked like at the last sync, so a recompute that changes
+    /// nothing about them leaves the notification centre alone.
+    @ObservationIgnored var lastReminderSignature: Set<String>?
+    /// The last sync of the reminders still running. Each waits for the one before it.
+    @ObservationIgnored var reminderSync: Task<Void, Never>?
 
     /// What could not be read at launch, in words for a banner. The details are in
     /// ``historyLoadError`` and ``settingsLoadError``.
@@ -385,6 +421,8 @@ public final class AppModel {
         // so setting it after the profile avoids computing twice with a stale one.
         sessions = history
         storeError = writeProblem
+        hasLoaded = true
+        await finishLoadingSchedule()
     }
 
     /// Save the settings in use over saved ones that could not be read.
@@ -1131,7 +1169,7 @@ public final class AppModel {
     }
 
     /// Adopt an edited profile, if anything changed, and save it.
-    private func apply(_ updated: UserProfile) {
+    func apply(_ updated: UserProfile) {
         guard updated != profile else { return }
         profile = updated
         Task { await self.saveSettings() }
@@ -1379,6 +1417,9 @@ public final class AppModel {
         records = RecordDetector.records(
             in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
         )
+        // A workout logged, a rest day, a plan moved: any of them can change which
+        // reminders should be waiting.
+        remindersMayHaveChanged()
     }
 
     /// Build the day's deterministic workout, with optional local-AI preferences.

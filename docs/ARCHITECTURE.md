@@ -545,6 +545,55 @@ it, it keeps a pull of its own, `priorityTargetWeight`, that eases to nothing at
 The explanation quotes those numbers, and the Volume screen shows how far a priority
 still is from MAV.
 
+### Planning when you train
+
+`Schedule/TrainingSchedule.swift` and `Schedule/ScheduleReminders.swift` in Core;
+`ScheduleView.swift`, `ScheduleNotifications.swift` and `AppModel+Schedule.swift` in the
+UI. The schedule is your usual weekdays and time plus the days that differ, kept on the
+profile. The calendar (Today → Schedule) shows past days from the log and later ones
+from the plan. A planned day that passes with nothing logged shows nothing: nothing is
+ever marked missed.
+
+**Plans are dates and clock times, not instants.** `CalendarDay` and `ClockTime` are read
+in the phone's time zone each time, so "Tuesday at 18:00" stays that through travel and
+clock changes. Lead times are subtracted as elapsed time, so the meal reminder comes two
+real hours before a session even on the night the clocks change.
+
+**A notification can't check anything when it goes off, so everything is decided ahead
+and decided again whenever something changes.** `ReminderPlanner` is pure: the schedule,
+the switches, a calendar, and the days trained, rested and answered in; the reminders
+that should be waiting out. A workout logged or started, a rest day, a plan moved, a
+switch flipped, the app coming back, midnight, a time zone or clock change: each runs it
+again, and `ScheduleNotificationCenter.sync` changes only what differs. It never removes
+everything at once, which would take the rest alert with it, and it takes down
+notifications already on screen that are no longer true. Requests are one-off calendar
+triggers, `ReminderPlanner.windowDays` ahead and at most `maximumPending`, inside the 64
+iOS keeps for an app.
+
+Three reminders, each off until turned on:
+
+- **The daily question**, on usual days, or every day with no usual week. Morning people
+  are asked the evening before, everyone else that morning, and a question that would
+  come less than `askMarginMinutes` before the session or its first reminder moves to the
+  evening before. Never in the quiet hours, 22:00 to 06:00. "Not today" leaves the day
+  free; it is not a rest day, so recovery doesn't change.
+- **The meal reminder**, two hours before a session with a time, skipped when that falls
+  in the quiet hours. No amounts and nothing about your body: a nudge, not advice.
+- **Starts soon**, 30 minutes before, at whatever time was picked.
+
+**Answering without opening the app.** `NotificationResponder`, the notification
+centre's delegate, is set in the app's `init` so it is there when a tap is what launches
+the app. It isn't tied to the main actor and needs nothing loaded: it queues the answer
+in `UserDefaults` and fixes that day's reminders from what the notification carries, and
+the app writes queued answers into the plan once `load()` has read the profile. Buttons
+that answer in the background need the phone unlocked, so nobody can change the plan
+from a locked phone. Nothing syncs before the first load, or over a saved profile
+that couldn't be read, so a stand-in profile can never wipe the phone's reminders. After
+`unansweredLimit` questions in a row go unanswered, Today offers to stop asking.
+
+The old "Remind me to train" (`WorkoutReminderSchedule`) is carried over once: its days
+become the usual week, and its time the question's.
+
 ### Charts
 
 Three encodings, each picked from the data's job rather than by taste:

@@ -146,8 +146,9 @@ struct PrivacyPolicyView: View {
         ]),
         LegalSection(title: "Changes and contact", paragraphs: [
             "If this policy changes, the new version will appear here with a new "
-                + "effective date. For privacy questions, contact Mohd Talha through "
-                + "the support link on BodVod's App Store page.",
+                + "effective date. For privacy questions, email Mohd Talha at "
+                + "mohdtalha@oddlybuilt.net, or use the support link on BodVod's App "
+                + "Store page.",
         ]),
     ]
 

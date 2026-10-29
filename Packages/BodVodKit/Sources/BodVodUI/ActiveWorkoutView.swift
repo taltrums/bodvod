@@ -55,6 +55,9 @@ public struct ActiveWorkoutView: View {
                     let recordExerciseIDs = Set(activeRecords.map(\.exerciseID))
                     let orderedEntries = session.orderedEntries
                     header(session, activeRecords: activeRecords)
+                    if let leftAt = model.leftAt {
+                        longBreakCard(session, leftAt: leftAt)
+                    }
                     if let supersetCue {
                         supersetCueCard(supersetCue)
                     }
@@ -623,6 +626,52 @@ public struct ActiveWorkoutView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Back to a workout after a long break: carry on, or save it as it was when you
+    /// left, so one from yesterday does not last until today. Asked, never decided for
+    /// you — only you end a workout.
+    private func longBreakCard(_ session: WorkoutSession, leftAt: Date) -> some View {
+        let when = leftAt.formatted(date: .abbreviated, time: .shortened)
+        let hasWork = !session.completedSets.isEmpty
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Still going?", systemImage: "clock.arrow.circlepath")
+                .font(Theme.headline)
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text(
+                hasWork
+                    ? "You left this workout on \(when). Everything you logged is here. Carry "
+                        + "on, or save it to your history as it was when you left."
+                    : "You left this workout on \(when). It is just as you left it."
+            )
+            .font(Theme.caption)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { longBreakButtons(hasWork: hasWork) }
+                VStack(spacing: 8) { longBreakButtons(hasWork: hasWork) }
+            }
+        }
+        .card()
+    }
+
+    @ViewBuilder private func longBreakButtons(hasWork: Bool) -> some View {
+        Button("Carry on") { model.carryOn() }
+            .buttonStyle(.secondaryFullWidth)
+        if hasWork {
+            Button("Save as it was") {
+                guard !isSaving else { return }
+                isSaving = true
+                Task {
+                    let saved = await model.saveAsItStood()
+                    isSaving = false
+                    supersetCue = nil
+                    finished = saved
+                }
+            }
+            .buttonStyle(.secondaryFullWidth)
+            .disabled(isSaving)
         }
     }
 

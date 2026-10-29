@@ -128,8 +128,9 @@ public final class AppModel {
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
     ///
-    /// Saved after every change, so iOS ending the app in the background does not end
-    /// the workout. See ``saveActiveWorkout()``.
+    /// Saved after every change, so nothing but you ends it: not iOS ending the app in
+    /// the background, a swipe in the app switcher, or a crash. See
+    /// ``saveActiveWorkout()``.
     public internal(set) var activeSession: WorkoutSession? {
         didSet {
             // A new workout replaces whatever the last launch had to say about the old.
@@ -138,8 +139,16 @@ public final class AppModel {
             if let rest, activeSession?.entries.contains(where: { $0.id == rest.entryID }) != true {
                 stopRest()
             }
+            if activeSession == nil { leftAt = nil }
             activeWorkoutChanged()
         }
+    }
+
+    /// When the workout in progress was left, if it was left longer than
+    /// ``ActiveWorkout/longBreak`` and you have not yet said whether you are carrying
+    /// on. The workout screen asks; see ``carryOn()`` and ``saveAsItStood()``.
+    public private(set) var leftAt: Date? {
+        didSet { activeWorkoutChanged() }
     }
 
     /// The rest running between sets, if one is, shown on the exercise it follows.
@@ -162,9 +171,8 @@ public final class AppModel {
         didSet { activeWorkoutChanged() }
     }
 
-    /// What happened to the workout that was in progress when the app last closed, when
-    /// it could not simply be put back: it had been left so long it was saved to
-    /// history, or it could not be read. Cleared when the next workout starts.
+    /// Why the workout that was in progress when the app last closed could not be put
+    /// back: its saved copy could not be read. Cleared when the next workout starts.
     public private(set) var restoreNotice: String?
 
     /// Whether the workout in progress has changed since it was last written.
@@ -423,7 +431,7 @@ public final class AppModel {
         // took the saved copy with it.
         if activeSession == nil {
             do {
-                try await restoreActiveWorkout(into: &history, historyRead: historyRead)
+                try await restoreActiveWorkout(history: history)
             } catch {
                 writeProblem = writeProblem ?? String(describing: error)
             }
@@ -437,16 +445,9 @@ public final class AppModel {
         storeError = writeProblem
     }
 
-    /// Put back the workout that was in progress when the app last closed, or, if it
-    /// was left too long ago, add it to `history` as it stood. See ``ActiveWorkout``.
-    ///
-    /// While the history cannot be read, a workout that is not simply put back is left
-    /// where it is: there is no telling whether it was finished, and the next launch
-    /// can decide.
-    private func restoreActiveWorkout(
-        into history: inout [WorkoutSession],
-        historyRead: Bool
-    ) async throws {
+    /// Put back the workout that was in progress when the app last closed, however it
+    /// closed and however long ago. See ``ActiveWorkout/restore(_:history:now:)``.
+    private func restoreActiveWorkout(history: [WorkoutSession]) async throws {
         let saved: ActiveWorkout?
         do {
             saved = try await store.loadActiveWorkout()
@@ -466,22 +467,31 @@ public final class AppModel {
             swappedOut = workout.swappedOut
             // Its alert is still scheduled from before, so only the timer comes back.
             rest = workout.rest
-        case let .saveToHistory(session):
-            guard historyRead else { return }
-            // History first: if clearing the saved copy then fails, the next launch
-            // finds this already in history and lets it go.
-            try await store.save(session: session)
-            history.append(session)
-            try await store.save(activeWorkout: nil)
-            let when = session.startedAt.formatted(
-                .dateTime.day().month(.abbreviated).hour().minute()
-            )
-            restoreNotice = "Your workout from \(when) had been left for more than six "
-                + "hours, so it has been saved to your history as it stood."
+            leftAt = workout.leftAt
         case .discard:
-            guard historyRead else { return }
+            // Finished already: only the clearing of this copy did not happen.
             try await store.save(activeWorkout: nil)
         }
+    }
+
+    /// "Carrying on": the answer to coming back to a workout after a long break.
+    public func carryOn() {
+        leftAt = nil
+    }
+
+    /// "Save it as it was": the other answer to coming back after a long break. The
+    /// workout goes into history ending when its last set was logged, rather than now,
+    /// so one from yesterday does not last until today.
+    ///
+    /// Returns the workout as saved, for the finish screen. With no working set done
+    /// there is nothing to save, and the workout is left as it is.
+    @discardableResult
+    public func saveAsItStood() async -> WorkoutSession? {
+        guard let active = activeSession, !active.completedSets.isEmpty else { return nil }
+        let left = ActiveWorkout(
+            session: active, pastWorkoutMinutes: pastWorkoutMinutes, leftAt: leftAt, savedAt: Date()
+        )
+        return await finish(endingAt: left.endedAt, sessionRPE: nil)
     }
 
     /// Wait until the workout in progress, as it is now, is on disk.
@@ -507,6 +517,7 @@ public final class AppModel {
                         missingGear: missingGear,
                         swappedOut: swappedOut,
                         rest: rest,
+                        leftAt: leftAt,
                         savedAt: Date()
                     )
                 }
@@ -996,6 +1007,15 @@ public final class AppModel {
     @discardableResult
     public func finishWorkout(sessionRPE: Double?) async -> WorkoutSession? {
         guard let active = activeSession else { return nil }
+        let endedAt = pastWorkoutMinutes.map {
+            active.startedAt.addingTimeInterval(TimeInterval($0 * 60))
+        } ?? now
+        return await finish(endingAt: endedAt, sessionRPE: sessionRPE)
+    }
+
+    /// Save the workout in progress to history, ending at `endedAt`, and close it.
+    private func finish(endingAt endedAt: Date, sessionRPE: Double?) async -> WorkoutSession? {
+        guard let active = activeSession else { return nil }
 
         // Warm-ups alone are not a workout: without a working set it is discarded,
         // the same as a session with nothing logged.
@@ -1006,9 +1026,6 @@ public final class AppModel {
             return nil
         }
 
-        let endedAt = pastWorkoutMinutes.map {
-            active.startedAt.addingTimeInterval(TimeInterval($0 * 60))
-        } ?? now
         let session = active.finished(at: endedAt, sessionRPE: sessionRPE)
 
         do {

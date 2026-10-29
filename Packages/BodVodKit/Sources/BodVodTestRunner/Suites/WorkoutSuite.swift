@@ -463,10 +463,10 @@ let workoutSuite = TestSuite(
                 savedAt: gymEpoch
             )
 
-            let later = gymEpoch.addingTimeInterval(ActiveWorkout.resumableFor - 60)
+            let later = gymEpoch.addingTimeInterval(ActiveWorkout.longBreak - 60)
             t.expectEqual(
                 ActiveWorkout.restore(saved, history: [], now: later), .resume(saved),
-                "just under the limit, it is put back with its swaps and missing gear"
+                "it is put back with its swaps and missing gear, and nothing is asked"
             )
             t.expectEqual(
                 ActiveWorkout.restore(saved, history: [], now: gymEpoch.addingTimeInterval(-600)),
@@ -525,7 +525,7 @@ let workoutSuite = TestSuite(
             t.expect(stray.rest == nil, "a rest for an exercise no longer there has nowhere to show")
         },
 
-        TestCase("a workout left overnight is saved to history as it stood") { t in
+        TestCase("a workout left overnight still comes back with every set, and asks") { t in
             var session = workout([
                 planned("barbell-bench-press", order: 0),
                 planned("barbell-row", order: 1),
@@ -534,26 +534,43 @@ let workoutSuite = TestSuite(
             logNext(bench, in: &session)
             logNext(bench, in: &session)
             session.entries[0].sets[1].completedAt = gymEpoch.addingTimeInterval(600)
-            let saved = ActiveWorkout(session: session, savedAt: gymEpoch.addingTimeInterval(900))
+            let left = gymEpoch.addingTimeInterval(900)
+            let saved = ActiveWorkout(session: session, savedAt: left)
 
             let nextMorning = gymEpoch.addingTimeInterval(14 * 3600)
-            guard case let .saveToHistory(filed) = ActiveWorkout.restore(
+            guard case let .resume(back) = ActiveWorkout.restore(
                 saved, history: [], now: nextMorning
             ) else {
-                t.fail("a workout left fourteen hours with sets done is saved")
+                t.fail("a workout left fourteen hours is put back, not ended")
                 return
             }
-            t.expectEqual(filed.id, session.id, "the same workout")
+            t.expectEqual(back.session, session, "every set logged, and every one still to do")
+            t.expectEqual(back.leftAt, left, "and it knows when it was left, to ask")
+
+            // Closed again before answering: still asks, about the same break.
+            var resaved = back
+            resaved.savedAt = nextMorning
+            guard case let .resume(again) = ActiveWorkout.restore(
+                resaved, history: [], now: nextMorning.addingTimeInterval(60)
+            ) else {
+                t.fail("put back again")
+                return
+            }
+            t.expectEqual(again.leftAt, left, "the question outlives another relaunch")
+
+            // "Save as it was" ends it at the last set, not this morning.
+            let stood = back.asItStood
+            t.expectEqual(stood.id, session.id, "the same workout")
             t.expectEqual(
-                filed.endedAt, gymEpoch.addingTimeInterval(600),
+                stood.endedAt, gymEpoch.addingTimeInterval(600),
                 "ended when the last set was logged, not when it was found"
             )
-            t.expectEqual(filed.entries.count, 1, "the exercise never started is left out")
-            t.expectEqual(filed.entries.first?.sets.count, 2, "and only the sets done are kept")
-            t.expect(filed.sessionRPE == nil, "nobody was asked how hard it was")
+            t.expectEqual(stood.entries.count, 1, "the exercise never started is left out")
+            t.expectEqual(stood.entries.first?.sets.count, 2, "and only the sets done are kept")
+            t.expect(stood.sessionRPE == nil, "nobody was asked how hard it was")
         },
 
-        TestCase("a past workout left too long is saved with its own length") { t in
+        TestCase("a past workout saved as it was keeps its own length") { t in
             let started = gymEpoch.addingTimeInterval(-3 * 86_400)
             var session = WorkoutSession(
                 startedAt: started, title: "Past", entries: [planned("barbell-bench-press", order: 0)]
@@ -561,33 +578,45 @@ let workoutSuite = TestSuite(
             logNext(session.entries[0].id, in: &session)
             let saved = ActiveWorkout(session: session, pastWorkoutMinutes: 45, savedAt: gymEpoch)
 
-            guard case let .saveToHistory(filed) = ActiveWorkout.restore(
+            guard case let .resume(back) = ActiveWorkout.restore(
                 saved, history: [], now: gymEpoch.addingTimeInterval(86_400)
             ) else {
-                t.fail("a past workout left a day with a set logged is saved")
+                t.fail("a past workout left a day is put back")
                 return
             }
+            t.expectEqual(back.pastWorkoutMinutes, 45, "still a past workout")
             t.expectEqual(
-                filed.endedAt, started.addingTimeInterval(45 * 60),
+                back.asItStood.endedAt, started.addingTimeInterval(45 * 60),
                 "it lasted the 45 minutes it was given"
             )
         },
 
-        TestCase("a workout left with nothing done, or already finished, is let go") { t in
-            // Warm-ups alone are not a workout, the same rule as finishing.
+        TestCase("nothing but you ends a workout, however long it is left") { t in
+            // Nothing but a warm-up done, then a week away.
             var warmedUp = workout([planned("barbell-bench-press", order: 0)])
             warmedUp.entries[0].sets.insert(
                 SetRecord(kind: .warmup, reps: 10, weightKg: 20, isCompleted: true, completedAt: gymEpoch),
                 at: 0
             )
-            let abandoned = ActiveWorkout(session: warmedUp, savedAt: gymEpoch)
-            t.expectEqual(
-                ActiveWorkout.restore(abandoned, history: [], now: gymEpoch.addingTimeInterval(86_400)),
-                .discard,
-                "a day-old workout with only a warm-up done is not saved"
-            )
+            let aWeekLater = gymEpoch.addingTimeInterval(7 * 86_400)
+            let warm = ActiveWorkout(session: warmedUp, savedAt: gymEpoch)
+            guard case let .resume(back) = ActiveWorkout.restore(warm, history: [], now: aWeekLater) else {
+                t.fail("a week-old workout with only a warm-up done is put back")
+                return
+            }
+            t.expectEqual(back.session, warmedUp, "warm-up and all")
 
-            // Saved to history, and then the app closed before the copy was cleared.
+            // Started and never touched.
+            let untouched = ActiveWorkout(
+                session: workout([planned("barbell-bench-press", order: 0)]), savedAt: gymEpoch
+            )
+            guard case .resume = ActiveWorkout.restore(untouched, history: [], now: aWeekLater) else {
+                t.fail("an untouched workout is put back too")
+                return
+            }
+
+            // The one exception: finished and in history, with the app closed before the
+            // saved copy was cleared.
             var session = workout([planned("barbell-bench-press", order: 0)])
             logNext(session.entries[0].id, in: &session)
             let finished = session.finished(at: gymEpoch.addingTimeInterval(1800), sessionRPE: 7)

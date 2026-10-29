@@ -111,6 +111,7 @@ private func workoutInProgress() -> ActiveWorkout {
             seconds: 180,
             note: "Longer than planned"
         ),
+        leftAt: storeEpoch.addingTimeInterval(-8 * 3600),
         savedAt: storeEpoch
     )
 }
@@ -637,6 +638,38 @@ let storeSuite = TestSuite(
             t.expect(
                 try waitFor { try await reopened.loadActiveWorkout() } == nil,
                 "it is part of \"delete everything\""
+            )
+        },
+
+        TestCase("the workout in progress survives the app dying without closing the store") { t in
+            // A swipe in the app switcher, iOS ending the app, and a crash all look the
+            // same from here: the process stops, with no chance to close or flush. A
+            // second store over the file, with the first never closed, is the launch
+            // that follows.
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let dying = try SQLiteWorkoutStore(url: url)
+
+            // Saved as each set is logged, the way the app does.
+            var workout = workoutInProgress()
+            let entry = workout.session.entries[0]
+            try waitFor { [workout] in try await dying.save(activeWorkout: workout) }
+            for index in entry.sets.indices where !entry.sets[index].isCompleted {
+                workout.session.entries[0].sets[index].isCompleted = true
+                workout.session.entries[0].sets[index].completedAt = storeEpoch
+                try waitFor { [workout] in try await dying.save(activeWorkout: workout) }
+            }
+
+            let relaunched = try SQLiteWorkoutStore(url: url)
+            defer {
+                try? waitFor { await relaunched.close() }
+                try? waitFor { await dying.close() }
+            }
+            let back = try waitFor { try await relaunched.loadActiveWorkout() }
+            t.expectEqual(back, Optional(workout), "it comes back with the last set logged")
+            t.expectEqual(
+                back?.session.completedSetCount, entry.sets.count,
+                "every set, including the one logged just before"
             )
         },
 

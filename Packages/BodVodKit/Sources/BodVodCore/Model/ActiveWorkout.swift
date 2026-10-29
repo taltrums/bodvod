@@ -5,9 +5,9 @@ import Foundation
 // iOS ends an app it has put in the background whenever it wants the memory back. A
 // workout held only in memory went with it: you came back from a rest with the phone
 // locked to an empty Workout tab and every set to log again. So the workout is saved
-// after every change and read back on launch, and this decides what to do with what
-// was read — carry on with it, or, if it was left long ago, put it in history as it
-// stood.
+// after every change and read back on launch, whatever ended the app: the system, a
+// swipe in the app switcher, or a crash. Only you end a workout. One left a long time
+// ago still comes back as it was, and asks whether you are carrying on.
 
 /// A workout in progress, with the things that go with it, as saved after each change.
 public struct ActiveWorkout: Codable, Sendable, Hashable {
@@ -21,6 +21,10 @@ public struct ActiveWorkout: Codable, Sendable, Hashable {
     public var swappedOut: Set<String>
     /// The rest running between sets, if one was.
     public var rest: RestPeriod?
+    /// When it was left for longer than ``longBreak``, while you have not yet said
+    /// whether you are carrying on. Kept, so the question is still there if the app
+    /// is closed again before it is answered.
+    public var leftAt: Date?
     /// When this was saved, which is when anything in it last changed. The real
     /// time, even in the demo, since it measures how long the app was left.
     public var savedAt: Date
@@ -31,6 +35,7 @@ public struct ActiveWorkout: Codable, Sendable, Hashable {
         missingGear: Set<Equipment> = [],
         swappedOut: Set<String> = [],
         rest: RestPeriod? = nil,
+        leftAt: Date? = nil,
         savedAt: Date
     ) {
         self.session = session
@@ -38,6 +43,7 @@ public struct ActiveWorkout: Codable, Sendable, Hashable {
         self.missingGear = missingGear
         self.swappedOut = swappedOut
         self.rest = rest
+        self.leftAt = leftAt
         self.savedAt = savedAt
     }
 }
@@ -66,31 +72,31 @@ public struct RestPeriod: Codable, Sendable, Hashable {
 }
 
 extension ActiveWorkout {
-    /// How long a workout can sit untouched and still be picked up where it was left.
+    /// How long a workout can sit untouched before coming back to it asks whether you
+    /// are still going.
     ///
-    /// Long enough for a rest, a phone call, or a drive between gyms, and too short
-    /// for a night's sleep: a workout left since yesterday is over, and carrying on
-    /// would make it last all night.
-    public static let resumableFor: TimeInterval = 6 * 3600
+    /// Long enough for a rest, a phone call, or a drive between gyms; a night's sleep
+    /// is longer. It only asks: the workout is never ended for you, but finishing one
+    /// left since yesterday would make it last all night, so saving it as it stood
+    /// when you left is offered too.
+    public static let longBreak: TimeInterval = 6 * 3600
 
     /// What to do with a saved workout on launch.
     public enum Restore: Sendable, Equatable {
         /// Carry on with it, as it was.
         case resume(ActiveWorkout)
-        /// It was left too long ago to still be going: save this to history.
-        case saveToHistory(WorkoutSession)
-        /// Nothing to keep: nothing in it was logged, or it is already in history.
+        /// It is already in history, so there is nothing to put back.
         case discard
     }
 
     /// What to do with `saved`, read back at `now`.
     ///
-    /// A workout already in `history` was finished, and only clearing the saved copy
-    /// did not happen, so it is not put back to be finished twice. One changed in the
-    /// last ``resumableFor`` comes back as it was, with its rest if that is still
-    /// running; a clock that has gone backwards counts as no time at all. One left
-    /// longer is saved as it stood, if it has a working set done, and otherwise was
-    /// never really a workout.
+    /// Always put back as it was, every set logged in it included, however long ago
+    /// it was left — unless it is already in `history`: then it was finished, only
+    /// clearing the saved copy did not happen, and it is not put back to be finished
+    /// twice. A rest that ran out meanwhile is not shown as one. Left longer than
+    /// ``longBreak`` — a clock that has gone backwards counts as no time at all — it
+    /// comes back with ``leftAt`` set, so you are asked whether you are carrying on.
     public static func restore(
         _ saved: ActiveWorkout,
         history: [WorkoutSession],
@@ -99,17 +105,23 @@ extension ActiveWorkout {
         if history.contains(where: { $0.id == saved.session.id }) {
             return .discard
         }
-        if now.timeIntervalSince(saved.savedAt) < resumableFor {
-            var resumed = saved
-            if let rest = saved.rest,
-               rest.endsAt <= now || !saved.session.entries.contains(where: { $0.id == rest.entryID })
-            {
-                resumed.rest = nil
-            }
-            return .resume(resumed)
+        var resumed = saved
+        if let rest = saved.rest,
+           rest.endsAt <= now || !saved.session.entries.contains(where: { $0.id == rest.entryID })
+        {
+            resumed.rest = nil
         }
-        guard !saved.session.completedSets.isEmpty else { return .discard }
-        return .saveToHistory(saved.session.finished(at: saved.endedAt))
+        if resumed.leftAt == nil, now.timeIntervalSince(saved.savedAt) >= longBreak {
+            resumed.leftAt = saved.savedAt
+        }
+        return .resume(resumed)
+    }
+
+    /// The workout as it stood when it was left, for history: ended when its last set
+    /// was logged, with only the sets done. Offered after a ``longBreak``, so a
+    /// workout from yesterday need not last until today.
+    public var asItStood: WorkoutSession {
+        session.finished(at: endedAt)
     }
 
     /// When a workout saved without being finished can be said to have ended: a past
@@ -123,7 +135,7 @@ extension ActiveWorkout {
             .filter(\.isCompleted)
             .compactMap(\.completedAt)
             .max()
-        return max(lastSet ?? savedAt, session.startedAt)
+        return max(lastSet ?? leftAt ?? savedAt, session.startedAt)
     }
 }
 

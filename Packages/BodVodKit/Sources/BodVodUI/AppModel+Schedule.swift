@@ -91,6 +91,31 @@ extension AppModel {
         }
     }
 
+    // MARK: Suggesting a usual time
+
+    /// A usual time from when your workouts have started, when it differs from the one
+    /// you have and "Not now" isn't keeping it away.
+    public var usualTimeSuggestion: UsualTimeSuggestion? {
+        guard !UsualTimeSuggestion.isQuiet(since: timeSuggestionDismissed, today: today) else {
+            return nil
+        }
+        return UsualTimeSuggestion.suggest(
+            for: schedule, sessions: sessions, today: today, calendar: .current
+        )
+    }
+
+    /// When your workouts usually start, for where a time picker opens with nothing
+    /// planned yet.
+    public var habitualStartTime: ClockTime? {
+        UsualTimeSuggestion.habit(in: sessions, today: today, calendar: .current)?.time
+    }
+
+    /// "Not now": the suggestion stays away for ``UsualTimeSuggestion/quietDaysAfterDismissal``.
+    public func dismissUsualTimeSuggestion() {
+        timeSuggestionDismissed = today
+        ScheduleStorage.timeSuggestionDismissed = today
+    }
+
     private func updateSchedule(_ change: (inout TrainingSchedule) -> Void) {
         var updated = profile
         var schedule = updated.schedule ?? TrainingSchedule()

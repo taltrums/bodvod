@@ -366,14 +366,15 @@ struct PlanDaySheet: View {
     let day: CalendarDay
     @State private var time: Date
 
-    /// Where the picker starts when there is no time anywhere yet.
+    /// Where the picker starts when there is no time anywhere yet, and no habit to go by.
     static let suggestedTime = ClockTime(hour: 18, minute: 0)
 
     init(model: AppModel, day: CalendarDay) {
         self.model = model
         self.day = day
         let schedule = model.schedule
-        let start = schedule.plan(on: day).time ?? schedule.usualTime ?? Self.suggestedTime
+        let start = schedule.plan(on: day).time ?? schedule.usualTime
+            ?? model.habitualStartTime ?? Self.suggestedTime
         _time = State(initialValue: start.pickerDate)
     }
 
@@ -532,10 +533,14 @@ struct UsualWeekEditor: View {
                     .accessibilityLabel("Remove the usual time")
                 } else {
                     Button("Add a time") {
-                        model.setUsualTime(PlanDaySheet.suggestedTime)
+                        model.setUsualTime(model.habitualStartTime ?? PlanDaySheet.suggestedTime)
                     }
                     .buttonStyle(.secondary)
                 }
+            }
+
+            if let suggestion = model.usualTimeSuggestion {
+                UsualTimeSuggestionView(model: model, suggestion: suggestion)
             }
 
             SettingsNote(
@@ -549,6 +554,61 @@ struct UsualWeekEditor: View {
             )
         }
         .card(padding: 12)
+    }
+}
+
+/// When your workouts have been starting, offered as your usual time. Only ever an
+/// offer: one tap to take it, one to leave it for a few weeks.
+struct UsualTimeSuggestionView: View {
+    @Environment(\.colorScheme) private var scheme
+    @Bindable var model: AppModel
+    let suggestion: UsualTimeSuggestion
+
+    var body: some View {
+        let time = suggestion.time.formatted()
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(Self.words(suggestion, usual: model.schedule.usualTime))
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
+            }
+            .font(Theme.caption)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons(time) }
+                VStack(alignment: .leading, spacing: 8) { buttons(time) }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Theme.surfaceRaised.resolve(scheme))
+        )
+    }
+
+    @ViewBuilder private func buttons(_ time: String) -> some View {
+        Button("Make it \(time)") {
+            model.setUsualTime(suggestion.time)
+        }
+        .buttonStyle(.secondary)
+        Button("Not now") {
+            model.dismissUsualTimeSuggestion()
+        }
+        .buttonStyle(.secondary)
+    }
+
+    /// "7 of your last 9 workouts started around 18:30. Your usual time is 07:00."
+    static func words(_ suggestion: UsualTimeSuggestion, usual: ClockTime?) -> String {
+        let share = suggestion.matching == suggestion.counted
+            ? "All of your last \(suggestion.counted)"
+            : "\(suggestion.matching) of your last \(suggestion.counted)"
+        let started = share + " workouts started around \(suggestion.time.formatted())."
+        guard let usual else { return started + " Make that your usual time?" }
+        return started + " Your usual time is \(usual.formatted())."
     }
 }
 

@@ -556,6 +556,17 @@ logged shows nothing: nothing is ever marked missed. The current week sits at th
 Today with the same marks, so the plan is seen without opening anything, and today and
 the days after it open the plan-a-day sheet in one tap.
 
+**A usual time from when you actually start** (`Schedule/TimeSuggestion.swift`).
+`UsualTimeSuggestion.habit` reads the first workout of each day over the last
+`lookbackDays` (imported ones left out, since some files carry only a date) and finds the
+widest run of starts within `windowMinutes` either side of each other. With at least
+`minimumWorkouts` going back `minimumSpanDays`, and `minimumShare` of them in that run, its
+median to the quarter hour is the habit. The usual week offers it as the usual time when
+there is none, or when the one set is `minimumDifferenceMinutes` or more away: one tap
+takes it, "Not now" keeps it away for `quietDaysAfterDismissal` days (this phone's,
+like the reminder switches). Time pickers with nothing planned open at the habit too.
+Counting, not a model, so the card can say what it rests on.
+
 **Plans are dates and clock times, not instants.** `CalendarDay` and `ClockTime` are read
 in the phone's time zone each time, so "Tuesday at 18:00" stays that through travel and
 clock changes. Lead times are subtracted as elapsed time, so the meal reminder comes two

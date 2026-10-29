@@ -76,6 +76,9 @@ public final class AppModel {
     /// Which of the schedule's reminders are on: this phone's setting, not the
     /// profile's. See `AppModel+Schedule.swift`.
     public internal(set) var reminderSettings: ScheduleReminderSettings = ScheduleStorage.settings
+    /// When "Not now" was last tapped on the usual time suggestion: this phone's, like
+    /// the reminders.
+    var timeSuggestionDismissed: CalendarDay? = ScheduleStorage.timeSuggestionDismissed
     /// A day to open the time picker for, from a reminder's "Other time…".
     public var dayToPlan: CalendarDay?
     public var recovery: RecoveryProfile {

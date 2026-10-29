@@ -15,6 +15,7 @@ enum ScheduleStorage {
     static let answersKey = "scheduleAnswers.v1"
     static let answeredKey = "scheduleAnsweredDays.v1"
     static let dayToPlanKey = "scheduleDayToPlan.v1"
+    static let timeSuggestionDismissedKey = "scheduleTimeSuggestionDismissed.v1"
 
     /// Posted on the main thread after a reminder's button was tapped, so an open app
     /// can write the answer in straight away.
@@ -85,6 +86,15 @@ enum ScheduleStorage {
         locked {
             UserDefaults.standard.set(day.isoString, forKey: dayToPlanKey)
         }
+    }
+
+    /// The day "Not now" was last tapped on the usual time suggestion.
+    static var timeSuggestionDismissed: CalendarDay? {
+        get {
+            UserDefaults.standard.string(forKey: timeSuggestionDismissedKey)
+                .flatMap(CalendarDay.init(isoString:))
+        }
+        set { UserDefaults.standard.set(newValue?.isoString, forKey: timeSuggestionDismissedKey) }
     }
 
     private static func locked<T>(_ body: () -> T) -> T {

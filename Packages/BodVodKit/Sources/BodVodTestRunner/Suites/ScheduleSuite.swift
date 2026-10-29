@@ -64,6 +64,26 @@ private func kinds(_ reminders: [ScheduledReminder]) -> [ReminderKind] {
     reminders.map(\.kind)
 }
 
+/// One workout a day, every third day back from Tuesday 27 October, at each time given.
+private func workouts(
+    at times: [ClockTime], origin: SessionOrigin = .generated
+) -> [WorkoutSession] {
+    times.enumerated().map { index, time in
+        let start = day("2026-10-27").adding(days: -3 * index).at(time, in: utc)
+        return WorkoutSession(startedAt: start, endedAt: start + 3600, origin: origin)
+    }
+}
+
+private func habit(_ sessions: [WorkoutSession]) -> UsualTimeSuggestion? {
+    UsualTimeSuggestion.habit(in: sessions, today: day("2026-10-28"), calendar: utc)
+}
+
+/// Nine evenings around 18:30 and one early morning, over four weeks.
+private let mostlyEvenings = workouts(at: [
+    time(18), time(18, 15), time(18, 30), time(18, 45), time(18, 20),
+    time(18, 40), time(18, 30), time(18, 35), time(18, 25), time(7),
+])
+
 let scheduleSuite = TestSuite(
     "Schedule",
     [
@@ -504,6 +524,71 @@ let scheduleSuite = TestSuite(
 
             let off = ScheduleReminderSettings.migrating(WorkoutReminderSchedule(), now: wednesdayMorning)
             t.expect(!off.settings.isAnyOn && off.usualWeekdays == nil, "one that was off stays off")
+        },
+
+        TestCase("the usual time comes from when workouts start") { t in
+            let found = habit(mostlyEvenings)
+            t.expectEqual(found?.time, time(18, 30), "the middle of the evening starts")
+            t.expectEqual(found?.matching, 9, "the morning one is not part of it")
+            t.expectEqual(found?.counted, 10, "but it is counted")
+
+            func suggestion(_ usual: ClockTime?) -> ClockTime? {
+                UsualTimeSuggestion.suggest(
+                    for: TrainingSchedule(usualWeekdays: [2, 4, 6], usualTime: usual),
+                    sessions: mostlyEvenings, today: day("2026-10-28"), calendar: utc
+                )?.time
+            }
+            t.expectEqual(suggestion(nil), time(18, 30), "suggested with no usual time")
+            t.expectEqual(suggestion(time(7)), time(18, 30), "and over a usual time far from it")
+            t.expect(suggestion(time(18)) == nil, "not over one half an hour away")
+            t.expect(suggestion(time(19, 29)) == nil, "either way")
+            t.expectEqual(suggestion(time(19, 30)), time(18, 30), "an hour or more away is")
+
+            t.expectEqual(habit(workouts(at: Array(repeating: time(18, 22), count: 8)))?.time,
+                          time(18, 15), "to the nearest quarter hour")
+            t.expectEqual(habit(workouts(at: Array(repeating: time(18, 23), count: 8)))?.time,
+                          time(18, 30), "up as well as down")
+            t.expectEqual(habit(workouts(at: Array(repeating: time(23, 55), count: 8)))?.time,
+                          time(23, 45), "never rounded into the next day")
+        },
+
+        TestCase("no time is suggested without a habit to go on") { t in
+            t.expect(habit(Array(mostlyEvenings.prefix(7))) == nil, "fewer than 8 workouts")
+
+            let fortnight = (0..<10).map { index in
+                let start = day("2026-10-27").adding(days: -index).at(time(18), in: utc)
+                return WorkoutSession(startedAt: start, endedAt: start + 3600)
+            }
+            t.expect(habit(fortnight) == nil, "a busy fortnight is not a habit")
+
+            let mixed = workouts(at: [
+                time(7), time(18), time(7, 15), time(18, 30), time(6, 45),
+                time(19), time(7), time(18, 15), time(12), time(7, 30),
+            ])
+            t.expect(habit(mixed) == nil, "half mornings and half evenings")
+
+            let imported = workouts(at: Array(repeating: time(0), count: 10), origin: .imported(source: "strong"))
+            t.expect(habit(imported) == nil, "imported workouts are left out")
+
+            let old = mostlyEvenings.map { session in
+                var moved = session
+                moved.startedAt -= 60 * 86_400
+                return moved
+            }
+            t.expect(habit(old) == nil, "nothing from more than 8 weeks ago")
+
+            let twice = workouts(at: Array(repeating: time(7), count: 8))
+                + workouts(at: Array(repeating: time(19), count: 8))
+            t.expectEqual(habit(twice)?.time, time(7), "two on one day: the first counts")
+            t.expectEqual(habit(twice)?.counted, 8, "once a day")
+        },
+
+        TestCase("Not now keeps the suggestion away for four weeks") { t in
+            let today = day("2026-10-28")
+            t.expect(!UsualTimeSuggestion.isQuiet(since: nil, today: today), "never dismissed")
+            t.expect(UsualTimeSuggestion.isQuiet(since: today, today: today), "dismissed today")
+            t.expect(UsualTimeSuggestion.isQuiet(since: today.adding(days: -27), today: today), "27 days on")
+            t.expect(!UsualTimeSuggestion.isQuiet(since: today.adding(days: -28), today: today), "back after 28")
         },
 
         TestCase("saved with the profile, and hostile input is checked") { t in

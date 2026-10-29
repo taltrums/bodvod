@@ -134,8 +134,19 @@ public final class AppModel {
         didSet {
             // A new workout replaces whatever the last launch had to say about the old.
             if oldValue == nil, activeSession != nil { restoreNotice = nil }
+            // A rest goes with the exercise it follows, and with the workout.
+            if let rest, activeSession?.entries.contains(where: { $0.id == rest.entryID }) != true {
+                stopRest()
+            }
             activeWorkoutChanged()
         }
+    }
+
+    /// The rest running between sets, if one is, shown on the exercise it follows.
+    /// Here rather than in the view so it is saved with the workout, and still
+    /// counting when the app comes back.
+    public private(set) var rest: RestPeriod? {
+        didSet { activeWorkoutChanged() }
     }
 
     /// Gear you said is not there during this workout. Every swap after that leaves it
@@ -453,6 +464,8 @@ public final class AppModel {
             pastWorkoutMinutes = workout.pastWorkoutMinutes
             missingGear = workout.missingGear
             swappedOut = workout.swappedOut
+            // Its alert is still scheduled from before, so only the timer comes back.
+            rest = workout.rest
         case let .saveToHistory(session):
             guard historyRead else { return }
             // History first: if clearing the saved copy then fails, the next launch
@@ -493,6 +506,7 @@ public final class AppModel {
                         pastWorkoutMinutes: pastWorkoutMinutes,
                         missingGear: missingGear,
                         swappedOut: swappedOut,
+                        rest: rest,
                         savedAt: Date()
                     )
                 }
@@ -833,6 +847,25 @@ public final class AppModel {
     private func forgetSwaps() {
         missingGear = []
         swappedOut = []
+    }
+
+    // MARK: Resting
+
+    /// Start a rest after a set of `entryID`'s exercise, replacing any rest already
+    /// running. `next` names the exercise the alert says is up next.
+    public func startRest(after entryID: UUID, seconds: Int, note: String? = nil, next: String? = nil) {
+        // Counted from the real clock: a rest timer that follows `asOf` would not
+        // tick, and this is the one thing on screen that must run in real time.
+        let end = Date().addingTimeInterval(TimeInterval(seconds))
+        rest = RestPeriod(entryID: entryID, endsAt: end, seconds: seconds, note: note)
+        // For when the phone is in a pocket by the time it is up.
+        RestAlerts.schedule(at: end, next: next)
+    }
+
+    /// End the rest: skipped, done, or the workout is over.
+    public func stopRest() {
+        rest = nil
+        RestAlerts.cancel()
     }
 
     // MARK: Supersets

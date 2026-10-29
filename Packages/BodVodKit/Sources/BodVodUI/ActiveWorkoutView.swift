@@ -14,12 +14,6 @@ public struct ActiveWorkoutView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
 
-    /// When the current rest period ends. Drives the countdown.
-    @State private var restEndsAt: Date?
-    /// Why the current rest is longer than prescribed, when it is.
-    @State private var restNote: String?
-    /// How long the current rest is in all, for its progress bar.
-    @State private var restSeconds: Int = 0
     @State private var isFinishing = false
     /// Discard is armed by the first tap and committed by the second.
     @State private var isConfirmingDiscard = false
@@ -64,11 +58,6 @@ public struct ActiveWorkoutView: View {
                     if let supersetCue {
                         supersetCueCard(supersetCue)
                     }
-                    if let restEndsAt {
-                        RestTimer(endsAt: restEndsAt, total: TimeInterval(restSeconds), note: restNote) {
-                            stopRest()
-                        }
-                    }
                     ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
                         entryCard(
                             entry,
@@ -112,9 +101,9 @@ public struct ActiveWorkoutView: View {
         .onChange(of: model.activeSession?.id) { _, id in
             syncExercisePickerWithSession()
             // Gone — saved, discarded, or deleted with everything else from Settings —
-            // so nothing of it should be waiting when the next one starts.
+            // so nothing of it should be waiting when the next one starts. Its rest
+            // went with it, in the model.
             if id == nil {
-                stopRest()
                 isFinishing = false
                 isConfirmingDiscard = false
                 supersetCue = nil
@@ -401,6 +390,12 @@ public struct ActiveWorkoutView: View {
                 )
             }
 
+            // The rest after a set sits under this exercise's sets, beside the next one
+            // to do, rather than at the top of a screen that has scrolled away.
+            if let rest = model.rest, rest.entryID == entry.id {
+                RestTimer(rest: rest) { model.stopRest() }
+            }
+
             // How to load the bar for the next set to do, so there is no maths
             // between sets.
             if let exercise,
@@ -655,13 +650,16 @@ public struct ActiveWorkoutView: View {
 
         if record.kind == .warmup {
             supersetCue = nil
-            startRest(seconds: WarmUp.restSeconds, note: "A warm-up set: a short rest.", next: nextUp(after: entry))
+            model.startRest(
+                after: entry.id, seconds: WarmUp.restSeconds,
+                note: "A warm-up set: a short rest.", next: nextUp(after: entry)
+            )
             return
         }
 
         if let next = model.activeSession?.nextInSuperset(after: entry.id) {
             supersetCue = "Superset: straight on to \(exerciseName(next)). Rest after the round."
-            stopRest()
+            model.stopRest()
             return
         }
 
@@ -672,7 +670,8 @@ public struct ActiveWorkoutView: View {
             loggedRIR: record.rir,
             targetRIR: model.todaysTargetRIR
         )
-        startRest(
+        model.startRest(
+            after: entry.id,
             seconds: seconds,
             note: seconds > prescribed
                 ? "Longer than planned: that set was closer to failure than your target."
@@ -774,23 +773,6 @@ public struct ActiveWorkoutView: View {
         }
     }
 
-    private func startRest(seconds: Int, note: String? = nil, next: String? = nil) {
-        // Counted from the real clock: a rest timer that follows `asOf` would not
-        // tick, and this is the one thing on screen that must run in real time.
-        let end = Date().addingTimeInterval(TimeInterval(seconds))
-        restEndsAt = end
-        restSeconds = seconds
-        restNote = note
-        // For when the phone is in a pocket by the time it is up.
-        RestAlerts.schedule(at: end, next: next)
-    }
-
-    private func stopRest() {
-        restEndsAt = nil
-        restNote = nil
-        RestAlerts.cancel()
-    }
-
     // MARK: Finishing
 
     private func finishControls(_ session: WorkoutSession) -> some View {
@@ -830,7 +812,6 @@ public struct ActiveWorkoutView: View {
                             isSaving = false
                             isFinishing = false
                             supersetCue = nil
-                            stopRest()
                             finished = saved
                         }
                     }
@@ -855,7 +836,6 @@ public struct ActiveWorkoutView: View {
                                 model.cancelWorkout()
                                 isConfirmingDiscard = false
                                 supersetCue = nil
-                                stopRest()
                             }
                             .buttonStyle(SecondaryButtonStyle(isFullWidth: true, tint: Theme.statusCritical))
                             Button("Keep") { isConfirmingDiscard = false }
@@ -1126,56 +1106,97 @@ struct TypedValue: View {
     }
 }
 
-/// Rest countdown.
+/// Rest countdown, inside the card of the exercise whose set started it.
 ///
 /// `TimelineView` rather than a `Timer`: there is no timer to start, cancel, or leak
 /// when the view goes away, and the countdown is a pure function of the clock.
 struct RestTimer: View {
     @Environment(\.colorScheme) private var scheme
 
-    let endsAt: Date
-    /// The whole rest, for the bar. Zero hides it.
-    var total: TimeInterval = 0
-    /// Why this rest is longer than prescribed, when it is.
-    var note: String?
+    let rest: RestPeriod
     let onDismiss: () -> Void
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let remaining = max(0, endsAt.timeIntervalSince(context.date))
+            let remaining = max(0, rest.endsAt.timeIntervalSince(context.date))
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(format(remaining))
-                        .scaledFont(40, weight: .bold, design: .rounded)
-                        .monospacedDigit()
-                        .foregroundStyle(remaining > 0
-                            ? Theme.inkPrimary.resolve(scheme)
-                            : Theme.statusGood)
-                        .contentTransition(.numericText(countsDown: true))
-                    Spacer()
-                    Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
-                        .buttonStyle(.secondary)
+                // On one line while it fits; at narrow widths and large text sizes the
+                // button drops below and takes the full width, and at the largest the
+                // countdown goes under its label too.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 12) {
+                        title(remaining)
+                        Spacer(minLength: 8)
+                        countdown(remaining)
+                        dismissButton(remaining, isFullWidth: false)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 12) {
+                            title(remaining)
+                            Spacer(minLength: 8)
+                            countdown(remaining)
+                        }
+                        dismissButton(remaining, isFullWidth: true)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        title(remaining)
+                        countdown(remaining)
+                        dismissButton(remaining, isFullWidth: true)
+                    }
                 }
-                if total > 0 {
-                    QuestProgressBar(fraction: 1 - remaining / total)
+                if rest.seconds > 0 {
+                    QuestProgressBar(fraction: 1 - remaining / TimeInterval(rest.seconds))
                 }
-                if let note, remaining > 0 {
+                if let note = rest.note, remaining > 0 {
                     Text(note)
                         .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .systemPanel(
-                remaining > 0 ? "Rest" : "Rest complete",
-                symbolName: remaining > 0 ? "timer" : "checkmark.circle.fill"
-            )
+            .padding(12)
+            // Set into the card, darker than it, so the Skip button stands out.
+            .background(Theme.plane.resolve(scheme))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
             // A tap when rest is up, for a phone lying face-up on the bench. Only on the
             // way to zero, not when a new rest starts.
             .sensoryFeedback(.success, trigger: remaining <= 0) { wasDone, isDone in
                 !wasDone && isDone
             }
         }
+    }
+
+    private func title(_ remaining: TimeInterval) -> some View {
+        Label(
+            remaining > 0 ? "Rest" : "Rest complete",
+            systemImage: remaining > 0 ? "timer" : "checkmark.circle.fill"
+        )
+        .font(Theme.headline)
+        .foregroundStyle(
+            remaining > 0
+                ? Theme.inkSecondary.resolve(scheme)
+                : Theme.statusInk(Theme.statusGood, scheme)
+        )
+    }
+
+    private func countdown(_ remaining: TimeInterval) -> some View {
+        Text(format(remaining))
+            .scaledFont(32, weight: .bold, design: .rounded)
+            .monospacedDigit()
+            .foregroundStyle(remaining > 0
+                ? Theme.inkPrimary.resolve(scheme)
+                : Theme.statusGood)
+            .contentTransition(.numericText(countsDown: true))
+            .accessibilityLabel(
+                Duration.seconds(Int(remaining.rounded(.up)))
+                    .formatted(.units(allowed: [.minutes, .seconds], width: .wide))
+                    + " left"
+            )
+    }
+
+    private func dismissButton(_ remaining: TimeInterval, isFullWidth: Bool) -> some View {
+        Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
+            .buttonStyle(SecondaryButtonStyle(isFullWidth: isFullWidth))
     }
 
     private func format(_ seconds: TimeInterval) -> String {

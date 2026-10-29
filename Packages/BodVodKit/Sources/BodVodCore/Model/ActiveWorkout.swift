@@ -19,6 +19,8 @@ public struct ActiveWorkout: Codable, Sendable, Hashable {
     public var missingGear: Set<Equipment>
     /// Exercises swapped out of this workout, so they are not offered back.
     public var swappedOut: Set<String>
+    /// The rest running between sets, if one was.
+    public var rest: RestPeriod?
     /// When this was saved, which is when anything in it last changed. The real
     /// time, even in the demo, since it measures how long the app was left.
     public var savedAt: Date
@@ -28,13 +30,38 @@ public struct ActiveWorkout: Codable, Sendable, Hashable {
         pastWorkoutMinutes: Int? = nil,
         missingGear: Set<Equipment> = [],
         swappedOut: Set<String> = [],
+        rest: RestPeriod? = nil,
         savedAt: Date
     ) {
         self.session = session
         self.pastWorkoutMinutes = pastWorkoutMinutes
         self.missingGear = missingGear
         self.swappedOut = swappedOut
+        self.rest = rest
         self.savedAt = savedAt
+    }
+}
+
+/// A rest between sets, and the exercise it follows.
+///
+/// Tied to an exercise so the timer can sit on that exercise, beside the set to do
+/// next, rather than at the top of a screen that has scrolled away from it.
+public struct RestPeriod: Codable, Sendable, Hashable {
+    /// The exercise whose set started it.
+    public var entryID: UUID
+    /// When it is up, by the real clock: it is the one thing that counts in real
+    /// time, even in the demo.
+    public var endsAt: Date
+    /// How long it is in all, for its progress bar.
+    public var seconds: Int
+    /// Why it is longer than prescribed, when it is.
+    public var note: String?
+
+    public init(entryID: UUID, endsAt: Date, seconds: Int, note: String? = nil) {
+        self.entryID = entryID
+        self.endsAt = endsAt
+        self.seconds = seconds
+        self.note = note
     }
 }
 
@@ -60,9 +87,10 @@ extension ActiveWorkout {
     ///
     /// A workout already in `history` was finished, and only clearing the saved copy
     /// did not happen, so it is not put back to be finished twice. One changed in the
-    /// last ``resumableFor`` comes back as it was; a clock that has gone backwards
-    /// counts as no time at all. One left longer is saved as it stood, if it has a
-    /// working set done, and otherwise was never really a workout.
+    /// last ``resumableFor`` comes back as it was, with its rest if that is still
+    /// running; a clock that has gone backwards counts as no time at all. One left
+    /// longer is saved as it stood, if it has a working set done, and otherwise was
+    /// never really a workout.
     public static func restore(
         _ saved: ActiveWorkout,
         history: [WorkoutSession],
@@ -72,7 +100,13 @@ extension ActiveWorkout {
             return .discard
         }
         if now.timeIntervalSince(saved.savedAt) < resumableFor {
-            return .resume(saved)
+            var resumed = saved
+            if let rest = saved.rest,
+               rest.endsAt <= now || !saved.session.entries.contains(where: { $0.id == rest.entryID })
+            {
+                resumed.rest = nil
+            }
+            return .resume(resumed)
         }
         guard !saved.session.completedSets.isEmpty else { return .discard }
         return .saveToHistory(saved.session.finished(at: saved.endedAt))

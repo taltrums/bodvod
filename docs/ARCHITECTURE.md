@@ -445,7 +445,11 @@ they change nothing the engine measures: volume, fatigue, and records already sk
 rest starts and withdrawn when it is skipped or replaced or the workout ends. A rest
 skipped while the alert is still being set up is caught by checking again once scheduling
 finishes. iOS keeps a foreground app's notifications to itself, so in the app the timer
-card and a haptic do the job instead.
+and a haptic do the job instead. The timer sits in the card of the exercise whose set
+started it, under its sets, so it is in view while that exercise is logged. It is a
+`RestPeriod` held by the model rather than the view, saved with the workout in progress:
+a rest running when the app was closed is still counting when it comes back, and one
+that ran out meanwhile is dropped.
 
 **A past workout** is a hand-built session whose clock is when it happened
 (`AppModel.workoutClock`): prescriptions come from history before that instant, sets are

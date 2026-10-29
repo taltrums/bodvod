@@ -485,6 +485,46 @@ let workoutSuite = TestSuite(
             )
         },
 
+        TestCase("a rest still running comes back on its exercise, and one that is over does not") { t in
+            var session = workout([
+                planned("barbell-bench-press", order: 0),
+                planned("barbell-row", order: 1),
+            ])
+            let bench = session.entries[0].id
+            logNext(bench, in: &session)
+            let rest = RestPeriod(
+                entryID: bench, endsAt: gymEpoch.addingTimeInterval(120), seconds: 120
+            )
+            let saved = ActiveWorkout(session: session, rest: rest, savedAt: gymEpoch)
+
+            guard case let .resume(soon) = ActiveWorkout.restore(
+                saved, history: [], now: gymEpoch.addingTimeInterval(45)
+            ) else {
+                t.fail("a workout left 45 seconds is put back")
+                return
+            }
+            t.expectEqual(soon.rest, rest, "still counting, on the bench press")
+
+            guard case let .resume(later) = ActiveWorkout.restore(
+                saved, history: [], now: gymEpoch.addingTimeInterval(600)
+            ) else {
+                t.fail("a workout left ten minutes is put back")
+                return
+            }
+            t.expect(later.rest == nil, "a rest that ran out while away is not shown as one")
+            t.expectEqual(later.session, session, "and nothing else changes")
+
+            var orphaned = saved
+            orphaned.rest?.entryID = UUID()
+            guard case let .resume(stray) = ActiveWorkout.restore(
+                orphaned, history: [], now: gymEpoch.addingTimeInterval(45)
+            ) else {
+                t.fail("a workout left 45 seconds is put back")
+                return
+            }
+            t.expect(stray.rest == nil, "a rest for an exercise no longer there has nowhere to show")
+        },
+
         TestCase("a workout left overnight is saved to history as it stood") { t in
             var session = workout([
                 planned("barbell-bench-press", order: 0),

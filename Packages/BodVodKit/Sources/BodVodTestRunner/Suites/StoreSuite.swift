@@ -95,7 +95,8 @@ private func sampleSession(
     )
 }
 
-/// A workout in progress: two sets logged, one still to do, and a swap made.
+/// A workout in progress: two sets logged, one still to do, a swap made, and a rest
+/// running.
 private func workoutInProgress() -> ActiveWorkout {
     var session = sampleSession(daysAgo: 0, rpe: nil)
     session.endedAt = nil
@@ -104,6 +105,12 @@ private func workoutInProgress() -> ActiveWorkout {
         session: session,
         missingGear: [.flatBench],
         swappedOut: ["dumbbell-bench-press"],
+        rest: RestPeriod(
+            entryID: session.entries[0].id,
+            endsAt: storeEpoch.addingTimeInterval(150),
+            seconds: 180,
+            note: "Longer than planned"
+        ),
         savedAt: storeEpoch
     )
 }
@@ -612,7 +619,7 @@ let storeSuite = TestSuite(
             defer { try? waitFor { await reopened.close() } }
             t.expectEqual(
                 try waitFor { try await reopened.loadActiveWorkout() }, Optional(saved),
-                "it comes back exactly, the sets still to do and the swaps included"
+                "it comes back exactly, the sets still to do, the swaps and the rest included"
             )
             t.expect(
                 try waitFor { try await reopened.loadSessions() }.isEmpty,

@@ -452,6 +452,17 @@ card and a haptic do the job instead.
 stamped then, and it ends `pastWorkoutMinutes` later. No rest timer, and no warm-ups —
 it is writing down what was done.
 
+**The workout in progress outlives the app.** iOS ends a backgrounded app whenever it
+wants the memory, and a workout held only in memory went with it. So every change to it
+is written to the store as an `ActiveWorkout` (`Model/ActiveWorkout.swift`), under its
+own `settings` key — not in the sessions table, which is history. Writes are gathered so
+they stay in order and a burst of taps costs a couple of writes. On launch it comes back
+on the Workout tab if it changed in the last six hours. Left longer, it is over: saved to
+history as it stood, ending at its last logged set, or let go if no working set was done.
+One already in history — finished, with the app closed before the copy was cleared — is
+not put back. A copy that cannot be read is reported and left alone, like an unreadable
+profile, until the next workout replaces it.
+
 **The clock.** `AppModel.asOf` is the instant everything is computed as of. On the phone
 it used to be fixed at launch, so an app left suspended for days dated every workout at
 the launch and thought no time had passed. Now the phone's model follows the wall clock

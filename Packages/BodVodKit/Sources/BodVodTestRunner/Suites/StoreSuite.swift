@@ -1,6 +1,7 @@
 import BodVodCore
 import BodVodStore
 import Foundation
+import SQLite3
 
 // Persistence tests.
 //
@@ -92,6 +93,34 @@ private func sampleSession(
         sessionRPE: rpe,
         origin: .generated
     )
+}
+
+/// A workout in progress: two sets logged, one still to do, and a swap made.
+private func workoutInProgress() -> ActiveWorkout {
+    var session = sampleSession(daysAgo: 0, rpe: nil)
+    session.endedAt = nil
+    session.entries[0].sets.append(SetRecord(kind: .working, reps: 8, weightKg: 100))
+    return ActiveWorkout(
+        session: session,
+        missingGear: [.flatBench],
+        swappedOut: ["dumbbell-bench-press"],
+        savedAt: storeEpoch
+    )
+}
+
+/// Cut a stored setting's payload in half, as a write that stopped part-way would
+/// leave it. Straight through SQLite, since the store never writes one like that.
+private func truncateSetting(_ key: String, inDatabaseAt url: URL) throws {
+    var db: OpaquePointer?
+    guard sqlite3_open(url.path, &db) == SQLITE_OK, let db else {
+        throw StoreError.cannotOpen(url.lastPathComponent)
+    }
+    defer { sqlite3_close(db) }
+    let sql = "UPDATE settings SET payload = substr(payload, 1, length(payload) / 2) "
+        + "WHERE key = '\(key)';"
+    guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK, sqlite3_changes(db) == 1 else {
+        throw StoreError.operationFailed(String(cString: sqlite3_errmsg(db)))
+    }
 }
 
 let storeSuite = TestSuite(
@@ -563,6 +592,103 @@ let storeSuite = TestSuite(
             t.expect(
                 try waitFor { try await store.loadTemplates() }.isEmpty,
                 "templates are part of \"delete everything\""
+            )
+        },
+
+        // MARK: - The workout in progress
+
+        TestCase("the workout in progress survives a reopen, apart from history") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let saved = workoutInProgress()
+
+            do {
+                let store = try SQLiteWorkoutStore(url: url)
+                try waitFor { try await store.save(activeWorkout: saved) }
+                try waitFor { await store.close() }
+            }
+
+            let reopened = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await reopened.close() } }
+            t.expectEqual(
+                try waitFor { try await reopened.loadActiveWorkout() }, Optional(saved),
+                "it comes back exactly, the sets still to do and the swaps included"
+            )
+            t.expect(
+                try waitFor { try await reopened.loadSessions() }.isEmpty,
+                "it is not history until it is finished"
+            )
+
+            try waitFor { try await reopened.save(activeWorkout: nil) }
+            t.expect(
+                try waitFor { try await reopened.loadActiveWorkout() } == nil,
+                "finished or thrown away, it is gone"
+            )
+
+            try waitFor { try await reopened.save(activeWorkout: saved) }
+            try waitFor { try await reopened.deleteEverything() }
+            t.expect(
+                try waitFor { try await reopened.loadActiveWorkout() } == nil,
+                "it is part of \"delete everything\""
+            )
+        },
+
+        TestCase("the in-memory store keeps a workout in progress the same way") { t in
+            let store = InMemoryWorkoutStore()
+            let saved = workoutInProgress()
+            try waitFor { try await store.save(activeWorkout: saved) }
+            t.expectEqual(try waitFor { try await store.loadActiveWorkout() }, Optional(saved), "kept")
+            t.expect(try waitFor { try await store.loadSessions() }.isEmpty, "not as history")
+            try waitFor { try await store.deleteEverything() }
+            t.expect(
+                try waitFor { try await store.loadActiveWorkout() } == nil,
+                "and deleted with everything else"
+            )
+        },
+
+        TestCase("a half-written workout in progress is refused and left alone") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+
+            do {
+                let store = try SQLiteWorkoutStore(url: url)
+                try waitFor { try await store.save(session: sampleSession(daysAgo: 2)) }
+                try waitFor { try await store.save(activeWorkout: workoutInProgress()) }
+                try waitFor { await store.close() }
+            }
+            try truncateSetting("activeWorkout", inDatabaseAt: url)
+
+            let reopened = try SQLiteWorkoutStore(url: url)
+            defer { try? waitFor { await reopened.close() } }
+            var refusal: StoreError?
+            do {
+                _ = try waitFor { try await reopened.loadActiveWorkout() }
+            } catch let error as StoreError {
+                refusal = error
+            }
+            guard case .corruptRecord(id: "activeWorkout", _)? = refusal else {
+                t.fail("a cut-short workout is reported as unreadable, not misread")
+                return
+            }
+            t.expectEqual(
+                try waitFor { try await reopened.loadSessions() }.count, 1,
+                "the history is still read"
+            )
+
+            // Left as it was, for a later build to try again.
+            var stillThere = false
+            do {
+                _ = try waitFor { try await reopened.loadActiveWorkout() }
+            } catch {
+                stillThere = true
+            }
+            t.expect(stillThere, "reading it does not delete it")
+
+            let next = workoutInProgress()
+            try waitFor { try await reopened.save(activeWorkout: next) }
+            t.expectEqual(
+                try waitFor { try await reopened.loadActiveWorkout() }, Optional(next),
+                "the next workout replaces it"
             )
         },
 

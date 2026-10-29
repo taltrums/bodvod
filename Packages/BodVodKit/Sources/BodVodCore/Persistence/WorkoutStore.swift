@@ -74,6 +74,13 @@ public protocol WorkoutStore: Sendable {
     func save(template: WorkoutTemplate) async throws
     func deleteTemplate(id: UUID) async throws
 
+    /// The workout in progress, saved after every change so it outlives the app being
+    /// closed. Apart from the history: it is not training history until it is
+    /// finished, and then it is saved as a session like any other.
+    func loadActiveWorkout() async throws -> ActiveWorkout?
+    /// Replace the saved workout in progress, or with `nil` remove it.
+    func save(activeWorkout: ActiveWorkout?) async throws
+
     /// Push anything pending to durable storage and compact whatever the
     /// implementation defers.
     ///
@@ -117,6 +124,7 @@ public actor InMemoryWorkoutStore: WorkoutStore {
     private var profile: UserProfile?
     private var recovery: RecoveryProfile?
     private var templates: [UUID: WorkoutTemplate] = [:]
+    private var activeWorkout: ActiveWorkout?
 
     /// Set to have every operation throw, so error paths can be tested. Nothing
     /// exercises a failure branch that cannot be triggered.
@@ -186,11 +194,22 @@ public actor InMemoryWorkoutStore: WorkoutStore {
         templates[id] = nil
     }
 
+    public func loadActiveWorkout() async throws -> ActiveWorkout? {
+        try checkInjectedFailure()
+        return activeWorkout
+    }
+
+    public func save(activeWorkout: ActiveWorkout?) async throws {
+        try checkInjectedFailure()
+        self.activeWorkout = activeWorkout
+    }
+
     public func deleteEverything() async throws {
         try checkInjectedFailure()
         sessions.removeAll()
         templates.removeAll()
         profile = nil
         recovery = nil
+        activeWorkout = nil
     }
 }

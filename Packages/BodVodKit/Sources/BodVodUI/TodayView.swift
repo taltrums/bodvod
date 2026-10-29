@@ -69,6 +69,9 @@ public struct TodayView: View {
         if let problem = model.loadProblemSummary {
             NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
         }
+        if let notice = model.restoreNotice {
+            NoticeBanner(text: notice, symbolName: "clock.arrow.circlepath")
+        }
         if let error = model.catalogError {
             NoticeBanner(
                 text: "Catalog failed to load: \(error)",

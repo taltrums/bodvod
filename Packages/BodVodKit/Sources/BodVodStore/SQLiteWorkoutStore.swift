@@ -582,6 +582,31 @@ public actor SQLiteWorkoutStore: WorkoutStore {
         }
     }
 
+    // MARK: The workout in progress
+    //
+    // Under one settings key too, and for the same reasons: there is only ever one, it
+    // is always read whole, and it needs no schema migration. Not in the sessions
+    // table, which is history — everything that reads history would otherwise have to
+    // learn to skip it.
+    //
+    // A payload that cannot be read is reported and left alone, like an unreadable
+    // profile: a later build may read it. Starting another workout replaces it.
+
+    public func loadActiveWorkout() async throws -> ActiveWorkout? {
+        try loadSetting("activeWorkout", as: ActiveWorkout.self)
+    }
+
+    public func save(activeWorkout: ActiveWorkout?) async throws {
+        guard let activeWorkout else {
+            try run("DELETE FROM settings WHERE key = 'activeWorkout';")
+            // A discarded workout should not stay readable in the log until the app
+            // next leaves the foreground, for the reason given on `deleteSession`.
+            checkpointAfterDelete()
+            return
+        }
+        try saveSetting("activeWorkout", activeWorkout)
+    }
+
     public func deleteEverything() async throws {
         let db = try db()
         try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")

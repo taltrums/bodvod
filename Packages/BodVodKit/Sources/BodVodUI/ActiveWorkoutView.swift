@@ -82,6 +82,9 @@ public struct ActiveWorkoutView: View {
                     addExerciseControl
                     finishControls(session)
                 } else {
+                    if let notice = model.restoreNotice {
+                        NoticeBanner(text: notice, symbolName: "clock.arrow.circlepath")
+                    }
                     empty
                     TemplatesSection(model: model)
                     HistorySection(model: model, onLogPastWorkout: { showsPastWorkout = true })
@@ -867,9 +870,9 @@ public struct ActiveWorkoutView: View {
                     }
                 }
                 if isConfirmingDiscard {
-                    // Nothing has been written to disk yet, so there is nothing to
-                    // recover from — which is exactly why this asks twice.
-                    Text("This throws the workout away. It has not been saved, so it "
+                    // The copy kept while it is in progress goes too, so there is nothing
+                    // to recover from — which is exactly why this asks twice.
+                    Text("This throws the workout away. It is not in your history, so it "
                         + "cannot be recovered.")
                         .font(Theme.caption)
                         .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))

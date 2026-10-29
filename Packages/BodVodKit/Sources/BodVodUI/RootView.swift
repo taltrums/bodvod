@@ -90,7 +90,13 @@ public struct RootView: View {
         .preferredColorScheme(theme.colorScheme)
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
-        .task { await model.load() }
+        .task {
+            let wasTraining = model.activeSession != nil
+            await model.load()
+            // A workout put back after the app was closed opens where you left it, not
+            // behind Today.
+            if !wasTraining, model.activeSession != nil { tab = .workout }
+        }
         // Starts the clock for the one-time tip prompt, and finishes any tip completed
         // while the app was closed. Neither contacts the App Store.
         .task {

@@ -127,16 +127,39 @@ public final class AppModel {
     /// `isCompleted == false` holding prescribed values, and logging fills in what
     /// actually happened. One type means the UI never reconciles a "planned" model
     /// against an "actual" one.
-    public internal(set) var activeSession: WorkoutSession?
+    ///
+    /// Saved after every change, so iOS ending the app in the background does not end
+    /// the workout. See ``saveActiveWorkout()``.
+    public internal(set) var activeSession: WorkoutSession? {
+        didSet {
+            // A new workout replaces whatever the last launch had to say about the old.
+            if oldValue == nil, activeSession != nil { restoreNotice = nil }
+            activeWorkoutChanged()
+        }
+    }
 
     /// Gear you said is not there during this workout. Every swap after that leaves it
     /// out too, so you are not offered the dumbbells you just said you do not have.
     /// Only for this workout: your equipment in Settings stays as it is.
-    public private(set) var missingGear: Set<Equipment> = []
+    public private(set) var missingGear: Set<Equipment> = [] {
+        didSet { activeWorkoutChanged() }
+    }
 
     /// Exercises swapped out of this workout, so asking for another stand-in offers
     /// something new instead of the one you just moved away from.
-    private var swappedOut: Set<String> = []
+    private var swappedOut: Set<String> = [] {
+        didSet { activeWorkoutChanged() }
+    }
+
+    /// What happened to the workout that was in progress when the app last closed, when
+    /// it could not simply be put back: it had been left so long it was saved to
+    /// history, or it could not be read. Cleared when the next workout starts.
+    public private(set) var restoreNotice: String?
+
+    /// Whether the workout in progress has changed since it was last written.
+    private var activeWorkoutIsUnsaved = false
+    /// The write in flight, if one is. See ``saveActiveWorkout()``.
+    private var activeWorkoutWriter: Task<Void, Never>?
 
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
@@ -203,7 +226,9 @@ public final class AppModel {
 
     /// How long the workout in progress lasted, when it is one that already happened
     /// and is being logged after the fact. `nil` for a workout happening now.
-    public private(set) var pastWorkoutMinutes: Int?
+    public private(set) var pastWorkoutMinutes: Int? {
+        didSet { activeWorkoutChanged() }
+    }
 
     /// Whether the workout in progress is being logged after the fact.
     public var isLoggingPastWorkout: Bool { pastWorkoutMinutes != nil }
@@ -381,10 +406,106 @@ public final class AppModel {
             writeProblem = writeProblem ?? String(describing: error)
         }
 
+        // The workout in progress when the app last closed. After the history, which
+        // says whether it was finished after all. One already on screen — this runs
+        // again after a failed delete — stays, and is written again in case the delete
+        // took the saved copy with it.
+        if activeSession == nil {
+            do {
+                try await restoreActiveWorkout(into: &history, historyRead: historyRead)
+            } catch {
+                writeProblem = writeProblem ?? String(describing: error)
+            }
+        } else {
+            activeWorkoutChanged()
+        }
+
         // Assigned last: `sessions` has a `didSet` that recomputes everything,
         // so setting it after the profile avoids computing twice with a stale one.
         sessions = history
         storeError = writeProblem
+    }
+
+    /// Put back the workout that was in progress when the app last closed, or, if it
+    /// was left too long ago, add it to `history` as it stood. See ``ActiveWorkout``.
+    ///
+    /// While the history cannot be read, a workout that is not simply put back is left
+    /// where it is: there is no telling whether it was finished, and the next launch
+    /// can decide.
+    private func restoreActiveWorkout(
+        into history: inout [WorkoutSession],
+        historyRead: Bool
+    ) async throws {
+        let saved: ActiveWorkout?
+        do {
+            saved = try await store.loadActiveWorkout()
+        } catch {
+            restoreNotice = "The workout you had in progress could not be read, so it "
+                + "could not be put back. BodVod has left it as it was; starting another "
+                + "workout replaces it."
+            return
+        }
+        guard let saved else { return }
+
+        switch ActiveWorkout.restore(saved, history: history, now: Date()) {
+        case let .resume(workout):
+            activeSession = workout.session
+            pastWorkoutMinutes = workout.pastWorkoutMinutes
+            missingGear = workout.missingGear
+            swappedOut = workout.swappedOut
+        case let .saveToHistory(session):
+            guard historyRead else { return }
+            // History first: if clearing the saved copy then fails, the next launch
+            // finds this already in history and lets it go.
+            try await store.save(session: session)
+            history.append(session)
+            try await store.save(activeWorkout: nil)
+            let when = session.startedAt.formatted(
+                .dateTime.day().month(.abbreviated).hour().minute()
+            )
+            restoreNotice = "Your workout from \(when) had been left for more than six "
+                + "hours, so it has been saved to your history as it stood."
+        case .discard:
+            guard historyRead else { return }
+            try await store.save(activeWorkout: nil)
+        }
+    }
+
+    /// Wait until the workout in progress, as it is now, is on disk.
+    ///
+    /// Every change to it starts a write, so there is normally nothing to wait for.
+    /// Changes that come while a write is under way are gathered into one more, made
+    /// once it is done, so writes never overtake each other and a run of quick taps
+    /// costs a couple of writes rather than one each.
+    public func saveActiveWorkout() async {
+        await activeWorkoutWriter?.value
+    }
+
+    private func activeWorkoutChanged() {
+        activeWorkoutIsUnsaved = true
+        guard activeWorkoutWriter == nil else { return }
+        activeWorkoutWriter = Task {
+            while activeWorkoutIsUnsaved {
+                activeWorkoutIsUnsaved = false
+                let saved = activeSession.map {
+                    ActiveWorkout(
+                        session: $0,
+                        pastWorkoutMinutes: pastWorkoutMinutes,
+                        missingGear: missingGear,
+                        swappedOut: swappedOut,
+                        savedAt: Date()
+                    )
+                }
+                do {
+                    try await store.save(activeWorkout: saved)
+                } catch {
+                    // Not cleared by a write that works: that would hide a failed save
+                    // of the finished workout, which clears this copy straight after.
+                    storeError = String(describing: error)
+                }
+            }
+            activeWorkoutWriter = nil
+        }
     }
 
     /// Save the settings in use over saved ones that could not be read.
@@ -841,30 +962,21 @@ public final class AppModel {
     /// there was nothing to save.
     @discardableResult
     public func finishWorkout(sessionRPE: Double?) async -> WorkoutSession? {
-        guard var session = activeSession else { return nil }
+        guard let active = activeSession else { return nil }
 
         // Warm-ups alone are not a workout: without a working set it is discarded,
         // the same as a session with nothing logged.
-        guard !session.completedSets.isEmpty else {
+        guard !active.completedSets.isEmpty else {
             activeSession = nil
             pastWorkoutMinutes = nil
             forgetSwaps()
             return nil
         }
 
-        if let minutes = pastWorkoutMinutes {
-            session.endedAt = session.startedAt.addingTimeInterval(TimeInterval(minutes * 60))
-        } else {
-            session.endedAt = now
-        }
-        session.sessionRPE = sessionRPE
-        // Prescribed-but-never-logged sets are dropped: keeping them would leave
-        // uncompleted sets in history, and every engine accessor filters on
-        // `isCompleted` anyway, so they would be invisible dead weight.
-        for index in session.entries.indices {
-            session.entries[index].sets.removeAll { !$0.isCompleted }
-        }
-        session.entries.removeAll { $0.sets.isEmpty }
+        let endedAt = pastWorkoutMinutes.map {
+            active.startedAt.addingTimeInterval(TimeInterval($0 * 60))
+        } ?? now
+        let session = active.finished(at: endedAt, sessionRPE: sessionRPE)
 
         do {
             try await store.save(session: session)
@@ -873,6 +985,7 @@ public final class AppModel {
             storeError = String(describing: error)
         }
 
+        // Only now, with it in history, does the saved copy of the workout go.
         activeSession = nil
         pastWorkoutMinutes = nil
         forgetSwaps()
@@ -1139,6 +1252,9 @@ public final class AppModel {
 
     /// Fold deferred writes into the main database. Called when the app backgrounds.
     public func flush() async {
+        // A change made just before leaving the app must be written before it is
+        // checkpointed.
+        await saveActiveWorkout()
         do {
             try await store.flush()
         } catch {

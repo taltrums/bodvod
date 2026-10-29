@@ -1,8 +1,8 @@
 import BodVodCore
 import Foundation
 
-// In the gym: swapping an exercise, warm-up sets, supersets, and logging a workout
-// that already happened.
+// In the gym: swapping an exercise, warm-up sets, supersets, logging a workout
+// that already happened, and picking a workout back up after the app was closed.
 
 private let gymCatalog = ExerciseCatalog.bundled
 private let gymEpoch = Date(timeIntervalSince1970: 1_750_000_000)
@@ -446,6 +446,134 @@ let workoutSuite = TestSuite(
             )
             t.expectEqual(then.reason, .noHistory, "ten days ago, the later bench had not happened")
             t.expect(now.reason != .noHistory, "today it has")
+        },
+
+        // MARK: - The workout in progress, after the app was closed
+
+        TestCase("a workout left for a while comes back as it was") { t in
+            var session = workout([
+                planned("barbell-bench-press", order: 0),
+                planned("barbell-row", order: 1),
+            ])
+            logNext(session.entries[0].id, in: &session)
+            let saved = ActiveWorkout(
+                session: session,
+                missingGear: [.flatBench],
+                swappedOut: ["machine-chest-press"],
+                savedAt: gymEpoch
+            )
+
+            let later = gymEpoch.addingTimeInterval(ActiveWorkout.resumableFor - 60)
+            t.expectEqual(
+                ActiveWorkout.restore(saved, history: [], now: later), .resume(saved),
+                "just under the limit, it is put back with its swaps and missing gear"
+            )
+            t.expectEqual(
+                ActiveWorkout.restore(saved, history: [], now: gymEpoch.addingTimeInterval(-600)),
+                .resume(saved),
+                "a clock wound back counts as no time away"
+            )
+
+            // Started and left before the first set: you went to the rack.
+            let unstarted = ActiveWorkout(
+                session: workout([planned("barbell-bench-press", order: 0)]), savedAt: gymEpoch
+            )
+            t.expectEqual(
+                ActiveWorkout.restore(unstarted, history: [], now: gymEpoch.addingTimeInterval(60)),
+                .resume(unstarted),
+                "one with nothing logged yet comes back too"
+            )
+        },
+
+        TestCase("a workout left overnight is saved to history as it stood") { t in
+            var session = workout([
+                planned("barbell-bench-press", order: 0),
+                planned("barbell-row", order: 1),
+            ])
+            let bench = session.entries[0].id
+            logNext(bench, in: &session)
+            logNext(bench, in: &session)
+            session.entries[0].sets[1].completedAt = gymEpoch.addingTimeInterval(600)
+            let saved = ActiveWorkout(session: session, savedAt: gymEpoch.addingTimeInterval(900))
+
+            let nextMorning = gymEpoch.addingTimeInterval(14 * 3600)
+            guard case let .saveToHistory(filed) = ActiveWorkout.restore(
+                saved, history: [], now: nextMorning
+            ) else {
+                t.fail("a workout left fourteen hours with sets done is saved")
+                return
+            }
+            t.expectEqual(filed.id, session.id, "the same workout")
+            t.expectEqual(
+                filed.endedAt, gymEpoch.addingTimeInterval(600),
+                "ended when the last set was logged, not when it was found"
+            )
+            t.expectEqual(filed.entries.count, 1, "the exercise never started is left out")
+            t.expectEqual(filed.entries.first?.sets.count, 2, "and only the sets done are kept")
+            t.expect(filed.sessionRPE == nil, "nobody was asked how hard it was")
+        },
+
+        TestCase("a past workout left too long is saved with its own length") { t in
+            let started = gymEpoch.addingTimeInterval(-3 * 86_400)
+            var session = WorkoutSession(
+                startedAt: started, title: "Past", entries: [planned("barbell-bench-press", order: 0)]
+            )
+            logNext(session.entries[0].id, in: &session)
+            let saved = ActiveWorkout(session: session, pastWorkoutMinutes: 45, savedAt: gymEpoch)
+
+            guard case let .saveToHistory(filed) = ActiveWorkout.restore(
+                saved, history: [], now: gymEpoch.addingTimeInterval(86_400)
+            ) else {
+                t.fail("a past workout left a day with a set logged is saved")
+                return
+            }
+            t.expectEqual(
+                filed.endedAt, started.addingTimeInterval(45 * 60),
+                "it lasted the 45 minutes it was given"
+            )
+        },
+
+        TestCase("a workout left with nothing done, or already finished, is let go") { t in
+            // Warm-ups alone are not a workout, the same rule as finishing.
+            var warmedUp = workout([planned("barbell-bench-press", order: 0)])
+            warmedUp.entries[0].sets.insert(
+                SetRecord(kind: .warmup, reps: 10, weightKg: 20, isCompleted: true, completedAt: gymEpoch),
+                at: 0
+            )
+            let abandoned = ActiveWorkout(session: warmedUp, savedAt: gymEpoch)
+            t.expectEqual(
+                ActiveWorkout.restore(abandoned, history: [], now: gymEpoch.addingTimeInterval(86_400)),
+                .discard,
+                "a day-old workout with only a warm-up done is not saved"
+            )
+
+            // Saved to history, and then the app closed before the copy was cleared.
+            var session = workout([planned("barbell-bench-press", order: 0)])
+            logNext(session.entries[0].id, in: &session)
+            let finished = session.finished(at: gymEpoch.addingTimeInterval(1800), sessionRPE: 7)
+            let leftover = ActiveWorkout(session: session, savedAt: gymEpoch)
+            t.expectEqual(
+                ActiveWorkout.restore(leftover, history: [finished], now: gymEpoch.addingTimeInterval(60)),
+                .discard,
+                "one already in history is not put back to be finished twice"
+            )
+        },
+
+        TestCase("finishing keeps only the sets done") { t in
+            var session = workout([
+                planned("barbell-bench-press", order: 0),
+                planned("barbell-row", order: 1),
+            ])
+            logNext(session.entries[0].id, in: &session)
+            let ended = gymEpoch.addingTimeInterval(3600)
+            let finished = session.finished(at: ended, sessionRPE: 8)
+            t.expectEqual(finished.endedAt, ended, "ended when it was finished")
+            t.expectEqual(finished.sessionRPE, 8, "with how hard it was")
+            t.expectEqual(finished.entries.map(\.exerciseID), ["barbell-bench-press"], "the row was never started")
+            t.expect(
+                finished.entries.allSatisfy { $0.sets.allSatisfy(\.isCompleted) },
+                "no set left undone"
+            )
         },
     ]
 )

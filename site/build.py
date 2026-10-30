@@ -13,7 +13,8 @@ repository, on GitHub Pages). Only the small Markdown subset those two files use
 handled: headings, paragraphs, **bold**, `code`, [links](url) and <url>.
 
 site/index.html and site/support.html hold each page's content; template.html wraps
-every page in the same head, header and footer. style.css, icon.png,
+every page in the same head, header and footer. characters.py draws the training
+characters on the home page from the app's own drawing code. style.css, icon.png,
 apple-touch-icon.png and og.png (the 1200 x 630 picture shown when a link to the site
 is shared) are copied as they are.
 """
@@ -24,6 +25,8 @@ import re
 import shutil
 import sys
 from pathlib import Path
+
+import characters
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -123,6 +126,7 @@ def app_details() -> str:
             "A training calendar with optional reminders",
             "Form guides for 193 exercises",
             "Progress charts and personal records",
+            "A character on Today that grows as you train, ranked E to S",
             "Encrypted backups, with no account and no server",
         ],
         "author": {
@@ -192,6 +196,7 @@ def main() -> int:
     (OUT / "support.html").write_text(page("support.html", title, DESCRIPTIONS["support.html"], body))
 
     home = (SITE / "index.html").read_text().replace("{{email}}", html.escape(SUPPORT_EMAIL))
+    home = characters.fill(home)
     (OUT / "index.html").write_text(
         page("index.html", HOME_TITLE, HOME_DESCRIPTION, home, head=app_details())
     )

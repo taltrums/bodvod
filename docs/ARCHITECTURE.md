@@ -468,7 +468,10 @@ drops it for you. Left longer than six hours, it asks "Still going?": carry on, 
 it as it was when you left, ending at its last logged set so yesterday's workout does
 not last until today. The question is saved with the workout until it is answered. The
 one exception is a workout already in history — finished, with the app closed before the
-copy was cleared — which is not put back. A copy that cannot be read is reported and
+copy was cleared — which is not put back. Finishing (`WorkoutStore.finishWorkout`) saves to
+history first and clears the saved copy second; if either fails the workout stays open
+and saved, the finish panel says why, and trying again replaces rather than adds, so it
+is never in history twice. A copy that cannot be read is reported and
 left alone, like an unreadable profile, until the next workout replaces it.
 
 **The clock.** `AppModel.asOf` is the instant everything is computed as of. On the phone

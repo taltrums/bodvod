@@ -648,6 +648,9 @@ public struct ActiveWorkoutView: View {
             .font(Theme.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
+            if let error = model.finishError, !isFinishing {
+                NoticeBanner(text: error, symbolName: "exclamationmark.triangle")
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { longBreakButtons(hasWork: hasWork) }
                 VStack(spacing: 8) { longBreakButtons(hasWork: hasWork) }
@@ -666,6 +669,8 @@ public struct ActiveWorkoutView: View {
                 Task {
                     let saved = await model.saveAsItStood()
                     isSaving = false
+                    // Still open means saving failed: the card stays, saying why.
+                    guard model.activeSession == nil else { return }
                     supersetCue = nil
                     finished = saved
                 }
@@ -852,13 +857,20 @@ public struct ActiveWorkoutView: View {
                 }
                 .sensoryFeedback(.selection, trigger: reportedRPE)
 
+                if let error = model.finishError {
+                    NoticeBanner(text: error, symbolName: "exclamationmark.triangle")
+                }
+
                 VStack(spacing: 8) {
-                    Button("Save workout") {
+                    Button(model.finishError == nil ? "Save workout" : "Try saving again") {
                         guard !isSaving else { return }
                         isSaving = true
                         Task {
                             let saved = await model.finishWorkout(sessionRPE: reportedRPE)
                             isSaving = false
+                            // Still open means saving failed: stay here, with the
+                            // reason above the button, to try again.
+                            guard model.activeSession == nil else { return }
                             isFinishing = false
                             supersetCue = nil
                             finished = saved

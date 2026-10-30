@@ -139,7 +139,10 @@ public final class AppModel {
             if let rest, activeSession?.entries.contains(where: { $0.id == rest.entryID }) != true {
                 stopRest()
             }
-            if activeSession == nil { leftAt = nil }
+            if activeSession == nil {
+                leftAt = nil
+                finishError = nil
+            }
             activeWorkoutChanged()
         }
     }
@@ -174,6 +177,11 @@ public final class AppModel {
     /// Why the workout that was in progress when the app last closed could not be put
     /// back: its saved copy could not be read. Cleared when the next workout starts.
     public private(set) var restoreNotice: String?
+
+    /// Why finishing the workout in progress just failed, in words for the screen. The
+    /// workout is still open and saved, so this says Finish can be tried again.
+    /// Cleared by the next attempt and when the workout closes.
+    public private(set) var finishError: String?
 
     /// Whether the workout in progress has changed since it was last written.
     private var activeWorkoutIsUnsaved = false
@@ -1003,7 +1011,8 @@ public final class AppModel {
     /// saved empty — an abandoned workout is not training history.
     ///
     /// Returns the workout as saved, for the finish screen to show, or `nil` when
-    /// there was nothing to save.
+    /// there was nothing to save — or when saving failed, and the workout is still in
+    /// progress with ``finishError`` saying so.
     @discardableResult
     public func finishWorkout(sessionRPE: Double?) async -> WorkoutSession? {
         guard let active = activeSession else { return nil }
@@ -1027,15 +1036,25 @@ public final class AppModel {
         }
 
         let session = active.finished(at: endedAt, sessionRPE: sessionRPE)
+        finishError = nil
 
+        // A change still being written could otherwise land after the saved copy is
+        // cleared and bring it back.
+        await saveActiveWorkout()
         do {
-            try await store.save(session: session)
+            try await store.finishWorkout(session)
             storeError = nil
         } catch {
-            storeError = String(describing: error)
+            // Nothing is closed: the workout stays on screen and on disk, every set in
+            // it, and Finish can be tried again. A retry replaces rather than adds, so
+            // it cannot end up in history twice.
+            finishError = "Your workout could not be saved to your history ("
+                + String(describing: error) + "). It is still here, with every set you "
+                + "logged. Try saving it again; it will not be saved twice."
+            return nil
         }
 
-        // Only now, with it in history, does the saved copy of the workout go.
+        // Only now, with it in history and its saved copy gone, does it close.
         activeSession = nil
         pastWorkoutMinutes = nil
         forgetSwaps()
@@ -1044,6 +1063,8 @@ public final class AppModel {
         if followsWallClock, let ended = session.endedAt, ended > asOf {
             asOf = ended
         }
+        // A failed attempt that did reach the store is replaced, never doubled.
+        sessions.removeAll { $0.id == session.id }
         sessions.append(session)
         return session
     }

@@ -140,6 +140,14 @@ public actor InMemoryWorkoutStore: WorkoutStore {
         failureToInject = error
     }
 
+    /// Set to have only saving a session to history throw, so a failed finish can be
+    /// tested with the saved workout in progress still readable and writable.
+    public var sessionSaveFailure: StoreError?
+
+    public func setSessionSaveFailure(_ error: StoreError?) {
+        sessionSaveFailure = error
+    }
+
     private func checkInjectedFailure() throws {
         if let failureToInject { throw failureToInject }
     }
@@ -151,6 +159,7 @@ public actor InMemoryWorkoutStore: WorkoutStore {
 
     public func save(session: WorkoutSession) async throws {
         try checkInjectedFailure()
+        if let sessionSaveFailure { throw sessionSaveFailure }
         sessions[session.id] = session
     }
 

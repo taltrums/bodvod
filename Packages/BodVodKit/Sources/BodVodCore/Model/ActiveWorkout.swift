@@ -139,6 +139,20 @@ extension ActiveWorkout {
     }
 }
 
+extension WorkoutStore {
+    /// Put a finished workout into history, then clear its saved copy in progress — in
+    /// that order, so there is no moment when it is in neither.
+    ///
+    /// Throws, with the saved copy left as it was, when either step fails: the workout
+    /// is still in progress, and finishing can be tried again. Trying again saves the
+    /// same session by its id, which replaces rather than adds, so history never holds
+    /// it twice.
+    public func finishWorkout(_ finished: WorkoutSession) async throws {
+        try await save(session: finished)
+        try await save(activeWorkout: nil)
+    }
+}
+
 extension WorkoutSession {
     /// The workout as it goes into history: ended at `endedAt`, with only the sets
     /// that were done.

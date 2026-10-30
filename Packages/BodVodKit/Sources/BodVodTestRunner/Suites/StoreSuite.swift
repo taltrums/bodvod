@@ -673,6 +673,41 @@ let storeSuite = TestSuite(
             )
         },
 
+        TestCase("a finish that fails to save keeps the workout, and a retry saves it once") { t in
+            let store = InMemoryWorkoutStore()
+            let inProgress = workoutInProgress()
+            let finished = inProgress.session.finished(at: storeEpoch.addingTimeInterval(1800))
+            try waitFor { try await store.save(activeWorkout: inProgress) }
+
+            try waitFor { await store.setSessionSaveFailure(.operationFailed("disk full")) }
+            var failed = false
+            do {
+                try waitFor { try await store.finishWorkout(finished) }
+            } catch {
+                failed = true
+            }
+            t.expect(failed, "the failure is reported, not swallowed")
+            t.expectEqual(
+                try waitFor { try await store.loadActiveWorkout() }, Optional(inProgress),
+                "the workout is still saved as in progress, every set in it"
+            )
+            t.expect(
+                try waitFor { try await store.loadSessions() }.isEmpty,
+                "and it is not in history"
+            )
+
+            try waitFor { await store.setSessionSaveFailure(nil) }
+            try waitFor { try await store.finishWorkout(finished) }
+            // A retry after one that did reach history, then failed to clear the copy.
+            try waitFor { try await store.finishWorkout(finished) }
+            let history = try waitFor { try await store.loadSessions() }
+            t.expectEqual(history.map(\.id), [finished.id], "in history exactly once")
+            t.expect(
+                try waitFor { try await store.loadActiveWorkout() } == nil,
+                "and no longer saved as in progress"
+            )
+        },
+
         TestCase("the in-memory store keeps a workout in progress the same way") { t in
             let store = InMemoryWorkoutStore()
             let saved = workoutInProgress()

@@ -178,5 +178,18 @@ let characterSuite = TestSuite(
                 "after today"
             )
         },
+        TestCase("walking adds 1 coin for every whole 10,000 steps") { t in
+            var tally = CoinTally(workoutDays: 4, recordDays: 1, fullWeeks: 1)
+            t.expectEqual(tally.earned, 4 + 1 + 2, "no steps")
+            tally.steps = 9_999
+            t.expectEqual(tally.stepCoins, 0, "just short")
+            t.expectEqual(tally.stepsToNextCoin, 1, "one step to go")
+            tally.steps = 35_500
+            t.expectEqual(tally.stepCoins, 3, "three whole coins")
+            t.expectEqual(tally.earned, 7 + 3, "added to the training coins")
+            t.expectEqual(tally.stepsToNextCoin, 4_500, "to the next")
+            tally.steps = .nan
+            t.expectEqual(tally.stepCoins, 0, "a bad reading earns nothing")
+        },
     ]
 )

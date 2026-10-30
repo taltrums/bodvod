@@ -31,10 +31,12 @@ the one-time invitation BodVod shows. When it is on, BodVod reads sleep, heart r
 variability, resting heart rate, steps, and workouts from
 Apple Health on your device, including what Apple Watch, Google Health (Fitbit and
 Pixel Watch), Garmin Connect, WHOOP, or other apps have shared there. BodVod uses
-these readings in memory to adjust the day's plan. It does not save them, include
-them in exports, send them anywhere, or write anything to Apple Health. It keeps
-only whether the setting is on, whether the invitation was shown, and the
-identifiers of workouts you have already answered about on the Today screen. You can remove BodVod's access at any time in
+these readings in memory to adjust the day's plan, and counts your steps toward
+coins for unlocking characters. It does not save them, include them in exports,
+send them anywhere, or write anything to Apple Health. It keeps only whether the
+setting is on, whether the invitation was shown, the day step coins started
+counting, and the identifiers of workouts you have already answered about on the
+Today screen. You can remove BodVod's access at any time in
 the Health app under Sharing, then Apps.
 
 ## Exercise videos from YouTube

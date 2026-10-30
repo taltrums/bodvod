@@ -224,7 +224,18 @@ public final class AppModel {
 
     /// The coins the log has earned, for unlocking characters — see ``CoinRules``.
     /// Derived like the records, and recomputed with them.
-    public private(set) var coins: CoinTally = .zero
+    private var logCoins: CoinTally = .zero
+
+    /// Steps walked since step coins began, read from Apple Health with the rest of
+    /// it. 0 with Health off.
+    public internal(set) var stepsForCoins: Double = 0
+
+    /// The log's coins, plus walking when Apple Health is on.
+    public var coins: CoinTally {
+        var coins = logCoins
+        coins.steps = stepsForCoins
+        return coins
+    }
 
     /// Whether an optional on-device pass is currently personalizing exercise
     /// selection. The deterministic plan is already available while it runs.
@@ -1383,7 +1394,7 @@ public final class AppModel {
         records = RecordDetector.records(
             in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
         )
-        coins = CoinRules.tally(
+        logCoins = CoinRules.tally(
             sessions: sessions,
             recordSessions: RecordDetector.sessionsWithCelebratedRecords(
                 in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg

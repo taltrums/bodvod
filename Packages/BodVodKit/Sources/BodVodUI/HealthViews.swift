@@ -89,6 +89,10 @@ struct HealthSettings: View {
                             + "recovery too. Only the steps beyond your usual day count."
                     )
                     caption(
+                        "Every 10,000 steps also earns a coin for unlocking characters, "
+                            + "counted from the day step coins started."
+                    )
+                    caption(
                         "When a strength workout from today isn't in BodVod, Today asks whether "
                             + "it was today's plan. Apple Health doesn't say which exercises or "
                             + "sets were done, so you check them before saving."

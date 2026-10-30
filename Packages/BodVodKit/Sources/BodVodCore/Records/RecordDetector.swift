@@ -199,6 +199,49 @@ public enum RecordDetector {
         ).isEmpty
     }
 
+    /// The sessions that beat a record on a lift you had done before: the ones the
+    /// finish screen celebrates. One pass in date order, so it stays cheap over a long
+    /// log, and each session is measured only against the sessions before it.
+    public static func sessionsWithCelebratedRecords(
+        in sessions: [WorkoutSession],
+        catalog: ExerciseCatalog,
+        bodyweightKg: Double? = nil
+    ) -> Set<UUID> {
+        var best: [Key: PersonalRecord] = [:]
+        var done = Set<String>()
+        var found = Set<UUID>()
+
+        for session in sessions.sorted(by: { $0.startedAt < $1.startedAt }) {
+            let weight = session.bodyweightKg ?? bodyweightKg
+            var achieved: [(key: Key, record: PersonalRecord)] = []
+            for (entry, set) in eligibleSets(in: session) {
+                guard let exercise = catalog.exercise(id: entry.exerciseID) else { continue }
+                for candidate in candidates(
+                    for: set, exercise: exercise, session: session, bodyweightKg: weight
+                ) {
+                    let key = Key(
+                        exerciseID: candidate.exerciseID,
+                        kind: candidate.kind,
+                        weightKg: candidate.weightKg
+                    )
+                    achieved.append((key, candidate))
+                    guard done.contains(entry.exerciseID) else { continue }
+                    if let existing = best[key], !existing.isBeaten(by: candidate) { continue }
+                    found.insert(session.id)
+                }
+            }
+            // Only now, so a set is never measured against others from its own session.
+            for (key, candidate) in achieved {
+                if let existing = best[key], !existing.isBeaten(by: candidate) { continue }
+                best[key] = candidate
+            }
+            for (entry, _) in eligibleSets(in: session) {
+                done.insert(entry.exerciseID)
+            }
+        }
+        return found
+    }
+
     // MARK: Candidates
 
     private static func eligibleSets(

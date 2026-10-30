@@ -10,17 +10,26 @@ import SwiftUI
 // never that it shows your body.
 
 /// The characters you can pick in Settings. Not tied to the gender answer.
+///
+/// The first four are free. The rest unlock with coins from training, and once
+/// unlocked stay unlocked, even if the log later earns fewer coins.
 public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
     case kai
     case mira
     case ember
     case pebble
+    case vanguard
+    case volt
+    case ronin
+    case shade
 
     /// Where the choice is kept. Raw values are stored, so **never rename a case's
     /// raw value**; an unknown one falls back to Kai.
     public static let storageKey = "trainingCharacter"
     /// Whether Today shows the character. On unless turned off.
     public static let shownKey = "trainingCharacter.shown"
+    /// The characters unlocked with coins, as raw values separated by commas.
+    public static let unlockedKey = "trainingCharacter.unlocked"
 
     public var id: String { rawValue }
 
@@ -34,6 +43,10 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
         case .mira: "Mira"
         case .ember: "Ember"
         case .pebble: "Pebble"
+        case .vanguard: "Vanguard"
+        case .volt: "Volt"
+        case .ronin: "Ronin"
+        case .shade: "Shade"
         }
     }
 
@@ -43,7 +56,37 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
         case .mira: "Gets stronger and steadier."
         case .ember: "A small flame that burns taller."
         case .pebble: "A stone that grows crystals."
+        case .vanguard: "A caped hero whose cape grows fuller."
+        case .volt: "Picks up speed trails and sparks."
+        case .ronin: "A fighter whose aura flares up."
+        case .shade: "Shadows rise around it as it grows."
         }
+    }
+
+    /// Coins to unlock it. 0 for the free ones.
+    var cost: Int {
+        switch self {
+        case .kai, .mira, .ember, .pebble: 0
+        case .vanguard: 25
+        case .volt: 50
+        case .ronin: 75
+        case .shade: 100
+        }
+    }
+
+    /// The characters unlocked so far, from what is stored under `unlockedKey`.
+    static func unlocked(from stored: String) -> Set<TrainingCharacter> {
+        Set(stored.split(separator: ",").compactMap { TrainingCharacter(rawValue: String($0)) })
+    }
+
+    static func storing(_ unlocked: Set<TrainingCharacter>) -> String {
+        unlocked.map(\.rawValue).sorted().joined(separator: ",")
+    }
+
+    /// Coins left to spend: what the log has earned, less what unlocking cost. Never
+    /// below zero, since deleting workouts can earn back less than was spent.
+    static func balance(earned: Int, unlocked: Set<TrainingCharacter>) -> Int {
+        max(0, earned - unlocked.reduce(0) { $0 + $1.cost })
     }
 }
 
@@ -80,6 +123,14 @@ struct CharacterFigure: View {
                 painter.ember(t)
             case .pebble:
                 painter.pebble(t)
+            case .vanguard:
+                painter.vanguard(t)
+            case .volt:
+                painter.volt(t)
+            case .ronin:
+                painter.ronin(t)
+            case .shade:
+                painter.shade(t)
             }
         }
         .aspectRatio(FigurePainter.width / FigurePainter.height, contentMode: .fit)
@@ -143,30 +194,68 @@ private struct FigurePainter {
 
     // MARK: Kai and Mira
 
+    /// The sizes of a standing figure at one level. Broad fills out more through the
+    /// shoulders and arms; lean stays slimmer and gets steadier.
+    struct Build {
+        let shoulder: Double
+        let waist: Double
+        let hip: Double
+        let upperArm: Double
+        let forearm: Double
+        let thigh: Double
+        let shin: Double
+        let neck: Double
+        let deltoidX: Double
+        let deltoidY: Double
+
+        init(_ t: Double, lean: Bool) {
+            let lerp = FigurePainter.lerp
+            shoulder = lean ? lerp(11, 15, t) : lerp(12.5, 21, t)
+            waist = lean ? lerp(8.5, 9.5, t) : lerp(10, 11.5, t)
+            hip = lean ? lerp(12, 13.5, t) : lerp(10.5, 12, t)
+            upperArm = lean ? lerp(5, 7, t) : lerp(5.5, 10.5, t)
+            forearm = lean ? lerp(4.5, 6, t) : lerp(5, 8, t)
+            thigh = lean ? lerp(8, 10, t) : lerp(8, 12, t)
+            shin = lean ? lerp(6, 7.5, t) : lerp(6, 8.5, t)
+            neck = lean ? lerp(5, 6, t) : lerp(5.5, 9, t)
+            deltoidX = lean ? lerp(4, 5, t) : lerp(4.5, 8, t)
+            deltoidY = lean ? lerp(4, 5, t) : lerp(4.5, 7, t)
+        }
+    }
+
     /// A standing figure. Shoulders, arms and legs fill out as `t` rises, and the
-    /// aura behind it brightens.
-    func human(_ t: Double, isMira: Bool, body: Color, trim: Color, glow: Color) {
+    /// aura behind it brightens. `behind` draws over the aura and under the body;
+    /// `front` draws over the body and under the eyes.
+    func human(
+        _ t: Double,
+        isMira: Bool,
+        build: Build? = nil,
+        body: Color,
+        trim: Color,
+        glow: Color,
+        eyes: Color = .white,
+        drawsAura: Bool = true,
+        behind: (Build) -> Void = { _ in },
+        front: (Build) -> Void = { _ in }
+    ) {
         let lerp = Self.lerp
         let p = Self.point
-        aura(50, 72, radius: lerp(40, 62, t), glow, opacity: lerp(0.15, 0.55, t))
+        let build = build ?? Build(t, lean: isMira)
+        if drawsAura {
+            aura(50, 72, radius: lerp(40, 62, t), glow, opacity: lerp(0.15, 0.55, t))
+        }
+        behind(build)
 
-        let shoulder = isMira ? lerp(11, 15, t) : lerp(12.5, 21, t)
-        let waist = isMira ? lerp(8.5, 9.5, t) : lerp(10, 11.5, t)
-        let hip = isMira ? lerp(12, 13.5, t) : lerp(10.5, 12, t)
-        let upperArm = isMira ? lerp(5, 7, t) : lerp(5.5, 10.5, t)
-        let forearm = isMira ? lerp(4.5, 6, t) : lerp(5, 8, t)
-        let thigh = isMira ? lerp(8, 10, t) : lerp(8, 12, t)
-        let shin = isMira ? lerp(6, 7.5, t) : lerp(6, 8.5, t)
-        let neck = isMira ? lerp(5, 6, t) : lerp(5.5, 9, t)
-        let deltoidX = isMira ? lerp(4, 5, t) : lerp(4.5, 8, t)
-        let deltoidY = isMira ? lerp(4, 5, t) : lerp(4.5, 7, t)
+        let shoulder = build.shoulder
+        let waist = build.waist
+        let hip = build.hip
 
         for side in [-1.0, 1.0] {
             let hipX = 50 + side * (hip - 4.5)
             let kneeX = 50 + side * (hip - 3.5)
             let ankleX = 50 + side * (hip - 3)
-            capsule(hipX, 80, kneeX, 104, width: thigh, body)
-            capsule(kneeX, 104, ankleX, 126, width: shin, body)
+            capsule(hipX, 80, kneeX, 104, width: build.thigh, body)
+            capsule(kneeX, 104, ankleX, 126, width: build.shin, body)
             ellipse(ankleX + side * 1.5, 129, 5, 2.6, body)
         }
 
@@ -180,7 +269,7 @@ private struct FigurePainter {
             path.addQuadCurve(to: p(50 - shoulder, 38), control: p(50, lerp(34, 32, t)))
         }
 
-        capsule(50, 28, 50, 37, width: neck, body)
+        capsule(50, 28, 50, 37, width: build.neck, body)
         if isMira {
             ellipse(50, 19, 10.5, 11, body)
             capsule(58, 14, 63, 34, width: 6, body)
@@ -191,9 +280,9 @@ private struct FigurePainter {
             let shoulderX = 50 + side * (shoulder - 1.5)
             let elbowX = 50 + side * (shoulder + lerp(2.5, 4, t))
             let handX = 50 + side * (shoulder + lerp(2, 3, t))
-            ellipse(shoulderX, 40, deltoidX, deltoidY, body)
-            capsule(shoulderX, 41, elbowX, 58, width: upperArm, body)
-            capsule(elbowX, 58, handX, 75, width: forearm, body)
+            ellipse(shoulderX, 40, build.deltoidX, build.deltoidY, body)
+            capsule(shoulderX, 41, elbowX, 58, width: build.upperArm, body)
+            capsule(elbowX, 58, handX, 75, width: build.forearm, body)
             ellipse(handX, 78, lerp(3, 3.4, t), lerp(3.4, 3.8, t), body)
         }
 
@@ -215,10 +304,214 @@ private struct FigurePainter {
             }
         }
 
+        front(build)
+
         // The eyes glow a little brighter as it grows.
         for side in [-1.0, 1.0] {
-            ellipse(50 + side * 3.6, 21, 1.5, lerp(1.2, 1.6, t), .white, opacity: lerp(0.6, 1, t))
+            ellipse(50 + side * 3.6, 21, 1.5, lerp(1.2, 1.6, t), eyes, opacity: lerp(0.6, 1, t))
         }
+    }
+
+    // MARK: Vanguard
+
+    private static let vanguardSuit = Color(red: 0.11, green: 0.42, blue: 0.48)
+    private static let vanguardTrim = Color(red: 0.06, green: 0.27, blue: 0.31)
+    private static let vanguardCape = Color(red: 0.95, green: 0.58, blue: 0.16)
+    private static let vanguardStar = Color(red: 1.0, green: 0.94, blue: 0.78)
+
+    /// A caped hero. The cape grows longer and wider and the star on the chest
+    /// grows with it.
+    func vanguard(_ t: Double) {
+        let lerp = Self.lerp
+        let p = Self.point
+        human(
+            t, isMira: false,
+            body: Self.vanguardSuit, trim: Self.vanguardTrim, glow: Self.vanguardCape,
+            behind: { build in
+                let reach = lerp(22, 34, t)
+                let bottom = lerp(112, 124, t)
+                shape(Self.vanguardCape) { path in
+                    path.move(to: p(50 - build.shoulder + 2, 38))
+                    path.addLine(to: p(50 + build.shoulder - 2, 38))
+                    path.addQuadCurve(to: p(50 + reach, bottom), control: p(50 + reach - 2, 80))
+                    path.addQuadCurve(to: p(50, bottom - 4), control: p(50 + reach / 2, bottom + 4))
+                    path.addQuadCurve(to: p(50 - reach, bottom), control: p(50 - reach / 2, bottom + 4))
+                    path.addQuadCurve(to: p(50 - build.shoulder + 2, 38), control: p(50 - reach + 2, 80))
+                }
+            },
+            front: { _ in
+                star(at: 50, 50, radius: lerp(4, 6.5, t), Self.vanguardStar)
+            }
+        )
+    }
+
+    private func star(at cx: Double, _ cy: Double, radius: Double, _ color: Color) {
+        shape(color) { path in
+            for index in 0..<10 {
+                let angle = -Double.pi / 2 + Double(index) * Double.pi / 5
+                let r = index.isMultiple(of: 2) ? radius : radius * 0.45
+                let point = Self.point(cx + cos(angle) * r, cy + sin(angle) * r)
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+        }
+    }
+
+    // MARK: Volt
+
+    private static let voltSuit = Color(red: 0.36, green: 0.33, blue: 0.88)
+    private static let voltTrim = Color(red: 0.19, green: 0.17, blue: 0.52)
+    private static let voltSpark = Color(red: 0.47, green: 0.94, blue: 1.0)
+
+    /// A lean runner. Speed trails behind it grow longer, and sparks come in
+    /// around its hands near the top.
+    func volt(_ t: Double) {
+        let lerp = Self.lerp
+        let p = Self.point
+        human(
+            t, isMira: false, build: Build(t, lean: true),
+            body: Self.voltSuit, trim: Self.voltTrim, glow: Self.voltSpark,
+            behind: { _ in
+                for index in 0..<4 {
+                    let y = 48 + Double(index) * 16
+                    let length = lerp(6, 24, t) * (index.isMultiple(of: 2) ? 1 : 0.7)
+                    capsule(
+                        22 - length, y, 22, y, width: lerp(1.5, 2.5, t),
+                        Self.voltSpark.opacity(lerp(0.3, 0.8, t))
+                    )
+                }
+            },
+            front: { build in
+                bolt(at: 50, 50, size: lerp(5, 8, t), Self.voltSpark)
+                guard t > 0.5 else { return }
+                let shown = (t - 0.5) * 2
+                for side in [-1.0, 1.0] {
+                    let x = 50 + side * (build.shoulder + 3)
+                    var path = Path()
+                    path.move(to: p(x - side * 3, 72))
+                    path.addLine(to: p(x + side * 4, 76))
+                    path.addLine(to: p(x - side * 1, 80))
+                    path.addLine(to: p(x + side * 5, 85))
+                    context.stroke(
+                        path, with: .color(Self.voltSpark.opacity(shown)),
+                        style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
+                    )
+                }
+            }
+        )
+    }
+
+    private func bolt(at cx: Double, _ cy: Double, size: Double, _ color: Color) {
+        let p = Self.point
+        shape(color) { path in
+            path.move(to: p(cx + size * 0.3, cy - size))
+            path.addLine(to: p(cx - size * 0.55, cy + size * 0.1))
+            path.addLine(to: p(cx - size * 0.05, cy + size * 0.1))
+            path.addLine(to: p(cx - size * 0.3, cy + size))
+            path.addLine(to: p(cx + size * 0.55, cy - size * 0.15))
+            path.addLine(to: p(cx + size * 0.05, cy - size * 0.15))
+        }
+    }
+
+    // MARK: Ronin
+
+    private static let roninGi = Color(red: 0.70, green: 0.20, blue: 0.22)
+    private static let roninBelt = Color(red: 0.13, green: 0.11, blue: 0.13)
+    private static let roninHair = Color(red: 0.86, green: 0.88, blue: 0.94)
+    private static let roninBand = Color(red: 0.98, green: 0.78, blue: 0.30)
+    private static let roninAura = Color(red: 0.62, green: 0.84, blue: 1.0)
+
+    /// A martial artist with spiky silver hair and a headband. Its aura is spiky rather
+    /// than round, and flares taller and brighter as it grows.
+    func ronin(_ t: Double) {
+        let lerp = Self.lerp
+        let p = Self.point
+        human(
+            t, isMira: false,
+            body: Self.roninGi, trim: Self.roninBelt, glow: Self.roninAura,
+            drawsAura: false,
+            behind: { _ in
+                aura(50, 74, radius: lerp(36, 54, t), Self.roninAura, opacity: lerp(0.12, 0.4, t))
+                let spikes = 14
+                shape(Self.roninAura, opacity: lerp(0.12, 0.35, t)) { path in
+                    for index in 0...(spikes * 2) {
+                        let angle = Double(index) * Double.pi / Double(spikes)
+                        // Taller flames at the top than at the sides.
+                        let lift = 0.6 + 0.4 * max(0, -sin(angle))
+                        let r = index.isMultiple(of: 2)
+                            ? lerp(30, 40, t)
+                            : lerp(34, 54, t) * lift + lerp(30, 40, t) * (1 - lift)
+                        let point = p(50 + cos(angle) * r * 0.8, 76 + sin(angle) * r * 1.2)
+                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                }
+            },
+            front: { _ in
+                shape(Self.roninHair) { path in
+                    let tips = 6
+                    path.move(to: p(40, 20))
+                    for index in 0...(tips * 2) {
+                        let angle = Double.pi + Double(index) * Double.pi / Double(tips * 2)
+                        let r = index.isMultiple(of: 2) ? 10.0 : lerp(15, 19, t)
+                        path.addLine(to: p(50 + cos(angle) * r, 20 + sin(angle) * r))
+                    }
+                    path.addLine(to: p(60, 20))
+                }
+                capsule(41, 17, 59, 17, width: 3, Self.roninBand)
+                capsule(58, 17, 66, lerp(24, 20, t), width: 2, Self.roninBand)
+                capsule(58, 17, 64, lerp(28, 25, t), width: 2, Self.roninBand)
+            }
+        )
+    }
+
+    // MARK: Shade
+
+    private static let shadeBody = Color(red: 0.30, green: 0.30, blue: 0.38)
+    private static let shadeTrim = Color(red: 0.11, green: 0.11, blue: 0.15)
+    private static let shadeFace = Color(red: 0.06, green: 0.06, blue: 0.09)
+    private static let shadeScarf = Color(red: 0.42, green: 0.28, blue: 0.72)
+    private static let shadeGlow = Color(red: 0.62, green: 0.42, blue: 1.0)
+    private static let shadeEyes = Color(red: 0.80, green: 0.66, blue: 1.0)
+
+    /// A hooded fighter in a long scarf. Wisps of shadow rise from the ground
+    /// around it, more and taller as it grows.
+    func shade(_ t: Double) {
+        let lerp = Self.lerp
+        let p = Self.point
+        human(
+            t, isMira: false,
+            body: Self.shadeBody, trim: Self.shadeTrim, glow: Self.shadeGlow,
+            eyes: Self.shadeEyes,
+            behind: { _ in
+                let wisps = [(-30.0, 0.0), (30, 0.15), (-20, 0.35), (22, 0.5), (-36, 0.7), (36, 0.85)]
+                for (offset, starts) in wisps {
+                    let shown = min(1, max(0, (t - starts) * 4))
+                    guard shown > 0 else { continue }
+                    let top = lerp(126, lerp(96, 66, t), shown)
+                    var path = Path()
+                    path.move(to: p(50 + offset, 130))
+                    path.addCurve(
+                        to: p(50 + offset * 0.9, top),
+                        control1: p(50 + offset - 6, 118),
+                        control2: p(50 + offset + 6, (130 + top) / 2)
+                    )
+                    context.stroke(
+                        path, with: .color(Self.shadeGlow.opacity(0.55 * shown)),
+                        style: StrokeStyle(lineWidth: 4, lineCap: .round)
+                    )
+                }
+            },
+            front: { _ in
+                // The hood over the head, with the face in shadow.
+                shape(Self.shadeBody) { path in
+                    path.move(to: p(38, 30))
+                    path.addQuadCurve(to: p(50, 7), control: p(37, 9))
+                    path.addQuadCurve(to: p(62, 30), control: p(63, 9))
+                }
+                ellipse(50, 22, 7.5, 7.5, Self.shadeFace)
+                capsule(42, 31, 58, 31, width: 5, Self.shadeScarf)
+                capsule(56, 32, lerp(68, 80, t), lerp(38, 33, t), width: 4, Self.shadeScarf)
+            }
+        )
     }
 
     // MARK: Ember
@@ -325,7 +618,9 @@ struct TrainingCharacterCard: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
+    @AppStorage(TrainingCharacter.unlockedKey) private var storedUnlocked = ""
     let form: TrainingForm
+    let coins: CoinTally
 
     /// When the figure started moving from last week's level to today's, so the
     /// week's change shows each time Today opens.
@@ -335,6 +630,12 @@ struct TrainingCharacterCard: View {
     @State private var showsDetails = false
 
     private var character: TrainingCharacter { TrainingCharacter(stored: stored) }
+
+    private var balance: Int {
+        TrainingCharacter.balance(
+            earned: coins.earned, unlocked: TrainingCharacter.unlocked(from: storedUnlocked)
+        )
+    }
 
     var body: some View {
         Button {
@@ -353,6 +654,8 @@ struct TrainingCharacterCard: View {
                             .font(Theme.body.weight(.semibold))
                             .foregroundStyle(Theme.accentInk.resolve(scheme))
                             .contentTransition(.numericText())
+                        Spacer(minLength: 4)
+                        CoinBadge(amount: balance)
                     }
                     Label(trendText, systemImage: trendSymbol)
                         .font(Theme.body)
@@ -374,7 +677,10 @@ struct TrainingCharacterCard: View {
         .buttonStyle(.plain)
         .card()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(character.name), rank \(form.rank.letter). \(trendText). \(caption)")
+        .accessibilityLabel(
+            "\(character.name), rank \(form.rank.letter). \(trendText). \(caption). "
+                + CoinBadge.spoken(balance)
+        )
         .accessibilityHint("Shows how your character changes")
         .onAppear(perform: playWeek)
         .task(id: morphStart) {
@@ -383,7 +689,7 @@ struct TrainingCharacterCard: View {
             isSettled = true
         }
         .sheet(isPresented: $showsDetails) {
-            TrainingCharacterDetails(form: form)
+            TrainingCharacterDetails(form: form, coins: coins)
         }
     }
 
@@ -469,13 +775,14 @@ struct TrainingCharacterDetails: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     let form: TrainingForm
+    let coins: CoinTally
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.gutter) {
                     TrainingCharacterExplainer()
-                    TrainingCharacterPicker(level: form.level)
+                    TrainingCharacterPicker(level: form.level, coins: coins)
                 }
                 .padding(Theme.gutter)
             }
@@ -513,6 +820,11 @@ struct TrainingCharacterExplainer: View {
                     + "on every planned day takes about four months to reach S."
             )
             Text(
+                "Coins unlock more characters. You get 1 for each day you log a workout, "
+                    + "1 more when a workout beats one of your records, and 2 more for each "
+                    + "week you train on all your planned days. They can't be bought."
+            )
+            Text(
                 "It reflects your log, not your body. It can't see your muscles or your "
                     + "health, and it isn't a measure of either."
             )
@@ -525,36 +837,59 @@ struct TrainingCharacterExplainer: View {
     }
 }
 
-/// The four characters at the current level, and whether Today shows one.
+/// The characters at the current level, your coins, and whether Today shows one.
+/// A locked character shows its price; tapping it offers to unlock it.
 struct TrainingCharacterPicker: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
     @AppStorage(TrainingCharacter.shownKey) private var isShown = true
+    @AppStorage(TrainingCharacter.unlockedKey) private var storedUnlocked = ""
     let level: Double
+    let coins: CoinTally
+
+    /// The locked character tapped, while its unlock question shows.
+    @State private var offered: TrainingCharacter?
+    /// Bumped on each unlock, for the success haptic.
+    @State private var unlocks = 0
 
     private var selected: TrainingCharacter { TrainingCharacter(stored: stored) }
+    private var unlocked: Set<TrainingCharacter> { TrainingCharacter.unlocked(from: storedUnlocked) }
+    private var balance: Int { TrainingCharacter.balance(earned: coins.earned, unlocked: unlocked) }
+
+    private func isLocked(_ character: TrainingCharacter) -> Bool {
+        character.cost > 0 && !unlocked.contains(character)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Character")
-                .font(Theme.headline)
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(alignment: .firstTextBaseline) {
+                Text("Character")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Spacer(minLength: 8)
+                CoinBadge(amount: balance)
+            }
             LazyVGrid(
                 columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                 spacing: 10
             ) {
                 ForEach(TrainingCharacter.allCases) { character in
                     Button {
-                        stored = character.rawValue
+                        if isLocked(character) {
+                            offered = character
+                        } else {
+                            stored = character.rawValue
+                        }
                     } label: {
                         swatch(character)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(character.name). \(character.blurb)")
+                    .accessibilityLabel(accessibilityLabel(character))
                     .accessibilityAddTraits(character == selected ? .isSelected : [])
                 }
             }
             .sensoryFeedback(.selection, trigger: stored)
+            .sensoryFeedback(.success, trigger: unlocks)
 
             Toggle("Show on Today", isOn: $isShown)
                 .font(Theme.body)
@@ -566,16 +901,73 @@ struct TrainingCharacterPicker: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .card()
+        .alert(
+            alertTitle,
+            isPresented: Binding(
+                get: { offered != nil },
+                set: { if !$0 { offered = nil } }
+            ),
+            presenting: offered
+        ) { character in
+            if balance >= character.cost {
+                Button("Unlock") { unlock(character) }
+                Button("Not now", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { character in
+            Text(alertMessage(character))
+        }
+    }
+
+    private var alertTitle: String {
+        guard let offered else { return "" }
+        return balance >= offered.cost ? "Unlock \(offered.name)?" : "Not enough coins yet"
+    }
+
+    private func alertMessage(_ character: TrainingCharacter) -> String {
+        if balance >= character.cost {
+            return "This uses \(character.cost) of your \(balance) coins. "
+                + "\(character.name) stays unlocked."
+        }
+        return "\(character.name) needs \(character.cost) coins and you have \(balance). "
+            + "You get 1 for each day you log a workout, 1 more when a workout beats a "
+            + "record, and 2 more for each week you train on all your planned days."
+    }
+
+    private func unlock(_ character: TrainingCharacter) {
+        guard balance >= character.cost else { return }
+        var now = unlocked
+        now.insert(character)
+        storedUnlocked = TrainingCharacter.storing(now)
+        stored = character.rawValue
+        unlocks += 1
+    }
+
+    private func accessibilityLabel(_ character: TrainingCharacter) -> String {
+        let base = "\(character.name). \(character.blurb)"
+        return isLocked(character) ? "\(base) Locked, \(character.cost) coins." : base
     }
 
     private func swatch(_ character: TrainingCharacter) -> some View {
         let isSelected = character == selected
+        let locked = isLocked(character)
         return VStack(alignment: .leading, spacing: 6) {
             CharacterFigure(character: character, level: level)
+                .saturation(locked ? 0 : 1)
+                .opacity(locked ? 0.35 : 1)
                 .frame(height: 104)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(Theme.plane.resolve(scheme))
+                .overlay(alignment: .topTrailing) {
+                    if locked {
+                        Image(systemName: "lock.fill")
+                            .scaledFont(12)
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                            .padding(8)
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -592,6 +984,8 @@ struct TrainingCharacterPicker: View {
                     Image(systemName: "checkmark.circle.fill")
                         .scaledFont(14)
                         .foregroundStyle(Theme.accentInk.resolve(scheme))
+                } else if locked {
+                    CoinBadge(amount: character.cost, compact: true)
                 }
             }
             Text(character.blurb)
@@ -603,6 +997,48 @@ struct TrainingCharacterPicker: View {
     }
 }
 
+/// A coin and a number of coins.
+struct CoinBadge: View {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 14
+    let amount: Int
+    /// Smaller, for prices under a character.
+    var compact = false
+
+    static func spoken(_ amount: Int) -> String {
+        amount == 1 ? "1 coin" : "\(amount) coins"
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            CoinMark()
+                .frame(width: compact ? size * 0.85 : size, height: compact ? size * 0.85 : size)
+            Text("\(amount)")
+                .font(compact ? .caption.weight(.semibold) : Theme.body.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(amount))
+    }
+}
+
+/// A plain gold coin, drawn rather than a symbol so it reads as a coin, not money.
+struct CoinMark: View {
+    private static let gold = Color(red: 0.97, green: 0.76, blue: 0.24)
+    private static let rim = Color(red: 0.78, green: 0.55, blue: 0.10)
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Self.gold)
+            Circle().strokeBorder(Self.rim, lineWidth: 1.5)
+            Circle().inset(by: 3.5).strokeBorder(Self.rim.opacity(0.6), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// The Settings page: the explainer and the picker.
 struct TrainingCharacterSettings: View {
     let model: AppModel
@@ -610,7 +1046,7 @@ struct TrainingCharacterSettings: View {
     var body: some View {
         let form = model.trainingForm
         VStack(alignment: .leading, spacing: Theme.gutter) {
-            TrainingCharacterPicker(level: form.level)
+            TrainingCharacterPicker(level: form.level, coins: model.coins)
             TrainingCharacterExplainer()
         }
     }

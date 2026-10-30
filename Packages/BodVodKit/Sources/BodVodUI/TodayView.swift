@@ -43,7 +43,7 @@ public struct TodayView: View {
                     questPanel
                 }
                 if showsCharacter {
-                    TrainingCharacterCard(form: model.trainingForm)
+                    TrainingCharacterCard(form: model.trainingForm, coins: model.coins)
                 }
                 HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 ReadinessRow(model: model)

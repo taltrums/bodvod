@@ -222,6 +222,10 @@ public final class AppModel {
     /// set correctly un-sets any record it wrongly earned.
     public private(set) var records: [PersonalRecord] = []
 
+    /// The coins the log has earned, for unlocking characters — see ``CoinRules``.
+    /// Derived like the records, and recomputed with them.
+    public private(set) var coins: CoinTally = .zero
+
     /// Whether an optional on-device pass is currently personalizing exercise
     /// selection. The deterministic plan is already available while it runs.
     public private(set) var isPersonalizingPlan = false
@@ -1378,6 +1382,14 @@ public final class AppModel {
         )
         records = RecordDetector.records(
             in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+        )
+        coins = CoinRules.tally(
+            sessions: sessions,
+            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
+                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+            ),
+            daysPerWeek: profile.daysPerWeek,
+            asOf: asOf
         )
     }
 

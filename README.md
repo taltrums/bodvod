@@ -36,6 +36,9 @@ What's here:
 - A character on Today (Kai, Mira, Ember or Pebble) that grows a little at a time as
   you train on your planned days and eases off more slowly when you don't, ranked E
   to S. It follows your log over the last four weeks, not your body
+- Coins from training (1 a workout day, 1 more for a day with a record, 2 for a week
+  on every planned day) that unlock four more characters: Vanguard, Volt, Ronin and
+  Shade. Worked out from the log, never bought
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
 - A daily "how do you feel" report and rest-day override — the one input that is not

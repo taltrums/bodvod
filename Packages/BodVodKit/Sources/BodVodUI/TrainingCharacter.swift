@@ -67,10 +67,10 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
     var cost: Int {
         switch self {
         case .kai, .mira, .ember, .pebble: 0
-        case .vanguard: 25
-        case .volt: 50
-        case .ronin: 75
-        case .shade: 100
+        case .vanguard: 50
+        case .volt: 75
+        case .ronin: 100
+        case .shade: 150
         }
     }
 

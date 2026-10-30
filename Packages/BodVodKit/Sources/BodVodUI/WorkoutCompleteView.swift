@@ -20,6 +20,8 @@ struct WorkoutCompleteView: View {
     @State private var appeared = false
     /// Stops redrawing once every number has landed.
     @State private var isSettled = false
+    /// Whether the character shows, as on Today.
+    @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     private var summary: ShareSummary {
         ShareSummary(session: session, catalog: model.catalog, records: earned.count)
@@ -51,6 +53,12 @@ struct WorkoutCompleteView: View {
             ScrollView {
                 VStack(spacing: Theme.gutter) {
                     hero
+                    if showsCharacter {
+                        CharacterFlexCard(
+                            pose: FlexPose.pose(for: session, catalog: model.catalog),
+                            level: model.trainingForm.level
+                        )
+                    }
                     if let saveProblem {
                         NoticeBanner(text: saveProblem, symbolName: "exclamationmark.triangle")
                     }

@@ -68,12 +68,13 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .kai, .mira, .ember, .pebble: 0
         // About 12 coins a week from training 4 planned days and walking 7,000
-        // steps a day, so each one on its own takes 3 to 6 months of steady
-        // training: Vanguard about 3, Shade about 6. Training alone takes longer.
-        case .vanguard: 150
-        case .volt: 200
-        case .ronin: 250
-        case .shade: 300
+        // steps a day, so each one on its own takes 6 months to a year of steady
+        // training: Vanguard about 6 months, Shade about a year. Training alone
+        // takes longer.
+        case .vanguard: 300
+        case .volt: 400
+        case .ronin: 500
+        case .shade: 600
         }
     }
 

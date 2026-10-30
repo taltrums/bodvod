@@ -784,6 +784,7 @@ struct TrainingCharacterDetails: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.gutter) {
+                    CharacterShareButton(form: form, coins: coins)
                     TrainingCharacterExplainer()
                     TrainingCharacterPicker(level: form.level, coins: coins)
                 }
@@ -1050,6 +1051,7 @@ struct TrainingCharacterSettings: View {
         let form = model.trainingForm
         VStack(alignment: .leading, spacing: Theme.gutter) {
             TrainingCharacterPicker(level: form.level, coins: model.coins)
+            CharacterShareButton(form: form, coins: model.coins)
             TrainingCharacterExplainer()
         }
     }

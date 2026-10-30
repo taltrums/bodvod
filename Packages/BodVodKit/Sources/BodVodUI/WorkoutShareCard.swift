@@ -74,6 +74,10 @@ struct ShareCardView: View {
     var progress: Double = 1
     /// The picture behind the photo style.
     var photo: Image?
+    /// The character flexing on the photo style, if it is included.
+    var character: ShareCharacter?
+    /// Seconds into the flex; infinity for the held pose.
+    var flexSeconds: Double = .infinity
 
     private let scheme = ColorScheme.dark
 
@@ -261,6 +265,20 @@ struct ShareCardView: View {
             }
             .padding(28)
             .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 1)
+        }
+        // On the right, above the title and numbers, which take the lower part.
+        .overlay(alignment: .bottomTrailing) {
+            if let character {
+                CharacterFigure(
+                    character: character.character,
+                    level: character.level,
+                    flex: FlexAnimation.flex(character.pose, after: flexSeconds)
+                )
+                .frame(height: 230)
+                .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 3)
+                .padding(.trailing, 14)
+                .padding(.bottom, 230)
+            }
         }
     }
 

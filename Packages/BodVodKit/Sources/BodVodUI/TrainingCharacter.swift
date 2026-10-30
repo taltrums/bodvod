@@ -1293,3 +1293,10 @@ struct CharacterFlexCard: View {
         start = .now
     }
 }
+
+/// The character as it goes on a shared card or over a video.
+struct ShareCharacter: Equatable {
+    let character: TrainingCharacter
+    let level: Double
+    let pose: FlexPose
+}

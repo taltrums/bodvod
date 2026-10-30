@@ -67,10 +67,12 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
     var cost: Int {
         switch self {
         case .kai, .mira, .ember, .pebble: 0
-        case .vanguard: 50
-        case .volt: 75
-        case .ronin: 100
-        case .shade: 150
+        // About 7 coins a week when training 4 planned days, so each one on its
+        // own takes 3 to 6 months of steady training.
+        case .vanguard: 90
+        case .volt: 120
+        case .ronin: 150
+        case .shade: 180
         }
     }
 

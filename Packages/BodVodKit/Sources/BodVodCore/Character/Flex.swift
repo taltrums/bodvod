@@ -3,9 +3,11 @@ import Foundation
 // After a workout the character flexes the part of the body the workout trained most.
 // This file picks which; the drawing and the animation live in BodVodUI.
 
-/// A flex for one part of the body.
+/// A flex for one part of the body, or for all of it.
 public enum FlexPose: String, CaseIterable, Sendable {
     case arms, chest, back, shoulders, legs, core
+    /// Everything at once. Never picked for a workout; the character share uses it.
+    case wholeBody
 
     public init(region: BodyRegion) {
         switch region {
@@ -26,6 +28,7 @@ public enum FlexPose: String, CaseIterable, Sendable {
         case .shoulders: "Shoulders"
         case .legs: "Legs"
         case .core: "Core"
+        case .wholeBody: "Whole body"
         }
     }
 

@@ -170,9 +170,10 @@ private struct FigurePainter {
     /// How far into the pose, 0 when not flexing.
     private var posed: Double { flex.map { Self.ease($0.amount) } ?? 0 }
 
-    /// How strongly `pose` is flexing right now, 0 unless it is the pose.
+    /// How strongly `pose` is flexing right now, 0 unless it is the pose. A
+    /// whole-body flex squeezes every part.
     private func squeeze(_ pose: FlexPose) -> Double {
-        guard let flex, flex.pose == pose else { return 0 }
+        guard let flex, flex.pose == pose || flex.pose == .wholeBody else { return 0 }
         return Self.ease(flex.amount) * flex.squeeze
     }
 
@@ -386,7 +387,7 @@ private struct FigurePainter {
         let elbow: (x: Double, y: Double)
         let hand: (x: Double, y: Double)
         switch flex.pose {
-        case .arms:
+        case .arms, .wholeBody:
             // Both arms up, fists by the head.
             elbow = (50 + side * (s + 12), 36)
             hand = (50 + side * (s + 10), 20)
@@ -445,6 +446,13 @@ private struct FigurePainter {
             aura(50, 102, radius: 26, glow, opacity: opacity)
         case .core:
             aura(50, 58, radius: 18, glow, opacity: opacity)
+        case .wholeBody:
+            // Softer, as there is more of it.
+            for side in [-1.0, 1.0] {
+                aura(50 + side * (build.shoulder + 11), 30, radius: 16, glow, opacity: opacity * 0.7)
+            }
+            aura(50, 52, radius: 24, glow, opacity: opacity * 0.6)
+            aura(50, 102, radius: 26, glow, opacity: opacity * 0.6)
         }
     }
 

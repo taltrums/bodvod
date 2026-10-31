@@ -15,7 +15,7 @@ import Foundation
 public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     // Your plan
     case howPlansWork, focus, readiness, progression, deload, rest, sessionLength,
-         trainingDays, whyThisExercise, warmUps, supersets
+         trainingDays, schedule, whyThisExercise, warmUps, supersets
     // Recovery
     case muscleFatigue, systemicFatigue, jointStress, sessionRPE
     // Volume
@@ -41,6 +41,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .supersets: "Supersets"
         case .sessionLength: "Session length"
         case .trainingDays: "Sessions per week"
+        case .schedule: "Planning when you train"
         case .whyThisExercise: "Why this exercise"
         case .muscleFatigue: "Muscle fatigue and recovery"
         case .systemicFatigue: "Systemic fatigue"
@@ -78,6 +79,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .supersets: "link"
         case .sessionLength: "clock"
         case .trainingDays: "calendar"
+        case .schedule: "calendar.badge.clock"
         case .whyThisExercise: "text.bubble"
         case .muscleFatigue: "waveform.path.ecg"
         case .systemicFatigue: "figure.walk"
@@ -110,6 +112,7 @@ public enum InfoTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
             topics: [
                 .howPlansWork, .focus, .readiness, .whyThisExercise, .progression,
                 .deload, .rest, .warmUps, .supersets, .sessionLength, .trainingDays,
+                .schedule,
             ]
         ),
         InfoGroup(
@@ -660,10 +663,102 @@ public enum InfoLibrary {
                     ),
                     InfoSection(
                         heading: "Change it",
-                        body: "Settings → Training → Sessions per week."
+                        body: "Settings → Training → Sessions per week. Picking the days you "
+                            + "usually train in Today → Schedule sets it to match."
                     ),
                 ],
-                related: [.howPlansWork, .focus, .volumeLandmarks]
+                related: [.howPlansWork, .focus, .volumeLandmarks, .schedule]
+            )
+
+        case .schedule:
+            let defaults = ScheduleReminderSettings()
+            let morning = ReminderPlanner.morningAskTime.formatted()
+            let evening = ReminderPlanner.eveningAskTime.formatted()
+            let quiet = "\(ReminderPlanner.quietStart.formatted()) and "
+                + "\(ReminderPlanner.quietEnd.formatted())"
+            return InfoContent(
+                summary: "The days and time you usually train, and any day that's different. "
+                    + "BodVod can ask about each day and remind you before a session; each "
+                    + "reminder is off until you turn it on.",
+                sections: [
+                    InfoSection(
+                        heading: "The calendar",
+                        body: "Days gone by show what you logged and your rest days. From today "
+                            + "on, they show what's planned. A planned day that passes with "
+                            + "nothing logged shows nothing: missed days aren't marked. The "
+                            + "week at the top of Today shows the same marks, and tapping a "
+                            + "day there from today on plans it."
+                    ),
+                    InfoSection(
+                        heading: "The daily question",
+                        body: "Yes keeps the plan, Not today leaves the day free, and Other "
+                            + "time… opens BodVod to pick another. Not today isn't a rest day: "
+                            + "only what you log and the check-in change your recovery. Being a "
+                            + "morning or evening person only decides when you're asked; the "
+                            + "plan is the same either way.",
+                        facts: [
+                            InfoFact(label: MorningOrEvening.morning.displayName,
+                                     value: "asked the evening before, at \(evening)"),
+                            InfoFact(label: "\(MorningOrEvening.evening.displayName) or "
+                                        + MorningOrEvening.inBetween.displayName.lowercased(),
+                                     value: "asked that morning, at \(morning)"),
+                            InfoFact(label: "An early session",
+                                     value: "asked the evening before when \(morning) is less "
+                                        + "than \(ReminderPlanner.askMarginMinutes) minutes before "
+                                        + "the session or its first reminder"),
+                            InfoFact(label: "No usual week",
+                                     value: "asked about every day you haven't ruled out"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "Before a session",
+                        body: "A meal a couple of hours before training is a common suggestion, "
+                            + "not a rule, and the reminder is only a nudge. It isn't medical or "
+                            + "nutrition advice: if you have diabetes, are pregnant, or follow a "
+                            + "diet for health reasons, go with your doctor's or dietitian's "
+                            + "advice. BodVod doesn't track what you eat.",
+                        facts: [
+                            InfoFact(label: "Meal reminder",
+                                     value: ScheduleReminderSettings.leadText(defaults.mealLeadMinutes)
+                                        + " before, suggesting a meal with some carbs and "
+                                        + "protein; none when that falls between \(quiet)"),
+                            InfoFact(label: "Starting soon",
+                                     value: ScheduleReminderSettings.leadText(defaults.startLeadMinutes)
+                                        + " before, however early"),
+                            InfoFact(label: "Snooze",
+                                     value: "\(ReminderPlanner.snoozeMinutes) minutes, while the "
+                                        + "session is still ahead"),
+                            InfoFact(label: "1 hour later",
+                                     value: "moves that day's session, and its reminders with it"),
+                        ]
+                    ),
+                    InfoSection(
+                        heading: "What stops a reminder",
+                        body: "Logging or starting a workout, a rest day in the check-in, or "
+                            + "saying you're not training that day. Questions and meal reminders "
+                            + "never come between \(quiet). If \(ReminderPlanner.unansweredLimit) "
+                            + "questions in a row go unanswered, Today asks whether to keep them."
+                    ),
+                    InfoSection(
+                        heading: "Two weeks at a time",
+                        body: "Reminders are set up \(ReminderPlanner.windowDays) days ahead and "
+                            + "topped up whenever you open BodVod, so they stop if you stop "
+                            + "opening it."
+                    ),
+                    InfoSection(
+                        heading: "On this phone",
+                        body: "Your schedule is saved with your profile, so it's in the backups "
+                            + "you make. Which reminders are on is this phone's own setting, and "
+                            + "isn't. Reminders are scheduled on the phone, and nothing is sent "
+                            + "anywhere."
+                    ),
+                    InfoSection(
+                        heading: "Change it",
+                        body: "Today → Schedule for the calendar and your usual week, and "
+                            + "Settings → Reminders for the reminders."
+                    ),
+                ],
+                related: [.trainingDays, .readiness, .sessionLength]
             )
 
         case .whyThisExercise:

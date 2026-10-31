@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective October 18, 2026
+Effective October 28, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -18,7 +18,8 @@ to play an exercise video, which comes from YouTube.
 ## Data stored on your device
 
 BodVod stores workout sessions, routines, exercise settings, check-ins, notes,
-profile answers, and app settings in the app's own storage on your phone. Profile
+profile answers, your training schedule, and app settings in the app's own storage
+on your phone. Profile
 answers include your age, gender, bodyweight, goal, experience, the equipment you
 have, body parts you trained recently, lifts and weights you already use, and any
 injuries or limits you add. They are used on the phone to choose exercises and set
@@ -61,8 +62,11 @@ are not given to it. This runs on the phone, and BodVod sends none of it anywher
 
 ## Notifications
 
-Rest timer alerts, and workout reminders if you turn them on, are scheduled on the
-phone. Nothing about them is sent anywhere.
+Rest timer alerts, and the schedule's reminders if you turn them on, are scheduled
+on the phone. The reminders show only a time and a short message, such as asking
+whether you're training today or suggesting a meal before a session. When you answer
+one with its buttons, the answer is kept on the phone until BodVod writes it into
+your schedule. Nothing about notifications is sent anywhere.
 
 ## Camera, photos, and sharing a workout
 
@@ -139,7 +143,8 @@ from anyone. The age you give is used on the phone to choose suitable exercises.
 ## Health information
 
 BodVod suggests workouts and estimates recovery from what you log. It is not a
-medical device and is not medical advice. Training carries a risk of injury, so
+medical device and is not medical advice, and the optional meal reminder is a
+general suggestion about timing, not nutrition advice. Training carries a risk of injury, so
 speak to a qualified professional if you have a health condition or are unsure
 whether an exercise suits you.
 

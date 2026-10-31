@@ -403,6 +403,9 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// places can have the same equipment (the beach and bodyweight only); see
     /// ``usualPlace``, which is what to read.
     public var trainingPlace: EquipmentPreset?
+    /// When you plan to train, once you have said: your usual days and time, and the
+    /// days that differ. See ``TrainingSchedule``.
+    public var schedule: TrainingSchedule?
 
     public init(
         goal: TrainingGoal = .hypertrophy,
@@ -425,7 +428,8 @@ public struct UserProfile: Codable, Sendable, Hashable {
         startingWeightsKg: [String: Double] = [:],
         exerciseNotes: [String: String] = [:],
         bodyweightLog: [BodyweightEntry] = [],
-        trainingPlace: EquipmentPreset? = nil
+        trainingPlace: EquipmentPreset? = nil,
+        schedule: TrainingSchedule? = nil
     ) {
         self.goal = goal
         self.experience = experience
@@ -450,6 +454,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.exerciseNotes = exerciseNotes
         self.bodyweightLog = bodyweightLog
         self.trainingPlace = trainingPlace
+        self.schedule = schedule
     }
 }
 
@@ -459,7 +464,7 @@ extension UserProfile {
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
         case readinessReports, warmUpSets
         case birthYear, gender, recentTraining, familiarExerciseIDs, startingWeightsKg
-        case exerciseNotes, bodyweightLog, trainingPlace
+        case exerciseNotes, bodyweightLog, trainingPlace, schedule
     }
 
     public init(from decoder: any Decoder) throws {
@@ -499,6 +504,8 @@ extension UserProfile {
         bodyweightLog = (try? c.decodeIfPresent(
             [BodyweightEntry].self, forKey: .bodyweightLog)) ?? []
         trainingPlace = try? c.decodeIfPresent(EquipmentPreset.self, forKey: .trainingPlace)
+        // Absent in anything saved before the schedule existed.
+        schedule = try? c.decodeIfPresent(TrainingSchedule.self, forKey: .schedule)
     }
 
     /// Rep range to actually prescribe for an exercise: the user's goal range

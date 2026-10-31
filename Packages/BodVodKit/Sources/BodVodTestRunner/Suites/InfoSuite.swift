@@ -230,5 +230,53 @@ let infoSuite = TestSuite(
                 "and so is the session RPE range"
             )
         },
+
+        TestCase("planning when you train quotes the planner's own times") { t in
+            let content = explanation(.schedule)
+            let text = content.allText
+            let defaults = ScheduleReminderSettings()
+            t.expect(text.contains(ReminderPlanner.eveningAskTime.formatted()), "the evening question")
+            t.expect(text.contains(ReminderPlanner.morningAskTime.formatted()), "the morning question")
+            t.expect(
+                text.contains(
+                    "between \(ReminderPlanner.quietStart.formatted()) and "
+                        + "\(ReminderPlanner.quietEnd.formatted())"
+                ),
+                "the quiet hours"
+            )
+            t.expect(
+                text.contains("\(ReminderPlanner.askMarginMinutes) minutes before the session"),
+                "how early is too early to ask on the day"
+            )
+            let facts = Dictionary(
+                content.sections.flatMap(\.facts).map { ($0.label, $0.value) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            t.expect(
+                facts["Meal reminder"]?.hasPrefix(
+                    ScheduleReminderSettings.leadText(defaults.mealLeadMinutes) + " before"
+                ) == true,
+                "the meal reminder's lead time"
+            )
+            t.expect(
+                facts["Starting soon"]?.hasPrefix(
+                    ScheduleReminderSettings.leadText(defaults.startLeadMinutes) + " before"
+                ) == true,
+                "the start reminder's lead time"
+            )
+            t.expect(
+                facts["Snooze"]?.hasPrefix("\(ReminderPlanner.snoozeMinutes) minutes") == true,
+                "the snooze"
+            )
+            t.expect(
+                text.contains("If \(ReminderPlanner.unansweredLimit) questions in a row"),
+                "when Today offers to stop asking"
+            )
+            t.expect(text.contains("\(ReminderPlanner.windowDays) days ahead"), "how far ahead")
+            t.expect(
+                explanation(.trainingDays).related.contains(.schedule),
+                "sessions per week points to the schedule"
+            )
+        },
     ]
 )

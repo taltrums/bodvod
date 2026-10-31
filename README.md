@@ -39,6 +39,13 @@ What's here:
 - Coins from training (1 a workout day, 1 more for a day with a record, 2 for a week
   on every planned day) that unlock four more characters: Vanguard, Volt, Ronin and
   Shade. Worked out from the log, never bought
+- A schedule: the week at the top of Today and a month calendar of what you logged and
+  what is planned, your usual days and time (suggested from when your workouts actually
+  start, once there is a month of them), and three reminders that stay off until you turn them on — a daily
+  "Training today?" asked the evening before or that morning depending on whether
+  you are a morning or evening person, a suggestion two hours before a session to
+  eat around then, and a heads-up 30 minutes before. All local notifications, and a
+  missed day is never marked
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
 - A daily "how do you feel" report and rest-day override — the one input that is not

@@ -1,11 +1,11 @@
 import Foundation
 
-/// When to remind you that a workout is waiting: which days of the week, at what
-/// time. Off until you turn it on.
+/// The old "Remind me to train": which days of the week, at what time.
 ///
-/// A fact about this phone rather than your training, like the rest alerts, so it
-/// lives in the phone's settings and is not part of a backup or export. Reminders
-/// are local notifications: scheduled on the phone, never sent from anywhere.
+/// The daily question in ``ScheduleReminderSettings`` replaced it. It is kept to read
+/// what an earlier version saved on the phone, which is carried over once (see
+/// ``ScheduleReminderSettings/migrating(_:now:)``), and for its helpers for days of
+/// the week.
 public struct WorkoutReminderSchedule: Codable, Sendable, Hashable {
     public var isOn: Bool
     /// Days to remind on, as `Calendar` weekdays: 1 is Sunday, 7 is Saturday.

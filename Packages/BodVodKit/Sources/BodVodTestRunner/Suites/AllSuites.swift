@@ -27,4 +27,5 @@ let allSuites: [TestSuite] = [
     tipPromptSuite,
     characterSuite,
     extrasSuite,
+    scheduleSuite,
 ]

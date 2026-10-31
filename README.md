@@ -36,6 +36,13 @@ What's here:
 - A character on Today (Kai, Mira, Ember or Pebble) that grows a little at a time as
   you train on your planned days and eases off more slowly when you don't, ranked E
   to S. It follows your log over the last four weeks, not your body
+- A schedule: the week at the top of Today and a month calendar of what you logged and
+  what is planned, your usual days and time (suggested from when your workouts actually
+  start, once there is a month of them), and three reminders that stay off until you turn them on — a daily
+  "Training today?" asked the evening before or that morning depending on whether
+  you are a morning or evening person, a suggestion two hours before a session to
+  eat around then, and a heads-up 30 minutes before. All local notifications, and a
+  missed day is never marked
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
 - A daily "how do you feel" report and rest-day override — the one input that is not

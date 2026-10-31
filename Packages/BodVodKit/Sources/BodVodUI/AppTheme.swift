@@ -20,6 +20,8 @@ struct Palette {
     let gridline: ModeColor
     let baseline: ModeColor
     let accent: ModeColor
+    /// The brighter step: the one element on a screen that should catch the eye, and
+    /// accent-coloured text and icons, so it clears 4.5:1 on every surface.
     let accentBright: ModeColor
     /// Ink on an accent fill.
     let onAccent: ModeColor
@@ -30,6 +32,8 @@ struct Palette {
 public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case midnight
     case daylight
+    /// Midnight or Daylight, following the iPhone's own light or dark setting.
+    case matchPhone = "match_phone"
     case awakened
     case warbound
     case goldenAura = "golden_aura"
@@ -47,6 +51,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .midnight: "Midnight"
         case .daylight: "Daylight"
+        case .matchPhone: "Match iPhone"
         case .awakened: "Awakened"
         case .warbound: "Warbound"
         case .goldenAura: "Golden Aura"
@@ -61,40 +66,50 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .midnight: "Calm near-black. The default."
         case .daylight: "Bright and clean, for a sunny gym."
+        case .matchPhone: "Midnight or Daylight, following your iPhone's setting."
         case .awakened: "Glowing quest windows on a deep night sky."
-        case .warbound: "Ash and iron with a blood-red edge."
-        case .goldenAura: "Charged gold on deep indigo."
+        case .warbound: "Ash and iron with a dark crimson edge."
+        case .goldenAura: "Soft gold on deep indigo."
         case .duskRunner: "Warm orange at twilight, built for speed."
         case .neonDistrict: "Electric yellow and cyan on a rain-dark city."
         case .blossom: "Soft petals and spring light."
         }
     }
 
-    var colorScheme: ColorScheme {
+    /// The mode the theme runs in, or nil to follow the iPhone's setting.
+    var colorScheme: ColorScheme? {
         switch self {
         case .daylight, .blossom: .light
+        case .matchPhone: nil
         default: .dark
         }
     }
 
     /// Midnight and Daylight share the app's original palette, each pinned to one
-    /// mode. The others are single-mode palettes of their own.
+    /// mode; Match iPhone uses both halves. The others are single-mode palettes of
+    /// their own.
+    ///
+    /// Every palette is checked against WCAG AA on its plane, surface and raised
+    /// surface: ink and `accentBright` text at 4.5:1 or more (`inkMuted` included),
+    /// `onAccent` on the accent fill at 4.5:1, and the accent fill at 3:1 against the
+    /// raised surface. The accent also stays clear of the status colours, so a button
+    /// never reads as a warning.
     var palette: Palette {
         switch self {
-        case .midnight, .daylight:
+        case .midnight, .daylight, .matchPhone:
             Palette(
                 plane: ModeColor(light: 0xF9F9F7, dark: 0x06070A),
                 surface: ModeColor(light: 0xFCFCFB, dark: 0x0E1116),
                 surfaceRaised: ModeColor(light: 0xF3F3F0, dark: 0x151A21),
                 inkPrimary: ModeColor(light: 0x0B0B0B, dark: 0xF3F6FA),
                 inkSecondary: ModeColor(light: 0x52514E, dark: 0xA6B0BF),
-                inkMuted: ModeColor(light: 0x898781, dark: 0x6E798A),
+                inkMuted: ModeColor(light: 0x6F6D67, dark: 0x788495),
                 gridline: ModeColor(light: 0xE1E0D9, dark: 0x1D2430),
                 baseline: ModeColor(light: 0xC3C2B7, dark: 0x2A3441),
-                accent: ModeColor(light: 0x2A78D6, dark: 0x3987E5),
+                accent: ModeColor(light: 0x2674D2, dark: 0x2575D1),
                 accentBright: ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC),
                 onAccent: ModeColor(0xFFFFFF),
-                system: ModeColor(light: 0x1C7ED6, dark: 0x5CC8FF)
+                system: ModeColor(light: 0x007C91, dark: 0x5CC8FF)
             )
         case .awakened:
             Palette(
@@ -103,10 +118,10 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0x131830),
                 inkPrimary: ModeColor(0xEEF3FF),
                 inkSecondary: ModeColor(0xA3AECB),
-                inkMuted: ModeColor(0x6C7796),
+                inkMuted: ModeColor(0x7883A2),
                 gridline: ModeColor(0x1A2140),
                 baseline: ModeColor(0x28305A),
-                accent: ModeColor(0x7B5CFF),
+                accent: ModeColor(0x7757FA),
                 accentBright: ModeColor(0xA38CFF),
                 onAccent: ModeColor(0xFFFFFF),
                 system: ModeColor(0x4FD8FF)
@@ -118,11 +133,11 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0x1F1A16),
                 inkPrimary: ModeColor(0xF4EEE8),
                 inkSecondary: ModeColor(0xBFB2A6),
-                inkMuted: ModeColor(0x877869),
+                inkMuted: ModeColor(0x918273),
                 gridline: ModeColor(0x2A221D),
                 baseline: ModeColor(0x3B302A),
-                accent: ModeColor(0xC8372D),
-                accentBright: ModeColor(0xE5574A),
+                accent: ModeColor(0xAC445C),
+                accentBright: ModeColor(0xCD6278),
                 onAccent: ModeColor(0xFFFFFF),
                 system: ModeColor(0xE8A33D)
             )
@@ -133,11 +148,11 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0x1A1729),
                 inkPrimary: ModeColor(0xFFF8E6),
                 inkSecondary: ModeColor(0xC9BFA3),
-                inkMuted: ModeColor(0x8A8270),
+                inkMuted: ModeColor(0x8B8371),
                 gridline: ModeColor(0x241F35),
                 baseline: ModeColor(0x352E4A),
-                accent: ModeColor(0xF5B700),
-                accentBright: ModeColor(0xFFD24D),
+                accent: ModeColor(0xF0D27A),
+                accentBright: ModeColor(0xFFE7A6),
                 onAccent: ModeColor(0x1A1300),
                 system: ModeColor(0xFFC93C)
             )
@@ -148,7 +163,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0x201A14),
                 inkPrimary: ModeColor(0xFFF4EA),
                 inkSecondary: ModeColor(0xC9B8A6),
-                inkMuted: ModeColor(0x8C7B6A),
+                inkMuted: ModeColor(0x938270),
                 gridline: ModeColor(0x2B231B),
                 baseline: ModeColor(0x3D3227),
                 accent: ModeColor(0xFF7A1A),
@@ -163,7 +178,7 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0x151922),
                 inkPrimary: ModeColor(0xF2F5F8),
                 inkSecondary: ModeColor(0xA7B0BC),
-                inkMuted: ModeColor(0x6C7684),
+                inkMuted: ModeColor(0x798492),
                 gridline: ModeColor(0x1C222C),
                 baseline: ModeColor(0x2A3240),
                 accent: ModeColor(0xF7E733),
@@ -178,13 +193,13 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 surfaceRaised: ModeColor(0xF5ECEF),
                 inkPrimary: ModeColor(0x1E1418),
                 inkSecondary: ModeColor(0x5E4B53),
-                inkMuted: ModeColor(0x8F7C84),
+                inkMuted: ModeColor(0x78666E),
                 gridline: ModeColor(0xEADCE1),
                 baseline: ModeColor(0xD6C2CA),
-                accent: ModeColor(0xD94A7A),
+                accent: ModeColor(0xCD3E70),
                 accentBright: ModeColor(0xB8335F),
                 onAccent: ModeColor(0xFFFFFF),
-                system: ModeColor(0xE0679A)
+                system: ModeColor(0x875BBA)
             )
         }
     }
@@ -253,7 +268,7 @@ struct ThemeSwatch: View {
 
     var body: some View {
         let palette = theme.palette
-        let mode = theme.colorScheme
+        let mode = theme.colorScheme ?? scheme
         return VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .topLeading) {
                 palette.plane.resolve(mode)
@@ -288,14 +303,14 @@ struct ThemeSwatch: View {
 
             HStack(spacing: 4) {
                 Text(theme.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .scaledFont(14)
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                 }
             }
             Text(theme.mood)

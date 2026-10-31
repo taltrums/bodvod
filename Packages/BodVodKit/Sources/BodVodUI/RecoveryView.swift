@@ -195,7 +195,7 @@ public struct RecoveryView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(readout.muscle.displayName)
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer()
                 if readout.isExcluded {

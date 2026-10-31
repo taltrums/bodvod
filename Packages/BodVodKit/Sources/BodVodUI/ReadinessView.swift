@@ -82,9 +82,9 @@ struct ReadinessRow: View {
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: candidate.symbolName)
-                                .font(.system(size: 18))
+                                .scaledFont(18)
                             Text(candidate.displayName)
-                                .font(.system(size: 11, weight: .medium))
+                                .scaledFont(11, weight: .medium)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                         }
@@ -95,7 +95,7 @@ struct ReadinessRow: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(
                         feeling == value
-                            ? Theme.accent.resolve(scheme)
+                            ? Theme.accentInk.resolve(scheme)
                             : Theme.inkMuted.resolve(scheme)
                     )
                     .background(
@@ -136,8 +136,8 @@ struct ReadinessRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: report.symbolName)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.accent.resolve(scheme))
+                    .scaledFont(12)
+                    .foregroundStyle(Theme.accentInk.resolve(scheme))
                 Text("Today: \(report.displayName.lowercased())")
                     .font(Theme.headline)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -214,7 +214,7 @@ struct LimitationsNotice: View {
         if isCompact {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 10))
+                    .scaledFont(10)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 Text(
                     "BodVod knows nothing about your medical history, and only reads Apple "
@@ -227,7 +227,7 @@ struct LimitationsNotice: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text("What this app does not know")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
                 bullet("It reads health data only if you ask.", "Without Apple Health, "
@@ -250,7 +250,7 @@ struct LimitationsNotice: View {
                         + "where it matters."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.statusWarning)
+                .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             }
@@ -261,7 +261,7 @@ struct LimitationsNotice: View {
     private func bullet(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .scaledFont(11, weight: .medium)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             Text(body)
                 .font(.caption2)

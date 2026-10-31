@@ -351,7 +351,7 @@ struct TrainingCharacterCard: View {
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text("Rank \(form.rank.letter)")
                             .font(Theme.body.weight(.semibold))
-                            .foregroundStyle(Theme.accent.resolve(scheme))
+                            .foregroundStyle(Theme.accentInk.resolve(scheme))
                             .contentTransition(.numericText())
                     }
                     Label(trendText, systemImage: trendSymbol)
@@ -585,13 +585,13 @@ struct TrainingCharacterPicker: View {
                 )
             HStack(spacing: 4) {
                 Text(character.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 0)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .scaledFont(14)
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                 }
             }
             Text(character.blurb)

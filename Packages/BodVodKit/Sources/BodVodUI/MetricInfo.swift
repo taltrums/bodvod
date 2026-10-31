@@ -17,7 +17,7 @@ struct InfoButton: View {
             isPresented = true
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: 12))
+                .scaledFont(12)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .frame(minWidth: 24, minHeight: 24)
                 .contentShape(Rectangle())
@@ -76,11 +76,11 @@ struct InfoTopicView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: topic.symbolName)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.accent.resolve(scheme))
+                        .scaledFont(18, weight: .semibold)
+                        .foregroundStyle(Theme.accentInk.resolve(scheme))
                         .frame(width: 26)
                     Text(content.summary)
-                        .font(.system(size: 15))
+                        .scaledFont(15)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -128,7 +128,7 @@ struct InfoTopicView: View {
     private func sectionCard(_ section: InfoSection) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(section.heading)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             if !section.body.isEmpty {
                 Text(section.body)
@@ -174,7 +174,7 @@ struct InfoGuideView: View {
                 ForEach(InfoTopic.groups) { group in
                     VStack(alignment: .leading, spacing: 0) {
                         Text(group.title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaledFont(13, weight: .semibold)
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                             .padding(.bottom, 6)
                         ForEach(group.topics) { topic in
@@ -203,15 +203,15 @@ struct InfoRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: topic.symbolName)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .scaledFont(13)
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 22)
             Text(topic.title)
                 .font(.caption)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+                .scaledFont(10, weight: .semibold)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .padding(.vertical, 8)

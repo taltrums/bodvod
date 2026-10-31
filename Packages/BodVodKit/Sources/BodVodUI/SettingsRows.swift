@@ -14,14 +14,14 @@ struct SettingsRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbolName)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
                 .frame(width: 32, height: 32)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Theme.accent.resolve(scheme).opacity(0.15))
                 )
             Text(title)
-                .font(.system(size: 16, weight: .medium))
+                .scaledFont(16, weight: .medium)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .lineLimit(1)
             Spacer(minLength: 8)
@@ -32,7 +32,7 @@ struct SettingsRow: View {
                     .lineLimit(1)
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .padding(.horizontal, 14)

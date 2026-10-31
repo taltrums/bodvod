@@ -46,7 +46,7 @@ struct TemplatesSection: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(template.name)
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(13, weight: .medium)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     Text(exerciseSummary(template))
                         .font(.caption2)
@@ -79,7 +79,7 @@ struct TemplatesSection: View {
                         confirmingDeletion = template.id
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11))
+                            .scaledFont(11)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     }
                     .buttonStyle(.plain)
@@ -92,7 +92,7 @@ struct TemplatesSection: View {
             if unavailable == template.items.count {
                 Text("None of these are available with your current equipment or exclusions.")
                     .font(.caption2)
-                    .foregroundStyle(Theme.statusCritical)
+                    .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
                     .fixedSize(horizontal: false, vertical: true)
             } else if unavailable > 0 {
                 Text(
@@ -100,7 +100,7 @@ struct TemplatesSection: View {
                         + "they will be skipped."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.statusWarning)
+                .foregroundStyle(Theme.statusInk(Theme.statusWarning, scheme))
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -132,15 +132,15 @@ struct SaveAsTemplateControl: View {
             if saved {
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.statusGood)
+                        .scaledFont(11)
+                        .foregroundStyle(Theme.statusInk(Theme.statusGood, scheme))
                     Text("Saved as a routine.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 }
             } else if isNaming {
                 Text("Name this routine")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Text(
                     "It keeps the exercises and how many sets you did — not the weights. "

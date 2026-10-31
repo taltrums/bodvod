@@ -89,6 +89,9 @@ enum Theme {
     static var accent: ModeColor { palette.accent }
     /// Brighter step, for the one element on a screen that should catch the eye.
     static var accentBright: ModeColor { palette.accentBright }
+    /// The accent as text or an icon. The fill is tuned for the ink on top of it, which
+    /// can leave it under 4.5:1 as text on a card; this step clears it everywhere.
+    static var accentInk: ModeColor { palette.accentBright }
     /// Text and icons on an accent fill. White on the blues and reds; near-black on
     /// the golds and oranges, where white would not clear contrast.
     static var onAccent: ModeColor { palette.onAccent }
@@ -102,7 +105,7 @@ enum Theme {
     // surface it sits on, in each mode: inside the lightness band, above the chroma
     // floor, and over 3:1 contrast.
 
-    static let series = ModeColor(light: 0x1C5CAB, dark: 0x256ABF)
+    static let series = ModeColor(light: 0x1C5CAB, dark: 0x6DA7EC)
 
     // MARK: The System
     //
@@ -125,6 +128,21 @@ enum Theme {
     static let statusWarning = Color(hex: 0xFAB219)
     static let statusSerious = Color(hex: 0xEC835A)
     static let statusCritical = Color(hex: 0xD03B3B)
+
+    /// A status colour as text, or as a small icon next to text. The four steps above
+    /// are for fills and marks; as words on the light surfaces two of them drop
+    /// under 2:1, and critical sits just under 4.5:1 on dark. These darker (light)
+    /// and brighter (dark) steps of the same hues clear 4.5:1 on every theme's
+    /// surfaces. Any other colour is returned unchanged.
+    static func statusInk(_ status: Color, _ scheme: ColorScheme) -> Color {
+        switch status {
+        case statusGood: scheme == .dark ? statusGood : Color(hex: 0x007D00)
+        case statusWarning: scheme == .dark ? statusWarning : Color(hex: 0x9D5A00)
+        case statusSerious: scheme == .dark ? statusSerious : Color(hex: 0xB04D23)
+        case statusCritical: scheme == .dark ? Color(hex: 0xE6514D) : Color(hex: 0xC73234)
+        default: status
+        }
+    }
 
     // MARK: Fatigue ramp (sequential, one hue)
     //
@@ -193,14 +211,71 @@ enum Theme {
     //
     // Rounded for the big figures and screen titles — the one place the app shows a
     // little personality — and the system face everywhere text has to be read.
+    //
+    // Every size follows the iPhone's text size setting: these are text styles, and
+    // the custom sizes elsewhere go through `scaledFont`. A plain
+    // `Font.system(size:)` never grows, so it is kept for the few glyphs that sit in
+    // a fixed-size badge, and for the share card, which is an image.
 
-    /// The one hero figure on a screen.
-    static let display = Font.system(size: 48, weight: .bold, design: .rounded)
-    /// Section and card titles.
-    static let title = Font.system(size: 20, weight: .bold, design: .rounded)
-    static let headline = Font.system(size: 16, weight: .semibold)
+    /// The size of the one hero figure on a screen. Use with `scaledFont`, which
+    /// grows it with the large title.
+    static let displaySize: CGFloat = 48
+    /// Section and card titles: 20 pt at the default text size.
+    static let title = Font.system(.title3, design: .rounded, weight: .bold)
+    /// 16 pt at the default text size.
+    static let headline = Font.system(.callout, weight: .semibold)
     static let body = Font.subheadline
     static let caption = Font.footnote
+}
+
+// MARK: - Scaled type
+
+/// A system font at a chosen size that still grows and shrinks with the iPhone's
+/// text size setting, the way the built-in text styles do.
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design, relativeTo style: Font.TextStyle) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
+}
+
+extension Font.TextStyle {
+    /// The text style whose default size is nearest `size`, so a custom size scales
+    /// at the same rate as the text around it.
+    static func nearest(to size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ..<11.5: .caption2
+        case ..<12.5: .caption
+        case ..<14: .footnote
+        case ..<15.5: .subheadline
+        case ..<16.5: .callout
+        case ..<18.5: .body
+        case ..<21: .title3
+        case ..<25: .title2
+        case ..<31: .title
+        default: .largeTitle
+        }
+    }
+}
+
+extension View {
+    /// `.font(.system(size:weight:design:))`, but following the text size setting.
+    func scaledFont(
+        _ size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default
+    ) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design, relativeTo: .nearest(to: size)))
+    }
 }
 
 // MARK: - Card chrome
@@ -277,9 +352,9 @@ struct SystemLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbolName)
-                .font(.system(size: 11, weight: .bold))
+                .scaledFont(11, weight: .bold)
             Text(text.uppercased())
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .scaledFont(11, weight: .bold, design: .monospaced)
                 .tracking(2)
         }
         .foregroundStyle(Theme.system.resolve(scheme))
@@ -342,18 +417,30 @@ struct PrimaryButtonStyle: ButtonStyle {
     /// A fill other than the accent, for the rare primary action that is destructive.
     var fill: Color?
 
+    /// Disabled drops the colour altogether rather than fading it: a faded bright
+    /// yellow or gold still looks tappable.
+    private var fillColor: Color {
+        guard isEnabled else { return Theme.surfaceRaised.resolve(scheme) }
+        return fill ?? Theme.accent.resolve(scheme)
+    }
+
+    private var labelColor: Color {
+        guard isEnabled else { return Theme.inkMuted.resolve(scheme) }
+        return fill == nil ? Theme.onAccent.resolve(scheme) : Color.white
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: isFullWidth ? 17 : 15, weight: .semibold))
-            .foregroundStyle(fill == nil ? Theme.onAccent.resolve(scheme) : Color.white)
+            .scaledFont(isFullWidth ? 17 : 15, weight: .semibold)
+            .foregroundStyle(labelColor)
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: isFullWidth ? 52 : 44)
             .padding(.horizontal, 16)
             .background(
                 RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous)
-                    .fill(fill ?? Theme.accent.resolve(scheme))
+                    .fill(fillColor)
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.buttonRadius, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
+            .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -367,13 +454,13 @@ struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color?
 
     func makeBody(configuration: Configuration) -> some View {
-        let color = tint
+        let color = tint.map { Theme.statusInk($0, scheme) }
             ?? (configuration.role == .destructive
-                ? Theme.statusCritical
-                : Theme.accent.resolve(scheme))
+                ? Theme.statusInk(Theme.statusCritical, scheme)
+                : Theme.accentInk.resolve(scheme))
         return configuration.label
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(color)
+            .scaledFont(15, weight: .semibold)
+            .foregroundStyle(isEnabled ? color : Theme.inkMuted.resolve(scheme))
             .frame(maxWidth: isFullWidth ? .infinity : nil, minHeight: 44)
             .padding(.horizontal, 14)
             .background(
@@ -381,7 +468,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                     .fill(Theme.surfaceRaised.resolve(scheme))
             )
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -394,7 +481,7 @@ struct ChipButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+            .scaledFont(14, weight: isSelected ? .semibold : .medium)
             .foregroundStyle(
                 isSelected ? Theme.onAccent.resolve(scheme) : Theme.inkSecondary.resolve(scheme)
             )

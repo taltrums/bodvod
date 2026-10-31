@@ -41,6 +41,9 @@ struct BodVodApp: App {
                 storageUnavailableReason: unavailable
             )
         )
+        // Before launch finishes, so a reminder's buttons work even when tapping one
+        // is what opened the app.
+        NotificationSetup.install()
     }
 
     /// What to tell the user when the store cannot be opened. Never the raw error,

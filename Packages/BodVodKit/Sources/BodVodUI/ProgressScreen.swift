@@ -199,7 +199,7 @@ struct StrengthTrendCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(trend.exercise.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(14, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
                 if let change = trend.change {
@@ -446,7 +446,7 @@ struct WeeklySetsChart: View {
             }
             .font(.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-            .tint(Theme.accent.resolve(scheme))
+            .tint(Theme.accentInk.resolve(scheme))
         }
     }
 }
@@ -499,6 +499,6 @@ struct TrendTable: View {
         }
         .font(.caption)
         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-        .tint(Theme.accent.resolve(scheme))
+        .tint(Theme.accentInk.resolve(scheme))
     }
 }

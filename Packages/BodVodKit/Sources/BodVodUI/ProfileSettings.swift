@@ -14,7 +14,7 @@ struct SettingsGroupTitle: View {
     var body: some View {
         HStack(spacing: 2) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .scaledFont(13, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             if let info {
                 InfoButton(topic: info)
@@ -24,7 +24,7 @@ struct SettingsGroupTitle: View {
 }
 
 /// A caption under a Settings control.
-private struct SettingsNote: View {
+struct SettingsNote: View {
     @Environment(\.colorScheme) private var scheme
     let text: String
 
@@ -133,7 +133,7 @@ struct FamiliarLiftSettings: View {
                                 HStack(spacing: 4) {
                                     if isOn {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 10, weight: .bold))
+                                            .scaledFont(10, weight: .bold)
                                     }
                                     Text(name)
                                         .font(.caption)
@@ -144,7 +144,7 @@ struct FamiliarLiftSettings: View {
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                            .tint(isOn ? Theme.accent.resolve(scheme)
+                            .tint(isOn ? Theme.accentInk.resolve(scheme)
                                 : Theme.inkMuted.resolve(scheme))
                             .accessibilityAddTraits(isOn ? .isSelected : [])
                         }
@@ -278,7 +278,7 @@ struct EquipmentSettings: View {
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
             }
-            .tint(Theme.accent.resolve(scheme))
+            .tint(Theme.accentInk.resolve(scheme))
 
             loading
         }
@@ -544,7 +544,7 @@ struct ExclusionSettings: View {
                             .font(.caption)
                             .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                         Text(exercise.primaryMuscles.map(\.displayName).joined(separator: ", "))
-                            .font(.system(size: 9))
+                            .scaledFont(9)
                             .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     }
                     Spacer(minLength: 8)
@@ -554,7 +554,7 @@ struct ExclusionSettings: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .tint(Theme.statusCritical)
+                    .tint(Theme.statusInk(Theme.statusCritical, scheme))
                 }
             }
         }
@@ -581,7 +581,7 @@ struct PrioritySettings: View {
                 isOn: { profile.priorityMuscles.contains($0) },
                 isEnabled: { !profile.excludedMuscles.contains($0) },
                 onSymbol: "star.fill",
-                tint: Theme.accent.resolve(scheme)
+                tint: Theme.accentInk.resolve(scheme)
             ) { muscle in
                 model.setMuscle(
                     muscle, prioritised: !model.profile.priorityMuscles.contains(muscle)
@@ -642,7 +642,7 @@ struct MuscleChips: View {
             HStack(spacing: 3) {
                 if selected {
                     Image(systemName: onSymbol)
-                        .font(.system(size: 9, weight: .semibold))
+                        .scaledFont(9, weight: .semibold)
                 }
                 Text(muscle.displayName)
                     .font(.caption2)
@@ -701,106 +701,188 @@ struct WorkoutSettings: View {
 
 // MARK: - Reminders
 
-/// Workout reminders: off by default, on the days and at the time you choose.
+/// The schedule's three reminders, each off until turned on: whether you're training
+/// that day, a meal before the session, and the session about to start.
 struct ReminderSettings: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
     @Bindable var model: AppModel
-    @State private var schedule = WorkoutReminders.schedule
-    /// Set when reminders are on but the phone isn't allowing notifications.
+    /// Off when opened from the schedule itself.
+    var linksToSchedule = true
+    /// Set when a reminder is on but the phone isn't allowing notifications.
     @State private var isBlocked = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsGroupTitle(title: "Workout reminders")
-
-            Toggle("Remind me to train", isOn: Binding(
-                get: { schedule.isOn },
-                set: { isOn in
-                    var updated = schedule
-                    updated.isOn = isOn
-                    // First time on: start from the days you said you train.
-                    if isOn,
-                       UserDefaults.standard.data(forKey: WorkoutReminders.storageKey) == nil
-                    {
-                        updated.weekdays = WorkoutReminderSchedule.suggestedWeekdays(
-                            daysPerWeek: model.profile.daysPerWeek
-                        )
-                    }
-                    save(updated)
-                }
-            ))
-            .font(.caption)
-            .toggleStyle(.switch)
-            .controlSize(.mini)
-
-            if schedule.isOn {
-                HStack(spacing: 6) {
-                    ForEach(WorkoutReminderSchedule.weekOrder, id: \.self) { day in
-                        let isOn = schedule.weekdays.contains(day)
-                        Button {
-                            var updated = schedule
-                            if isOn {
-                                updated.weekdays.remove(day)
-                            } else {
-                                updated.weekdays.insert(day)
-                            }
-                            save(updated)
-                        } label: {
-                            Text(WorkoutReminderSchedule.initial(of: day))
-                                .font(.caption.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 32)
-                                .background(
-                                    Circle().fill(isOn
-                                        ? Theme.accent.resolve(scheme)
-                                        : Theme.surfaceRaised.resolve(scheme))
-                                )
-                                .foregroundStyle(isOn
-                                    ? Color.white
-                                    : Theme.inkSecondary.resolve(scheme))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(WorkoutReminderSchedule.name(of: day))
-                        .accessibilityAddTraits(isOn ? .isSelected : [])
-                    }
-                }
-
-                DatePicker("Time", selection: Binding(
-                    get: {
-                        Calendar.current.date(
-                            bySettingHour: schedule.hour, minute: schedule.minute,
-                            second: 0, of: Date()
-                        ) ?? Date()
-                    },
-                    set: { date in
-                        var updated = schedule
-                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                        updated.hour = parts.hour ?? updated.hour
-                        updated.minute = parts.minute ?? updated.minute
-                        save(updated)
-                    }
-                ), displayedComponents: .hourAndMinute)
-                .font(.caption)
-            }
-
+        let settings = model.reminderSettings
+        VStack(alignment: .leading, spacing: Theme.gutter) {
             if isBlocked {
-                SettingsNote(
-                    "Notifications are off for BodVod. Allow them in the Settings app for "
-                        + "reminders to arrive."
+                NoticeBanner(
+                    text: "Notifications are off for BodVod. Allow them in the Settings app "
+                        + "for reminders to arrive.",
+                    symbolName: "bell.slash"
                 )
             }
+            questionCard(settings)
+            mealCard(settings)
+            startCard(settings)
+            if (settings.remindsToEat || settings.remindsToStart) && !hasStartTime {
+                needsTime
+            }
             SettingsNote(
-                "A notification on the days you pick. It's scheduled on this phone and "
-                    + "nothing is sent anywhere."
+                "Set up on this phone two weeks ahead, and topped up whenever you open "
+                    + "BodVod. Nothing is sent anywhere."
+            )
+        }
+        .task { isBlocked = await model.remindersAreBlocked() }
+        // Back from the Settings app, where notifications may just have been allowed.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { isBlocked = await model.remindersAreBlocked() }
+            }
+        }
+    }
+
+    private func questionCard(_ settings: ScheduleReminderSettings) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Daily question", info: .schedule)
+            toggle("Ask if I'm training", .question)
+            SettingsNote(
+                model.schedule.hasUsualWeek
+                    ? "On the days you usually train: Yes, Not today, or another time."
+                    : "About every day, until you pick the days you usually train: Yes, "
+                        + "Not today, or another time."
+            )
+            if settings.asksDaily {
+                Text("Morning or evening person?")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(MorningOrEvening.allCases, id: \.self) { rhythm in
+                            let isSelected = model.schedule.rhythm == rhythm
+                            Button(rhythm.displayName) { model.setRhythm(rhythm) }
+                                .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                SettingsNote(askNote(settings))
+            }
+        }
+        .card(padding: 12)
+    }
+
+    /// When the question comes, in words.
+    private func askNote(_ settings: ScheduleReminderSettings) -> String {
+        let evening = ReminderPlanner.eveningAskTime.formatted()
+        if let time = settings.askTime {
+            return "Asked at \(time.formatted()) on the day, like the reminder it replaced. "
+                + "Pick one above to change that."
+        }
+        if model.schedule.rhythm == .morning {
+            return "Asked the evening before, at \(evening)."
+        }
+        return "Asked that morning at \(ReminderPlanner.morningAskTime.formatted()), or the "
+            + "evening before at \(evening) when your session is too early for that."
+    }
+
+    private func mealCard(_ settings: ScheduleReminderSettings) -> some View {
+        // A meal reminder would come in the quiet hours for anything earlier.
+        let earliest = ClockTime(
+            minutesSinceMidnight: ReminderPlanner.quietEnd.minutesSinceMidnight
+                + settings.mealLeadMinutes
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Meal before a workout", info: .schedule)
+            toggle("Remind me \(ScheduleReminderSettings.leadText(settings.mealLeadMinutes)) before", .meal)
+            SettingsNote(
+                "A nudge that a meal with some carbs and protein around then may suit you. "
+                    + "Sessions before \(earliest.formatted()) get none, so nothing arrives "
+                    + "in the night."
+            )
+            SettingsNote(
+                "A general suggestion, not medical or nutrition advice. If you have "
+                    + "diabetes, are pregnant, or follow a diet for health reasons, go with "
+                    + "your doctor's or dietitian's advice. BodVod only reminds you and "
+                    + "doesn't track what you eat."
             )
         }
         .card(padding: 12)
     }
 
-    private func save(_ updated: WorkoutReminderSchedule) {
-        schedule = updated
-        Task {
-            let allowed = await WorkoutReminders.apply(updated)
-            isBlocked = updated.isOn && !allowed
+    private func startCard(_ settings: ScheduleReminderSettings) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SettingsGroupTitle(title: "Workout starting")
+            toggle("Remind me \(ScheduleReminderSettings.leadText(settings.startLeadMinutes)) before", .start)
+            SettingsNote("At the time you plan for each day, however early.")
+        }
+        .card(padding: 12)
+    }
+
+    /// Meal and start reminders hang off a start time, and none is set.
+    private var needsTime: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NoticeBanner(
+                text: "Meal and start reminders need a start time. Give your usual week a "
+                    + "time, or plan a day.",
+                symbolName: "clock"
+            )
+            if linksToSchedule {
+                NavigationLink {
+                    SettingsDetailPage("Schedule") { ScheduleView(model: model) }
+                } label: {
+                    Label("Open your schedule", systemImage: "calendar.badge.clock")
+                }
+                .buttonStyle(.secondary)
+            }
+        }
+    }
+
+    /// Whether any session ahead has a start time.
+    private var hasStartTime: Bool {
+        let schedule = model.schedule
+        return (schedule.hasUsualWeek && schedule.usualTime != nil)
+            || schedule.changes.contains { $0.time != nil && $0.day >= model.today }
+    }
+
+    /// The three switches.
+    private enum Switch {
+        case question, meal, start
+    }
+
+    private func toggle(_ title: String, _ which: Switch) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { isOn(which) },
+            set: { turn(which, on: $0) }
+        ))
+        .font(.caption)
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+    }
+
+    private func isOn(_ which: Switch) -> Bool {
+        let settings = model.reminderSettings
+        switch which {
+        case .question: return settings.asksDaily
+        case .meal: return settings.remindsToEat
+        case .start: return settings.remindsToStart
+        }
+    }
+
+    private func turn(_ which: Switch, on isOn: Bool) {
+        var updated = model.reminderSettings
+        switch which {
+        case .question: updated.asksDaily = isOn
+        case .meal: updated.remindsToEat = isOn
+        case .start: updated.remindsToStart = isOn
+        }
+        model.setReminderSettings(updated)
+        if isOn {
+            // The first one turned on asks for permission.
+            Task { isBlocked = !(await model.allowReminders()) }
+        } else if !updated.isAnyOn {
+            isBlocked = false
         }
     }
 }

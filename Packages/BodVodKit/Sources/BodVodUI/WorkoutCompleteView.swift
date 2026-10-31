@@ -97,13 +97,13 @@ struct WorkoutCompleteView: View {
             )
             .padding(.top, 6)
             Text(summary.title)
-                .font(.system(size: 28, weight: .heavy))
+                .scaledFont(28, weight: .heavy)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
             Text(whenLine)
-                .font(.system(size: 13, weight: .medium))
+                .scaledFont(13, weight: .medium)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
         }
         .frame(maxWidth: .infinity)
@@ -131,7 +131,7 @@ struct WorkoutCompleteView: View {
                 .frame(width: 80, height: 80)
                 .shadow(color: accent.opacity(0.45), radius: 14, x: 0, y: 6)
             Image(systemName: earned.isEmpty ? "checkmark" : "trophy.fill")
-                .font(.system(size: 34, weight: .bold))
+                .scaledFont(34, weight: .bold)
                 .foregroundStyle(Theme.onAccent.resolve(scheme))
         }
         .scaleEffect(appeared ? 1 : 0.3)
@@ -209,18 +209,18 @@ struct WorkoutCompleteView: View {
     private func tileView(_ tile: Tile) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(tile.id, systemImage: tile.symbolName)
-                .font(.system(size: 11, weight: .semibold))
+                .scaledFont(11, weight: .semibold)
                 .foregroundStyle(
                     tile.isHighlight ? Theme.statusWarning : Theme.inkSecondary.resolve(scheme)
                 )
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(tile.number)
-                    .font(.system(size: 28, weight: .bold))
+                    .scaledFont(28, weight: .bold)
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 if let unit = tile.unit {
                     Text(unit)
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, weight: .semibold)
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 }
             }
@@ -263,8 +263,8 @@ struct WorkoutCompleteView: View {
     private var firstTimeCard: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "flag.checkered")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accent.resolve(scheme))
+                .scaledFont(13, weight: .semibold)
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
             Text(
                 firstTimes == 1
                     ? "First time for one lift. Today's numbers are its starting point — "
@@ -306,7 +306,7 @@ struct WorkoutCompleteView: View {
                 composer(.bold)
             } label: {
                 Label("Share your workout", systemImage: "square.and.arrow.up")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, weight: .semibold)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
@@ -364,7 +364,7 @@ struct WorkoutCompleteView: View {
             }
             .shadow(color: .black.opacity(0.25), radius: 6, x: 0, y: 3)
             Text(style.title)
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
         }
         .accessibilityElement(children: .ignore)

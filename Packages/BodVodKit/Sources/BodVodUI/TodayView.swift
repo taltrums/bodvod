@@ -14,6 +14,8 @@ public struct TodayView: View {
     /// The day someone chose to keep the lighter plan, so a new day's suggestion
     /// can still appear if Today stays open overnight.
     @State private var dismissedSleepRestSuggestionDay: Date?
+    /// A day being planned from the week at the top or the quest panel.
+    @State private var dayToPlan: DayToPlan?
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -25,9 +27,7 @@ public struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(model.asOf, format: .dateTime.weekday(.wide).day().month(.wide))
-                        .font(Theme.caption.weight(.medium))
-                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    WeekStrip(model: model) { dayToPlan = DayToPlan(day: $0) }
                     problems
                     if dismissedSleepRestSuggestionDay.map({
                         Calendar.current.isDate($0, inSameDayAs: model.asOf)
@@ -46,6 +46,7 @@ public struct TodayView: View {
                     TrainingCharacterCard(form: model.trainingForm, coins: model.coins)
                 }
                 HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
+                keepQuestionCard
                 ReadinessRow(model: model)
                 if model.activeSession == nil {
                     placePicker
@@ -60,6 +61,9 @@ public struct TodayView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Today")
+        .sheet(item: $dayToPlan) { item in
+            PlanDaySheet(model: model, day: item.day)
+        }
     }
 
     @ViewBuilder private var problems: some View {
@@ -119,6 +123,7 @@ public struct TodayView: View {
                     .font(Theme.body)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+                    scheduleLine
                 }
                 // The generated session is a suggestion, not an instruction. Building
                 // your own is always there.
@@ -133,7 +138,10 @@ public struct TodayView: View {
             .systemPanel(isRest ? "Rest day" : "No quest today", symbolName: "moon.zzz")
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                questSummary
+                VStack(alignment: .leading, spacing: 8) {
+                    questSummary
+                    scheduleLine
+                }
                 if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
                     HStack(spacing: 2) {
                         StatusChip(
@@ -198,6 +206,70 @@ public struct TodayView: View {
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Schedule
+
+    /// Today's plan in one quiet line, and the way to change it. Nothing on a day with
+    /// nothing planned, on a rest day, or once today's workout is logged.
+    @ViewBuilder private var scheduleLine: some View {
+        let today = model.today
+        if model.workouts(on: today).isEmpty, !model.profile.isRestDay(model.asOf),
+           let text = Self.scheduleText(model.schedule.plan(on: today))
+        {
+            Button {
+                dayToPlan = DayToPlan(day: today)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock")
+                        .scaledFont(12, weight: .semibold)
+                    Text(text)
+                        .font(Theme.caption.weight(.medium))
+                        .multilineTextAlignment(.leading)
+                }
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Changes when you plan to train today")
+        }
+    }
+
+    /// "Planned for 18:00 · Change", or `nil` when nothing is planned for today.
+    static func scheduleText(_ plan: DayPlan) -> String? {
+        switch plan {
+        case .usual(let time?), .planned(let time): "Planned for \(time.formatted()) · Change"
+        case .usual(nil): "Set a time for today"
+        case .notTraining: "Not training today · Change"
+        case .none: nil
+        }
+    }
+
+    /// After a run of unanswered questions, whether to keep them coming: no nagging,
+    /// and one tap to stop.
+    @ViewBuilder private var keepQuestionCard: some View {
+        if model.asksToKeepDailyQuestion {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Keep the daily question?")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text(
+                    "The last \(ReminderPlanner.unansweredLimit) went unanswered. If it isn't "
+                        + "helping, turn it off. It's in Settings → Reminders if you want it back."
+                )
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Keep asking") { model.keepDailyQuestion() }
+                        .buttonStyle(.secondary)
+                    Button("Turn off") { model.stopDailyQuestion() }
+                        .buttonStyle(.secondary)
+                }
+            }
+            .card()
+        }
     }
 
     // MARK: Place

@@ -6,7 +6,7 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "October 18, 2026"
+    static let effectiveDate = "October 28, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
@@ -20,8 +20,8 @@ struct PrivacyPolicyView: View {
         ]),
         LegalSection(title: "Data stored on your device", paragraphs: [
             "BodVod stores workout sessions, routines, exercise settings, check-ins, "
-                + "notes, profile answers, and app settings in the app's own storage on "
-                + "your phone. Profile answers include your age, gender, bodyweight, "
+                + "notes, profile answers, your training schedule, and app settings in "
+                + "the app's own storage on your phone. Profile answers include your age, gender, bodyweight, "
                 + "goal, experience, the equipment you have, body parts you trained "
                 + "recently, lifts and weights you already use, and any injuries or "
                 + "limits you add. They are used on the phone to choose exercises and "
@@ -74,8 +74,12 @@ struct PrivacyPolicyView: View {
                 + "This runs on the phone, and BodVod sends none of it anywhere.",
         ]),
         LegalSection(title: "Notifications", paragraphs: [
-            "Rest timer alerts, and workout reminders if you turn them on, are "
-                + "scheduled on the phone. Nothing about them is sent anywhere.",
+            "Rest timer alerts, and the schedule's reminders if you turn them on, are "
+                + "scheduled on the phone. The reminders show only a time and a short "
+                + "message, such as asking whether you're training today or suggesting "
+                + "a meal before a session. When you answer one with its buttons, the "
+                + "answer is kept on the phone until BodVod writes it into your "
+                + "schedule. Nothing about notifications is sent anywhere.",
         ]),
         LegalSection(title: "Camera, photos, and sharing a workout", paragraphs: [
             "Sharing a workout is optional. The share card or video is made on the "
@@ -140,7 +144,9 @@ struct PrivacyPolicyView: View {
         ]),
         LegalSection(title: "Health information", paragraphs: [
             "BodVod suggests workouts and estimates recovery from what you log. It is "
-                + "not a medical device and is not medical advice. Training carries a "
+                + "not a medical device and is not medical advice, and the optional "
+                + "meal reminder is a general suggestion about timing, not nutrition "
+                + "advice. Training carries a "
                 + "risk of injury, so speak to a qualified professional if you have a "
                 + "health condition or are unsure whether an exercise suits you.",
         ]),

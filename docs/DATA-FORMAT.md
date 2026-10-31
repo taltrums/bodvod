@@ -28,7 +28,8 @@ defaults for absent ones.
 Every `String`-backed enum raw value is a stable on-disk identifier:
 `Muscle`, `Equipment`, `MovementPattern`, `LoadStyle`, `SetKind`, `MuscleRole`,
 `Joint`, `SkillLevel`, `PRKind`, `TrainingGoal`, `ExperienceLevel`, `Side`,
-`VolumeStatus`, `OneRepMaxFormula`.
+`VolumeStatus`, `OneRepMaxFormula`, `MorningOrEvening`, and, on the phone only,
+`ScheduleAnswer.Choice`.
 
 **Never rename one.** Add a new case and migrate. A rename silently orphans
 every historical record that referenced the old spelling — no crash, no error,
@@ -114,6 +115,58 @@ encodes sorted, so round-tripping a catalog file produces no spurious diff.
 **Enums with payloads are tag-and-fields, not nested objects.**
 `SessionOrigin` encodes as `{"kind": "program", "programID": "...", "week": 3,
 "day": 1}` rather than Swift's default single-key nesting.
+
+## Schedule
+
+`profile.schedule`, from `Schedule/TrainingSchedule.swift`. When you plan to train,
+so it travels in exports and backups with the rest of the profile. Absent from
+anything saved before it existed.
+
+```json
+"schedule": {
+  "usualWeekdays": [2, 4, 6],
+  "usualTime": "18:00",
+  "rhythm": "evening",
+  "changes": [
+    { "day": "2026-11-04", "time": "07:30" },
+    { "day": "2026-11-06" }
+  ]
+}
+```
+
+- **A plan is a date and a clock time, never an instant.** Days are `"YYYY-MM-DD"`
+  in the Gregorian calendar, whatever calendar the phone shows; times are `"HH:mm"`,
+  24-hour. "Tuesday at 18:00" stays that through travel and clock changes, and each
+  reminder's moment is worked out from it again every time.
+- Weekdays are `Calendar` weekdays: 1 is Sunday, 7 is Saturday.
+- `changes` are the days that differ from the usual week, one per day, in date order,
+  at most 120. One with no `time` is a day you are not training. A plan that matches
+  the usual week is not stored as a change, and changes more than 14 days past are
+  dropped.
+- Lenient like the rest: a weekday outside 1–7, a date or time that does not exist, a
+  `rhythm` from a newer version, or a change that cannot be read is dropped on its
+  own, and a schedule that cannot be read at all loses only itself, never the
+  profile.
+
+### On the phone only
+
+Which reminders are on, and answers from a reminder's buttons that are waiting for the
+app to open, belong to the phone. They live in `UserDefaults` and are never in an
+export or backup: restoring a backup must not start sending notifications.
+
+| Key | Holds |
+| --- | --- |
+| `scheduleReminders.v1` | `ScheduleReminderSettings`: the three switches, their lead times (clamped to 30–240 and 5–120 minutes), the question time carried over from the old reminder, and when asking began |
+| `scheduleAnswers.v1` | `ScheduleAnswer`s waiting to be written into the plan, at most 60 |
+| `scheduleAnsweredDays.v1` | days already answered, kept for 30 days |
+| `scheduleDayToPlan.v1` | a day to open the time picker for, taken once |
+| `workoutReminders.v1` | the old "Remind me to train", read once and removed |
+
+Notification identifiers are permanent too: `bodvod.ask.YYYY-MM-DD`,
+`bodvod.meal.YYYY-MM-DD` (with `.snooze` on the end for a snoozed one) and
+`bodvod.start.YYYY-MM-DD`, plus the category and action identifiers in
+`ReminderCategory` and `ReminderAction`. Renaming one strands the notifications
+already waiting on phones.
 
 ## Catalog files
 

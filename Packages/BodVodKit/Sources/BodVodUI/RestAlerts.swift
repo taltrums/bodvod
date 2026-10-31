@@ -66,17 +66,7 @@ enum RestAlertCenter {
         guard isAvailable else { return }
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
-
-        let settings = await center.notificationSettings()
-        switch settings.authorizationStatus {
-        case .notDetermined:
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-            guard granted else { return }
-        case .denied:
-            return
-        default:
-            break
-        }
+        guard await NotificationPermission.isAllowed(asking: true) else { return }
 
         let seconds = date.timeIntervalSinceNow
         guard seconds >= 1 else { return }

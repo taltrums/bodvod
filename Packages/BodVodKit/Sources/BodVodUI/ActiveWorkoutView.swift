@@ -14,12 +14,6 @@ public struct ActiveWorkoutView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
 
-    /// When the current rest period ends. Drives the countdown.
-    @State private var restEndsAt: Date?
-    /// Why the current rest is longer than prescribed, when it is.
-    @State private var restNote: String?
-    /// How long the current rest is in all, for its progress bar.
-    @State private var restSeconds: Int = 0
     @State private var isFinishing = false
     /// Discard is armed by the first tap and committed by the second.
     @State private var isConfirmingDiscard = false
@@ -46,6 +40,8 @@ public struct ActiveWorkoutView: View {
     /// The exercise whose note is being written, if any, and the text so far.
     @State private var notingExercise: Exercise?
     @State private var noteDraft = ""
+    /// What the rest alert names as next, kept for when the rest is lengthened.
+    @State private var restNext: String?
 
     public init(model: AppModel) {
         self.model = model
@@ -64,10 +60,14 @@ public struct ActiveWorkoutView: View {
                     if let supersetCue {
                         supersetCueCard(supersetCue)
                     }
-                    if let restEndsAt {
-                        RestTimer(endsAt: restEndsAt, total: TimeInterval(restSeconds), note: restNote) {
-                            stopRest()
-                        }
+                    // The rest lives in the model, so a workout brought back after iOS
+                    // quit the app picks up a rest still running.
+                    if let rest = model.activeRest {
+                        RestTimer(
+                            endsAt: rest.endsAt, total: TimeInterval(rest.seconds), note: rest.note,
+                            onAdjust: { adjustRest(by: $0) },
+                            onDismiss: { stopRest() }
+                        )
                     }
                     ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
                         entryCard(
@@ -772,19 +772,29 @@ public struct ActiveWorkoutView: View {
     }
 
     private func startRest(seconds: Int, note: String? = nil, next: String? = nil) {
-        // Counted from the real clock: a rest timer that follows `asOf` would not
-        // tick, and this is the one thing on screen that must run in real time.
-        let end = Date().addingTimeInterval(TimeInterval(seconds))
-        restEndsAt = end
-        restSeconds = seconds
-        restNote = note
+        model.startRest(seconds: seconds, note: note)
+        restNext = next
         // For when the phone is in a pocket by the time it is up.
-        RestAlerts.schedule(at: end, next: next)
+        if let rest = model.activeRest {
+            RestAlerts.schedule(at: rest.endsAt, next: next)
+        }
+    }
+
+    /// Half a minute more or less. The alert moves with it; a rest shortened past now
+    /// is simply over.
+    private func adjustRest(by seconds: Int) {
+        model.adjustRest(by: seconds)
+        guard let rest = model.activeRest else { return }
+        if rest.endsAt > Date() {
+            RestAlerts.schedule(at: rest.endsAt, next: restNext)
+        } else {
+            RestAlerts.cancel()
+        }
     }
 
     private func stopRest() {
-        restEndsAt = nil
-        restNote = nil
+        model.stopRest()
+        restNext = nil
         RestAlerts.cancel()
     }
 
@@ -919,6 +929,19 @@ public struct ActiveWorkoutView: View {
                 }
                 .buttonStyle(.secondaryFullWidth)
             }
+            // A greyed-out button on its own is a puzzle; say what it is waiting for.
+            if model.plan.isEmpty {
+                Text(
+                    model.profile.isRestDay(model.asOf)
+                        ? "Today is a rest day in your plan, so there is nothing to start. "
+                            + "You can still build your own."
+                        : "Nothing is planned for today. The Today tab says why, and you "
+                            + "can still build your own."
+                )
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .systemPanel("Awaiting quest", symbolName: "scroll")
     }
@@ -948,7 +971,16 @@ struct SetRow: View {
                 label: "reps",
                 value: "\(record.reps)",
                 onDown: { onChange(max(0, record.reps - 1), nil, nil) },
-                onUp: { onChange(record.reps + 1, nil, nil) }
+                onUp: { onChange(record.reps + 1, nil, nil) },
+                // Typed too: a set of 20 is a lot of taps.
+                onTyped: { text in
+                    guard let reps = NumberEntry.whole(text), reps <= Self.maximumReps else {
+                        return false
+                    }
+                    onChange(reps, nil, nil)
+                    return true
+                },
+                typesWholeNumbers: true
             )
 
             if tracksWeight {
@@ -1009,13 +1041,16 @@ struct SetRow: View {
 
     /// The heaviest weight a set can be typed as, the same limit as editing history.
     private static let maximumWeightKg = 1000.0
+    /// The most reps a set can be typed as.
+    private static let maximumReps = 999
 
     private func stepper(
         label: String,
         value: String,
         onDown: @escaping () -> Void,
         onUp: @escaping () -> Void,
-        onTyped: ((String) -> Bool)? = nil
+        onTyped: ((String) -> Bool)? = nil,
+        typesWholeNumbers: Bool = false
     ) -> some View {
         HStack(spacing: 0) {
             Button { onDown() } label: {
@@ -1031,7 +1066,9 @@ struct SetRow: View {
 
             VStack(spacing: 0) {
                 if let onTyped, !record.isCompleted {
-                    TypedValue(value: value, label: label, accept: onTyped)
+                    TypedValue(
+                        value: value, label: label, wholeNumbers: typesWholeNumbers, accept: onTyped
+                    )
                 } else {
                     Text(value)
                         .scaledFont(15, weight: .bold, design: .rounded)
@@ -1073,6 +1110,8 @@ struct TypedValue: View {
     @Environment(\.colorScheme) private var scheme
 
     let label: String
+    /// Whole numbers get the number pad without a decimal point.
+    var wholeNumbers = false
     let accept: (String) -> Bool
     private let source: String
 
@@ -1081,8 +1120,9 @@ struct TypedValue: View {
     @State private var isValid = true
     @FocusState private var isFocused: Bool
 
-    init(value: String, label: String, accept: @escaping (String) -> Bool) {
+    init(value: String, label: String, wholeNumbers: Bool = false, accept: @escaping (String) -> Bool) {
         self.label = label
+        self.wholeNumbers = wholeNumbers
         self.accept = accept
         source = value
         _text = State(initialValue: value)
@@ -1098,9 +1138,9 @@ struct TypedValue: View {
             .frame(width: 44)
             .focused($isFocused)
             #if os(iOS)
-            .keyboardType(.decimalPad)
+            .keyboardType(wholeNumbers ? .numberPad : .decimalPad)
             #endif
-            .accessibilityLabel("Weight in \(label)")
+            .accessibilityLabel(wholeNumbers ? "Reps" : "Weight in \(label)")
             .onChange(of: text) { _, newValue in
                 isValid = accept(newValue)
                 if isValid { lastAccepted = newValue }
@@ -1135,7 +1175,12 @@ struct RestTimer: View {
     var total: TimeInterval = 0
     /// Why this rest is longer than prescribed, when it is.
     var note: String?
+    /// Lengthen or shorten the rest by a number of seconds. Hidden when absent.
+    var onAdjust: ((Int) -> Void)?
     let onDismiss: () -> Void
+
+    /// How much one tap adds or takes off.
+    static let adjustmentSeconds = 30
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -1150,6 +1195,16 @@ struct RestTimer: View {
                             : Theme.statusGood)
                         .contentTransition(.numericText(countsDown: true))
                     Spacer()
+                    // Half a minute either way, for the set that needs a little longer
+                    // or the rack that is about to be taken.
+                    if let onAdjust, remaining > 0 {
+                        Button("−\(Self.adjustmentSeconds)s") { onAdjust(-Self.adjustmentSeconds) }
+                            .buttonStyle(.secondary)
+                            .accessibilityLabel("\(Self.adjustmentSeconds) seconds less rest")
+                        Button("+\(Self.adjustmentSeconds)s") { onAdjust(Self.adjustmentSeconds) }
+                            .buttonStyle(.secondary)
+                            .accessibilityLabel("\(Self.adjustmentSeconds) seconds more rest")
+                    }
                     Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
                         .buttonStyle(.secondary)
                 }

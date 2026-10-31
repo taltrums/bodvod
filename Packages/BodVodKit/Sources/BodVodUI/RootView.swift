@@ -74,6 +74,9 @@ public struct RootView: View {
                 .tabItem {
                     Label(candidate.title, systemImage: candidate.symbolName)
                 }
+                // A mark on the Workout tab while one is in progress, so a workout
+                // left open is never a surprise.
+                .badge(candidate == .workout && model.activeSession != nil ? Text("•") : nil)
                 .tag(candidate)
             }
         }
@@ -343,6 +346,9 @@ public struct SettingsView: View {
         .onChange(of: model.profile) { _, _ in
             Task { await model.saveSettings() }
         }
+        .onChange(of: model.recovery) { _, _ in
+            Task { await model.saveSettings() }
+        }
     }
 
     // MARK: Pages
@@ -571,14 +577,18 @@ public struct SettingsView: View {
         }
     }
 
+    /// The one knob on the recovery estimate. Saved as it moves, like the rest of the
+    /// profile, so there is no Save button to forget.
     private var recoveryGroup: some View {
-        group("Recovery", info: .sessionRPE) {
+        let scale = model.recovery.scale
+        let suggested = model.recalibrated.scale
+        return group("Recovery", info: .sessionRPE) {
             HStack {
-                Text("Recovery scale")
+                Text("Recovery speed")
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 Spacer()
-                Text(model.recovery.scale.formatted(.number.precision(.fractionLength(2))))
+                Text(recoverySpeedLabel(scale))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
@@ -590,27 +600,32 @@ public struct SettingsView: View {
                 ),
                 in: 0.5...2.0
             )
+            .accessibilityLabel("Recovery speed")
+            .accessibilityValue(recoverySpeedLabel(scale))
             Text(
-                "Above 1.0 means the app assumes you recover faster than its starting estimate. "
-                    + "Your logged session RPE suggests "
-                    + model.recalibrated.scale
-                        .formatted(.number.precision(.fractionLength(2)))
-                    + "."
+                "How quickly BodVod assumes you recover between workouts, against its "
+                    + "starting estimate. Slide right if you usually feel fresher than it "
+                    + "expects, left if you feel more worn. From how hard you've rated your "
+                    + "sessions, about \(recoverySpeedLabel(suggested)) looks right."
             )
             .font(.caption2)
             .foregroundStyle(Theme.inkMuted.resolve(scheme))
             .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 8) {
-                Button("Apply the RPE-recalibrated value") {
+            if abs(suggested - scale) >= 0.005 {
+                Button("Use \(suggested.formatted(.number.precision(.fractionLength(2))))×") {
                     model.recovery = model.recalibrated
-                    Task { await model.saveSettings() }
                 }
                 .buttonStyle(.secondary)
-                Button("Save") { Task { await model.saveSettings() } }
-                    .buttonStyle(.secondary)
             }
         }
+    }
+
+    /// "1.20×, faster": the number and what it means.
+    private func recoverySpeedLabel(_ scale: Double) -> String {
+        let number = scale.formatted(.number.precision(.fractionLength(2))) + "×"
+        if abs(scale - 1) < 0.005 { return number + ", the starting estimate" }
+        return number + (scale > 1 ? ", faster" : ", slower")
     }
 
     private var aboutGroup: some View {

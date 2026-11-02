@@ -20,6 +20,9 @@ DerivedData/
 # macOS
 .DS_Store
 
+# Python, from site/build.py
+__pycache__/
+
 # Personal data must never be committed. Workout logs, exports, and encrypted
 # archives are yours and stay on your devices.
 *.bodvod

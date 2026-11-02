@@ -27,7 +27,7 @@ security work from drifting into theatre.
 | Asset | Threat | Realistic? | Control |
 |---|---|---|---|
 | Workout history, bodyweight | Someone picks up an unlocked phone | **Yes** — the likeliest scenario by far | Optional Face ID lock, auto-lock timeout, app-switcher cover ✅ |
-| Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB and sidecars at `completeUnlessOpen` ✅ |
+| Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB, sidecars and the workout-in-progress file at `completeUnlessOpen` ✅ |
 | Workout history | Read from a backup file left in iCloud Drive or email | Yes | `.bodvod` backups sealed with AES-GCM ✅ |
 | Everything | Third-party SDK exfiltration | **Eliminated** | Zero external dependencies ✅ |
 | Everything | Network interception | **Eliminated** for app data | No networking code sends app data; the only web content is YouTube's player, loaded on a tap ✅ |

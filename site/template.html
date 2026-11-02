@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{url}}">
+  <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#06070a" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BodVod">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{url}}">
+  <meta property="og:image" content="{{site}}og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The BodVod app icon, a blue dumbbell, next to the words: A workout planner that explains every pick. Coming soon to the App Store.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+{{head}}
+</head>
+<body class="{{body_class}}">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="bar">
+      <a class="brand" href="./"><img src="icon.png" alt="" width="30" height="30">BodVod</a>
+      <nav aria-label="Site">
+        {{nav}}
+      </nav>
+    </div>
+  </header>
+  <main id="content" class="{{main_class}}">
+{{body}}
+  </main>
+  <footer class="site-footer">
+    <div class="bar">
+      <nav aria-label="Footer">
+        <a href="./">Home</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="terms.html">Terms of use</a>
+        <a href="support.html">Support</a>
+      </nav>
+      <p>Made by Mohd Talha · <a href="mailto:{{email}}">{{email}}</a></p>
+      <p class="small">Apple, iPhone, Apple Watch, Apple Intelligence and App Store are trademarks of Apple Inc. YouTube is a trademark of Google LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>

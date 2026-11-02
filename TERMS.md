@@ -75,4 +75,5 @@ address with a new effective date.
 
 ## Contact
 
-Contact Mohd Talha through the support link on BodVod's App Store page.
+Email Mohd Talha at [mohdtalha@oddlybuilt.net](mailto:mohdtalha@oddlybuilt.net), or
+use the support link on BodVod's App Store page.

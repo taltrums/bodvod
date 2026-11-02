@@ -77,8 +77,8 @@ struct TermsOfUseView: View {
         ]),
         LegalSection(title: "Changes and contact", paragraphs: [
             "If these terms change, the new version will appear here with a new effective "
-                + "date. Contact Mohd Talha through the support link on BodVod's App Store "
-                + "page.",
+                + "date. Email Mohd Talha at mohdtalha@oddlybuilt.net, or use the support "
+                + "link on BodVod's App Store page.",
         ]),
     ]
 

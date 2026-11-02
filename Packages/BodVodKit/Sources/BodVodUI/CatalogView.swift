@@ -69,23 +69,29 @@ public struct CatalogView: View {
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            // The same chips as Today's focus and place pickers, so a filter looks
+            // the same wherever it is.
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    Button("All") { region = nil }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .tint(region == nil ? Theme.accentInk.resolve(scheme)
-                                          : Theme.inkMuted.resolve(scheme))
+                HStack(spacing: 8) {
+                    regionChip("All", isSelected: region == nil) { region = nil }
                     ForEach(BodyRegion.allCases, id: \.self) { candidate in
-                        Button(candidate.displayName) { region = candidate }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .tint(region == candidate ? Theme.accentInk.resolve(scheme)
-                                                    : Theme.inkMuted.resolve(scheme))
+                        regionChip(candidate.displayName, isSelected: region == candidate) {
+                            region = candidate
+                        }
                     }
                 }
+                .padding(.vertical, 2)
             }
+            .sensoryFeedback(.selection, trigger: region)
         }
+    }
+
+    private func regionChip(
+        _ title: String, isSelected: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(title, action: action)
+            .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

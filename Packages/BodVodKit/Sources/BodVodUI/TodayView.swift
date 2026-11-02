@@ -548,10 +548,10 @@ public struct TodayView: View {
             info: .systemicFatigue
         )
         StatTile(
-            label: "Under MEV",
+            label: "Under minimum",
             value: "\(model.underTrained.count)",
             caption: model.underTrained.isEmpty
-                ? "nothing lagging"
+                ? "every muscle has its weekly minimum"
                 : "furthest behind: \(model.underTrained[0].muscle.displayName)",
             accent: model.underTrained.isEmpty ? Theme.statusGood : Theme.statusWarning,
             symbolName: model.underTrained.isEmpty ? "checkmark.circle" : "arrow.down.circle",

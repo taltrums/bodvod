@@ -714,5 +714,213 @@ let storeSuite = TestSuite(
             )
             t.note("prescription after reload: \(prescriptionAfter.summary())")
         },
+
+        // MARK: - The workout in progress
+
+        TestCase("a draft round-trips through its file") { t in
+            let url = temporaryStoreURL().deletingLastPathComponent()
+                .appendingPathComponent("in-progress.json")
+            defer { removeStore(at: url) }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            let store = FileWorkoutDraftStore(url: url)
+
+            var session = sampleSession(daysAgo: 0)
+            session.endedAt = nil
+            let draft = WorkoutDraft(
+                session: session,
+                pastWorkoutMinutes: 45,
+                missingGear: [.flatBench, .barbell],
+                swappedOut: ["dumbbell-bench-press"],
+                rest: RestPeriod(endsAt: storeEpoch.addingTimeInterval(90), seconds: 120, note: "Longer"),
+                savedAt: storeEpoch
+            )
+            t.expectEqual(try waitFor { try await store.load() }, nil, "nothing before the first save")
+            try waitFor { try await store.save(draft) }
+            let restored = try waitFor { try await store.load() }
+            t.expectEqual(restored, draft, "the same draft comes back")
+            t.expectEqual(restored?.session.entries.count, 1, "with its sets")
+
+            let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+            t.expect(text.contains("\"missingGear\" : [\n    \"barbell\",\n    \"flat_bench\"\n  ]"), "gear is sorted: \(text)")
+            t.expect(text.contains("2025-06-15T"), "dates are ISO-8601")
+
+            try waitFor { try await store.clear() }
+            t.expectEqual(try waitFor { try await store.load() }, nil, "nothing after clearing")
+            t.expect(!FileManager.default.fileExists(atPath: url.path), "the file is gone")
+            try waitFor { try await store.clear() }
+        },
+
+        TestCase("a draft that cannot be read throws rather than loading half of it") { t in
+            let url = temporaryStoreURL().deletingLastPathComponent()
+                .appendingPathComponent("in-progress.json")
+            defer { removeStore(at: url) }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try Data("{\"session\": 12}".utf8).write(to: url)
+            let store = FileWorkoutDraftStore(url: url)
+            do {
+                _ = try waitFor { try await store.load() }
+                t.fail("a broken draft loaded")
+            } catch {
+                t.note("refused: \(error)")
+            }
+        },
+
+        TestCase("a draft decodes leniently and skips gear it does not know") { t in
+            let json = """
+            {"session": {"id": "6F3C0B9E-3C0E-4F6B-9A2B-1A2B3C4D5E6F",
+                         "startedAt": "2025-06-15T10:00:00Z", "title": "T", "entries": []},
+             "missingGear": ["flat_bench", "hoverboard"]}
+            """
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let draft = try decoder.decode(WorkoutDraft.self, from: Data(json.utf8))
+            t.expectEqual(draft.missingGear, [.flatBench], "known gear kept, unknown skipped")
+            t.expectEqual(draft.swappedOut, [], "missing keys default")
+            t.expectEqual(draft.rest, nil, "no rest")
+            t.expectEqual(draft.savedAt, .distantPast, "no saved-at")
+        },
+
+        TestCase("the in-memory draft store behaves like the file") { t in
+            let store = InMemoryWorkoutDraftStore()
+            t.expectEqual(try waitFor { try await store.load() }, nil, "empty")
+            let draft = WorkoutDraft(session: sampleSession(daysAgo: 0), savedAt: storeEpoch)
+            try waitFor { try await store.save(draft) }
+            let saved = try waitFor { try await store.load() }
+            t.expectEqual(saved, draft, "saved")
+            try waitFor { try await store.clear() }
+            t.expectEqual(try waitFor { try await store.load() }, nil, "cleared")
+        },
+
+        // MARK: - Coming back to a draft
+
+        TestCase("a draft comes back however long it was left, and asks after a long break") { t in
+            var session = sampleSession(daysAgo: 0)
+            session.endedAt = nil
+            let draft = WorkoutDraft(session: session, savedAt: storeEpoch)
+
+            let soon = draft.restored(history: [], now: storeEpoch.addingTimeInterval(3600))
+            t.expectEqual(soon?.session, session, "an hour later it is all there")
+            t.expectEqual(soon?.leftAt, nil, "and nothing is asked")
+
+            let backwards = draft.restored(history: [], now: storeEpoch.addingTimeInterval(-86_400))
+            t.expectEqual(backwards?.leftAt, nil, "a clock gone backwards counts as no time")
+
+            let weekLater = storeEpoch.addingTimeInterval(7 * 86_400)
+            let late = draft.restored(history: [], now: weekLater)
+            t.expectEqual(late?.session, session, "a week later every set is still there")
+            t.expectEqual(late?.leftAt, storeEpoch, "and it asks, from when it was left")
+
+            // Asked once and saved: the question keeps its first time.
+            var asked = draft
+            asked.leftAt = storeEpoch
+            asked.savedAt = weekLater
+            let again = asked.restored(history: [], now: weekLater.addingTimeInterval(60))
+            t.expectEqual(again?.leftAt, storeEpoch, "still asking after another relaunch")
+        },
+
+        TestCase("a draft already in history is not put back") { t in
+            let session = sampleSession(daysAgo: 0)
+            let draft = WorkoutDraft(session: session, savedAt: storeEpoch)
+            let restored = draft.restored(history: [session], now: storeEpoch)
+            t.expectEqual(restored, nil, "finished once is enough")
+        },
+
+        TestCase("a rest comes back only while it runs and its exercise is there") { t in
+            var session = sampleSession(daysAgo: 0)
+            session.endedAt = nil
+            let entryID = session.entries[0].id
+            let running = RestPeriod(
+                endsAt: storeEpoch.addingTimeInterval(90), seconds: 120, entryID: entryID
+            )
+            let draft = WorkoutDraft(session: session, rest: running, savedAt: storeEpoch)
+
+            let still = draft.restored(history: [], now: storeEpoch.addingTimeInterval(30))
+            t.expectEqual(still?.rest, running, "still counting")
+            let over = draft.restored(history: [], now: storeEpoch.addingTimeInterval(120))
+            t.expectEqual(over?.rest, nil, "ran out while the app was away")
+
+            var orphan = draft
+            orphan.rest?.entryID = UUID()
+            let gone = orphan.restored(history: [], now: storeEpoch.addingTimeInterval(30))
+            t.expectEqual(gone?.rest, nil, "its exercise is gone")
+
+            var older = draft
+            older.rest?.entryID = nil
+            let untied = older.restored(history: [], now: storeEpoch.addingTimeInterval(30))
+            t.expect(untied?.rest != nil, "a rest from before rests had an exercise is kept")
+        },
+
+        TestCase("a draft left long ago ends at its last set, not when it was found") { t in
+            var session = sampleSession(daysAgo: 0)
+            session.endedAt = nil
+            let lastSet = storeEpoch.addingTimeInterval(300)
+            let draft = WorkoutDraft(
+                session: session, leftAt: storeEpoch.addingTimeInterval(900),
+                savedAt: storeEpoch.addingTimeInterval(86_400)
+            )
+            t.expectEqual(draft.endedAt, lastSet, "the last logged set")
+
+            var nothingLogged = session
+            for index in nothingLogged.entries[0].sets.indices {
+                nothingLogged.entries[0].sets[index].isCompleted = false
+                nothingLogged.entries[0].sets[index].completedAt = nil
+            }
+            let untouched = WorkoutDraft(
+                session: nothingLogged, leftAt: storeEpoch.addingTimeInterval(900),
+                savedAt: storeEpoch.addingTimeInterval(86_400)
+            )
+            t.expectEqual(untouched.endedAt, storeEpoch.addingTimeInterval(900), "when it was left")
+
+            let past = WorkoutDraft(session: session, pastWorkoutMinutes: 50, savedAt: storeEpoch)
+            t.expectEqual(past.endedAt, storeEpoch.addingTimeInterval(3000), "a past workout keeps its length")
+        },
+
+        TestCase("finishing keeps only the sets done") { t in
+            var session = sampleSession(daysAgo: 0)
+            session.entries[0].sets.append(SetRecord(kind: .working, reps: 8, weightKg: 100, rir: 2))
+            session.entries.append(ExerciseEntry(
+                exerciseID: "barbell-row", order: 1,
+                sets: [SetRecord(kind: .working, reps: 8, weightKg: 60, rir: 2)]
+            ))
+            let end = storeEpoch.addingTimeInterval(1800)
+            let finished = session.finished(at: end, sessionRPE: 8)
+            t.expectEqual(finished.endedAt, end, "ends when asked")
+            t.expectEqual(finished.sessionRPE, 8, "with its rating")
+            t.expectEqual(finished.entries.count, 1, "an exercise with nothing done is dropped")
+            t.expectEqual(finished.entries[0].sets.count, 2, "only the sets done")
+        },
+
+        TestCase("a saved finish replaces rather than adds, so a retry is never doubled") { t in
+            let store = InMemoryWorkoutStore()
+            let session = sampleSession(daysAgo: 0)
+            try waitFor { await store.setFailure(.operationFailed("disk full")) }
+            var threw = false
+            do { try waitFor { try await store.save(session: session) } } catch { threw = true }
+            t.expect(threw, "the first try fails")
+            try waitFor { await store.setFailure(nil) }
+            try waitFor { try await store.save(session: session) }
+            try waitFor { try await store.save(session: session) }
+            let loaded = try waitFor { try await store.loadSessions() }
+            t.expectEqual(loaded.count, 1, "two retries, one workout")
+        },
+
+        TestCase("a rest keeps its exercise through the draft file") { t in
+            let entryID = UUID()
+            let rest = RestPeriod(endsAt: storeEpoch, seconds: 90, entryID: entryID)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let back = try decoder.decode(RestPeriod.self, from: try encoder.encode(rest))
+            t.expectEqual(back, rest, "round trip")
+            let older = try decoder.decode(
+                RestPeriod.self, from: Data(#"{"endsAt": "2025-06-15T10:00:00Z", "seconds": 90}"#.utf8)
+            )
+            t.expectEqual(older.entryID, nil, "a rest saved before it had an exercise still reads")
+        },
     ]
 )

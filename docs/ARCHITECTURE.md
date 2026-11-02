@@ -713,6 +713,23 @@ Hand-rolled SQLite, not SwiftData — whose macros would make the core un-compil
 without Xcode — and not CloudKit, which would mean data leaving the device. SQLite
 ships with the OS, so there is still no third-party dependency to audit.
 
+The workout in progress is not in the database. It lives in `AppModel.activeSession`
+and, from the moment it starts, in one JSON file beside the database
+(`WorkoutDraft`, written by `FileWorkoutDraftStore` a quarter of a second after each
+change and on the way out of the app), so iOS quitting the app mid-workout loses
+nothing: the next launch reads the file back into `activeSession`, rest timer and
+all. A file rather than a table because a workout in progress is not history yet:
+nothing that reads history has to filter it out, there is no schema change, and a
+draft that cannot be read is dropped without touching the log.
+
+Only you end a workout. However long it was left, it comes back as it was; after more
+than six hours (`WorkoutDraft.longBreak`) the workout screen asks "Still going?",
+with Carry on or Save as it was, which ends it at its last logged set so yesterday's
+workout does not last until today. Finishing saves to history first and clears the
+draft second. If saving to history fails, nothing is closed: the workout stays open
+with every set, the finish panel says so and offers to try again, and because a
+session is saved by its id a retry replaces rather than adds.
+
 `BodVodUI` depends on the protocol only, never on `BodVodStore`. The app host picks
 the concrete store, so swapping it later touches one file.
 

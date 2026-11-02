@@ -155,5 +155,6 @@ policy's web address with a new effective date.
 
 ## Contact
 
-For privacy questions, contact Mohd Talha through the support link on BodVod's App
-Store page.
+For privacy questions, email Mohd Talha at
+[mohdtalha@oddlybuilt.net](mailto:mohdtalha@oddlybuilt.net), or use the support link
+on BodVod's App Store page.

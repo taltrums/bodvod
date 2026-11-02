@@ -743,9 +743,10 @@ struct TrainingCharacterCard: View {
         }
     }
 
-    /// How far through the current rank, for the bar.
+    /// How far through the current rank, for the bar. Full at a secret rank.
     private var rankProgress: Double {
-        let span = 1 / Double(TrainingRank.allCases.count)
+        guard !form.rank.isSecret else { return 1 }
+        let span = 1 / Double(TrainingRank.byLevel.count)
         return min(1, (form.level - form.rank.threshold) / span)
     }
 
@@ -785,6 +786,9 @@ struct TrainingCharacterDetails: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.gutter) {
+                    if form.rank.isSecret {
+                        SecretRankNote(rank: form.rank)
+                    }
                     TrainingCharacterExplainer()
                     TrainingCharacterPicker(level: form.level, coins: coins)
                 }
@@ -801,6 +805,40 @@ struct TrainingCharacterDetails: View {
                 }
             }
         }
+    }
+}
+
+/// Shown once a secret rank is reached, since the explainer doesn't name them.
+struct SecretRankNote: View {
+    @Environment(\.colorScheme) private var scheme
+    let rank: TrainingRank
+
+    private var held: String {
+        switch rank {
+        case .sPlusPlusPlus: "a year"
+        case .sPlusPlus: "6 months"
+        default: "3 months"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.title3)
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Secret rank \(rank.letter)")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Text("You've kept rank S for \(held). It stays while you keep training on your planned days.")
+                    .font(Theme.body)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -821,7 +859,8 @@ struct TrainingCharacterExplainer: View {
             )
             Text(
                 "A short workout counts in part. Ranks go from E to S, and steady training "
-                    + "on every planned day takes about four months to reach S."
+                    + "on every planned day takes about four months to reach S. Keep S long "
+                    + "enough and there's more to find."
             )
             Text(
                 "Coins unlock more characters. You get 1 for each day you log a workout, "

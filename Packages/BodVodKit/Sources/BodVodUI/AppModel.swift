@@ -1609,6 +1609,17 @@ public final class AppModel {
         records = RecordDetector.records(
             in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
         )
+        logCoins = CoinRules.tally(
+            sessions: sessions,
+            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
+                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+            ),
+            daysPerWeek: profile.daysPerWeek,
+            asOf: asOf
+        )
+        // A workout logged, a rest day, a plan moved: any of them can change which
+        // reminders should be waiting.
+        remindersMayHaveChanged()
     }
 
     /// One row per muscle: its fatigue in `fatigue`, and its sets over the week
@@ -1651,25 +1662,6 @@ public final class AppModel {
         return RecoveryReading(
             asOf: date, fatigue: state, readouts: muscleReadouts(for: state, endingAt: date)
         )
-        logCoins = CoinRules.tally(
-            sessions: sessions,
-            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
-                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
-            ),
-            daysPerWeek: profile.daysPerWeek,
-            asOf: asOf
-        )
-        coins = CoinRules.tally(
-            sessions: sessions,
-            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
-                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
-            ),
-            daysPerWeek: profile.daysPerWeek,
-            asOf: asOf
-        )
-        // A workout logged, a rest day, a plan moved: any of them can change which
-        // reminders should be waiting.
-        remindersMayHaveChanged()
     }
 
     /// Build the day's deterministic workout, with optional local-AI preferences.

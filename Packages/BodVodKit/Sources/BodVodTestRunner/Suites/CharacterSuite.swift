@@ -129,6 +129,33 @@ let characterSuite = TestSuite(
             t.expectEqual(TrainingRank(level: 1.5), .s, "clamped above")
             t.expectEqual(TrainingRank(level: -1), .e, "clamped below")
         },
+
+        TestCase("secret ranks come only from holding S") { t in
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 90), .s)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 91), .sPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 182), .sPlusPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 365), .sPlusPlusPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 2000), .sPlusPlusPlus, "S+++ is the last")
+            t.expectEqual(TrainingRank(level: 0.5, daysAtS: 400), .b, "only from S")
+            t.expectEqual(TrainingRank.sPlus.threshold, TrainingRank.s.threshold, "same level as S")
+        },
+
+        TestCase("a year and more of steady training reaches S+++, a long break starts over") { t in
+            let sessions = plan(weekdays: fourDays, weeks: 75)
+            let sDay = (0..<(75 * 7)).first { form(sessions, on: $0).rank == .s } ?? 0
+            t.expect(sDay > 90, "S takes months: day \(sDay)")
+            t.expectEqual(form(sessions, on: sDay + 89).rank, .s, "3 months at S is not quite enough")
+            t.expectEqual(form(sessions, on: sDay + 90).rank, .sPlus, "S+")
+            t.expectEqual(form(sessions, on: sDay + 181).rank, .sPlusPlus, "S++")
+            t.expectEqual(form(sessions, on: sDay + 364).rank, .sPlusPlusPlus, "S+++")
+
+            let stopped = plan(weekdays: fourDays, weeks: 50)
+            let atStop = form(stopped, on: 50 * 7 - 1)
+            t.expectEqual(atStop.rank, .sPlusPlus, "S++ when training stops")
+            let afterBreak = form(stopped, on: 58 * 7 - 1)
+            t.expectEqual(afterBreak.daysAtS, 0, "two months off drops below S")
+            t.expect(afterBreak.rank < .s, "and the secret rank with it")
+        },
         TestCase("coins: 1 a workout day, 1 more with a record, 2 for a full week") { t in
             // Day 0 is a Sunday, so days 1 to 7 are one Monday-to-Sunday week.
             var calendar = utc

@@ -38,6 +38,39 @@ private func form(_ sessions: [WorkoutSession], on index: Int, daysPerWeek: Int 
 
 private let fourDays: Set<Int> = [0, 2, 4, 5]
 
+private func flexLift(_ id: String, _ shares: [(Muscle, Double)]) -> Exercise {
+    Exercise(
+        id: id,
+        name: id,
+        pattern: .horizontalPush,
+        mechanics: .compound,
+        loadStyle: .barbell,
+        equipment: [.barbell],
+        contributions: shares.map { .init(muscle: $0.0, fraction: $0.1, role: .primary) }
+    )
+}
+
+private let flexCatalog = ExerciseCatalog(exercises: [
+    flexLift("flex-bench", [(.chest, 1), (.triceps, 0.5), (.frontDelts, 0.5)]),
+    flexLift("flex-curl", [(.biceps, 1), (.forearms, 0.3)]),
+    flexLift("flex-squat", [(.quads, 1), (.glutes, 0.5)]),
+])
+
+private func flexSession(_ lifts: [(String, Int)]) -> WorkoutSession {
+    WorkoutSession(
+        startedAt: day(0),
+        entries: lifts.enumerated().map { index, lift in
+            ExerciseEntry(
+                exerciseID: lift.0,
+                order: index,
+                sets: (0..<lift.1).map { _ in
+                    SetRecord(kind: .working, reps: 8, weightKg: 60, isCompleted: true)
+                }
+            )
+        }
+    )
+}
+
 let characterSuite = TestSuite(
     "Character",
     [
@@ -205,6 +238,21 @@ let characterSuite = TestSuite(
                 "after today"
             )
         },
+        TestCase("the flex follows the part of the body trained most") { t in
+            t.expectEqual(FlexPose.pose(for: flexSession([("flex-bench", 4)]), catalog: flexCatalog), .chest)
+            t.expectEqual(FlexPose.pose(for: flexSession([("flex-curl", 4)]), catalog: flexCatalog), .arms)
+            t.expectEqual(
+                FlexPose.pose(for: flexSession([("flex-bench", 2), ("flex-squat", 4)]), catalog: flexCatalog),
+                .legs,
+                "more leg sets than chest"
+            )
+            t.expectEqual(
+                FlexPose.pose(for: flexSession([("unknown", 4)]), catalog: flexCatalog),
+                .arms,
+                "nothing known falls back to arms"
+            )
+        },
+
         TestCase("walking adds 1 coin for every whole 10,000 steps") { t in
             var tally = CoinTally(workoutDays: 4, recordDays: 1, fullWeeks: 1)
             t.expectEqual(tally.earned, 4 + 1 + 2, "no steps")

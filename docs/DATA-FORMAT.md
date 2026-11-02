@@ -241,6 +241,23 @@ devices while two different workouts never collide. Anything local that the file
 not mention is left untouched — restoring a two-year-old backup must not delete last
 week. Importing the same file twice is a no-op.
 
+## Workout in progress
+
+`bodvod-workout-in-progress.json`, beside the database in Application Support.
+Written whole and atomically by `FileWorkoutDraftStore` whenever the workout being
+logged changes, removed when it is saved or discarded, and read once at launch so a
+workout survives iOS quitting the app. It holds one `WorkoutDraft`: the `session` as
+it stands (prescribed sets with `isCompleted: false`, logged ones with their
+`completedAt`), `pastWorkoutMinutes` when it is a past workout being written down,
+the `missingGear` and `swappedOut` lists from swaps in this workout, the `rest`
+running (`endsAt`, `seconds`, `note`, and `entryID`, the exercise whose set started
+it), `leftAt` while a workout left more than six hours is waiting for "Still going?"
+to be answered, and `savedAt`. A draft whose session is already in history is
+deleted at launch rather than put back. The same encoder settings as the
+export container, and the same leniency on the way in: unknown gear is skipped, and
+a file that cannot be decoded is deleted rather than half-read. Never exported, never
+backed up: it is not history until the workout is saved.
+
 ## Encrypted backup
 
 `BodVodSecurity/EncryptedArchive.swift`. Written by Settings → Your data → Encrypted

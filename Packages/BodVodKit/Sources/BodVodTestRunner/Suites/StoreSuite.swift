@@ -714,5 +714,85 @@ let storeSuite = TestSuite(
             )
             t.note("prescription after reload: \(prescriptionAfter.summary())")
         },
+
+        // MARK: - The workout in progress
+
+        TestCase("a draft round-trips through its file") { t in
+            let url = temporaryStoreURL().deletingLastPathComponent()
+                .appendingPathComponent("in-progress.json")
+            defer { removeStore(at: url) }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            let store = FileWorkoutDraftStore(url: url)
+
+            var session = sampleSession(daysAgo: 0)
+            session.endedAt = nil
+            let draft = WorkoutDraft(
+                session: session,
+                pastWorkoutMinutes: 45,
+                missingGear: [.flatBench, .barbell],
+                swappedOut: ["dumbbell-bench-press"],
+                rest: RestPeriod(endsAt: storeEpoch.addingTimeInterval(90), seconds: 120, note: "Longer"),
+                savedAt: storeEpoch
+            )
+            t.expectEqual(try waitFor { try await store.load() }, nil, "nothing before the first save")
+            try waitFor { try await store.save(draft) }
+            let restored = try waitFor { try await store.load() }
+            t.expectEqual(restored, draft, "the same draft comes back")
+            t.expectEqual(restored?.session.entries.count, 1, "with its sets")
+
+            let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+            t.expect(text.contains("\"missingGear\" : [\n    \"barbell\",\n    \"flat_bench\"\n  ]"), "gear is sorted: \(text)")
+            t.expect(text.contains("2025-06-15T"), "dates are ISO-8601")
+
+            try waitFor { try await store.clear() }
+            t.expectEqual(try waitFor { try await store.load() }, nil, "nothing after clearing")
+            t.expect(!FileManager.default.fileExists(atPath: url.path), "the file is gone")
+            try waitFor { try await store.clear() }
+        },
+
+        TestCase("a draft that cannot be read throws rather than loading half of it") { t in
+            let url = temporaryStoreURL().deletingLastPathComponent()
+                .appendingPathComponent("in-progress.json")
+            defer { removeStore(at: url) }
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try Data("{\"session\": 12}".utf8).write(to: url)
+            let store = FileWorkoutDraftStore(url: url)
+            do {
+                _ = try waitFor { try await store.load() }
+                t.fail("a broken draft loaded")
+            } catch {
+                t.note("refused: \(error)")
+            }
+        },
+
+        TestCase("a draft decodes leniently and skips gear it does not know") { t in
+            let json = """
+            {"session": {"id": "6F3C0B9E-3C0E-4F6B-9A2B-1A2B3C4D5E6F",
+                         "startedAt": "2025-06-15T10:00:00Z", "title": "T", "entries": []},
+             "missingGear": ["flat_bench", "hoverboard"]}
+            """
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let draft = try decoder.decode(WorkoutDraft.self, from: Data(json.utf8))
+            t.expectEqual(draft.missingGear, [.flatBench], "known gear kept, unknown skipped")
+            t.expectEqual(draft.swappedOut, [], "missing keys default")
+            t.expectEqual(draft.rest, nil, "no rest")
+            t.expectEqual(draft.savedAt, .distantPast, "no saved-at")
+        },
+
+        TestCase("the in-memory draft store behaves like the file") { t in
+            let store = InMemoryWorkoutDraftStore()
+            t.expectEqual(try waitFor { try await store.load() }, nil, "empty")
+            let draft = WorkoutDraft(session: sampleSession(daysAgo: 0), savedAt: storeEpoch)
+            try waitFor { try await store.save(draft) }
+            let saved = try waitFor { try await store.load() }
+            t.expectEqual(saved, draft, "saved")
+            try waitFor { try await store.clear() }
+            t.expectEqual(try waitFor { try await store.load() }, nil, "cleared")
+        },
     ]
 )

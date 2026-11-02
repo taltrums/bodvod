@@ -33,6 +33,18 @@ public struct PlannedExercise: Identifiable, Sendable {
     public let estimatedMinutes: Double
 }
 
+/// Recovery at one instant: whole-body and joint fatigue, and one row per muscle.
+public struct RecoveryReading {
+    public let asOf: Date
+    public let fatigue: FatigueState
+    public let readouts: [MuscleReadout]
+
+    /// Joints under any stress worth showing, most stressed first.
+    public var joints: [(joint: Joint, stress: Double)] {
+        fatigue.jointsByStress.filter { $0.stress > 0.01 }
+    }
+}
+
 /// The root view state.
 ///
 /// This is the translation layer `ARCHITECTURE.md` calls for: the engine returns
@@ -139,6 +151,10 @@ public final class AppModel {
     /// which is also why `BodVodUI` does not depend on `BodVodStore`.
     public let store: any WorkoutStore
 
+    /// Where the workout in progress is kept between launches, so iOS quitting the
+    /// app mid-workout loses nothing. See ``WorkoutDraft``.
+    public let draftStore: any WorkoutDraftStore
+
     /// The workout in progress, if there is one.
     ///
     /// The same `WorkoutSession` type as history: a generated workout is sets with
@@ -151,17 +167,29 @@ public final class AppModel {
             if (oldValue == nil) != (activeSession == nil) {
                 remindersMayHaveChanged()
             }
+            draftChanged()
         }
+    }
+
+    /// The rest running between sets, if one is: when it ends and how long it was.
+    /// Held here rather than on the workout screen so it outlives the screen, and
+    /// the app, going away.
+    public private(set) var activeRest: RestPeriod? {
+        didSet { draftChanged() }
     }
 
     /// Gear you said is not there during this workout. Every swap after that leaves it
     /// out too, so you are not offered the dumbbells you just said you do not have.
     /// Only for this workout: your equipment in Settings stays as it is.
-    public private(set) var missingGear: Set<Equipment> = []
+    public private(set) var missingGear: Set<Equipment> = [] {
+        didSet { draftChanged() }
+    }
 
     /// Exercises swapped out of this workout, so asking for another stand-in offers
     /// something new instead of the one you just moved away from.
-    private var swappedOut: Set<String> = []
+    private var swappedOut: Set<String> = [] {
+        didSet { draftChanged() }
+    }
 
     /// Set when a save fails, so the UI can say so instead of pretending it worked.
     public private(set) var storeError: String?
@@ -242,7 +270,9 @@ public final class AppModel {
 
     /// How long the workout in progress lasted, when it is one that already happened
     /// and is being logged after the fact. `nil` for a workout happening now.
-    public private(set) var pastWorkoutMinutes: Int?
+    public private(set) var pastWorkoutMinutes: Int? {
+        didSet { draftChanged() }
+    }
 
     /// Whether the workout in progress is being logged after the fact.
     public var isLoggingPastWorkout: Bool { pastWorkoutMinutes != nil }
@@ -302,6 +332,7 @@ public final class AppModel {
 
     public init(
         store: any WorkoutStore = InMemoryWorkoutStore(),
+        draftStore: any WorkoutDraftStore = InMemoryWorkoutDraftStore(),
         profile: UserProfile = UserProfile(),
         asOf: Date = SampleData.reference,
         followsWallClock: Bool = false,
@@ -312,6 +343,7 @@ public final class AppModel {
         catalog = result.catalog
         catalogError = result.error
         self.store = store
+        self.draftStore = draftStore
         self.storageUnavailableReason = storageUnavailableReason
         self.followsWallClock = followsWallClock
         self.seedsSampleHistory = seedsSampleHistory
@@ -426,6 +458,96 @@ public final class AppModel {
         storeError = writeProblem
         hasLoaded = true
         await finishLoadingSchedule()
+
+        // A workout that was in progress when the app last went away. After the
+        // schedule, since picking it up decides whether today's reminders still apply.
+        await restoreDraft()
+    }
+
+    // MARK: The workout in progress, between launches
+
+    /// The write waiting to happen, so a run of taps becomes one write.
+    private var draftWrite: Task<Void, Never>?
+
+    /// Called whenever anything that belongs in the draft changes. A moment later the
+    /// draft is written, or removed when there is no workout any more.
+    private func draftChanged() {
+        draftWrite?.cancel()
+        draftWrite = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await self.writeDraft()
+        }
+    }
+
+    /// Write the draft now rather than in a moment. For the way out of the app, when
+    /// there may not be a moment.
+    public func flushDraft() async {
+        draftWrite?.cancel()
+        draftWrite = nil
+        await writeDraft()
+    }
+
+    private func writeDraft() async {
+        do {
+            if let session = activeSession {
+                try await draftStore.save(WorkoutDraft(
+                    session: session,
+                    pastWorkoutMinutes: pastWorkoutMinutes,
+                    missingGear: missingGear,
+                    swappedOut: swappedOut,
+                    rest: activeRest,
+                    savedAt: Date()
+                ))
+            } else {
+                try await draftStore.clear()
+            }
+        } catch {
+            // Not surfaced: the workout is still here and the next change tries
+            // again, and a banner about a file nobody asked for would read as the
+            // workout itself failing to save, which it has not.
+        }
+    }
+
+    /// Pick up the workout left in progress, if there is one. A draft that cannot
+    /// be read is dropped: it was never history, and left in place it would stand in
+    /// the way of every later one.
+    private func restoreDraft() async {
+        guard activeSession == nil else { return }
+        do {
+            guard let draft = try await draftStore.load() else { return }
+            activeSession = draft.session
+            pastWorkoutMinutes = draft.pastWorkoutMinutes
+            missingGear = draft.missingGear
+            swappedOut = draft.swappedOut
+            // A rest that ran out while the app was away is over.
+            activeRest = draft.rest.flatMap { $0.endsAt > Date() ? $0 : nil }
+        } catch {
+            try? await draftStore.clear()
+        }
+    }
+
+    // MARK: Rest
+
+    /// Start resting for `seconds`, from the real clock: this is the one thing on
+    /// screen that must run in real time, whatever the app's own clock says.
+    public func startRest(seconds: Int, note: String? = nil) {
+        activeRest = RestPeriod(
+            endsAt: Date().addingTimeInterval(TimeInterval(seconds)), seconds: seconds, note: note
+        )
+    }
+
+    /// Lengthen the rest running by `seconds`, or shorten it with a negative number.
+    /// Shortening it past now ends it.
+    public func adjustRest(by seconds: Int) {
+        guard var rest = activeRest else { return }
+        rest.endsAt = rest.endsAt.addingTimeInterval(TimeInterval(seconds))
+        rest.seconds = max(0, rest.seconds + seconds)
+        activeRest = rest
+    }
+
+    public func stopRest() {
+        activeRest = nil
     }
 
     /// Save the settings in use over saved ones that could not be read.
@@ -889,6 +1011,7 @@ public final class AppModel {
         guard !session.completedSets.isEmpty else {
             activeSession = nil
             pastWorkoutMinutes = nil
+            activeRest = nil
             forgetSwaps()
             return nil
         }
@@ -916,6 +1039,7 @@ public final class AppModel {
 
         activeSession = nil
         pastWorkoutMinutes = nil
+        activeRest = nil
         forgetSwaps()
         // The clock catches up first, so recovery and volume count the workout just
         // finished rather than treating it as still to come.
@@ -930,6 +1054,7 @@ public final class AppModel {
     public func cancelWorkout() {
         activeSession = nil
         pastWorkoutMinutes = nil
+        activeRest = nil
         forgetSwaps()
     }
 
@@ -1180,6 +1305,7 @@ public final class AppModel {
 
     /// Fold deferred writes into the main database. Called when the app backgrounds.
     public func flush() async {
+        await flushDraft()
         do {
             try await store.flush()
         } catch {
@@ -1250,6 +1376,7 @@ public final class AppModel {
             try await store.save(recovery: recovery)
             activeSession = nil
             pastWorkoutMinutes = nil
+            activeRest = nil
             forgetSwaps()
             // The store dropped the routines with everything else.
             templates = []
@@ -1389,11 +1516,28 @@ public final class AppModel {
             recentTraining: profile.recentTraining,
             outsideWorkouts: profile.outsideWorkouts(given: sessions)
         )
-        let weekly = VolumeAccounting.trailingWeek(
-            sessions: sessions, catalog: catalog, endingAt: asOf
-        )
+        readouts = muscleReadouts(for: fatigue, endingAt: asOf)
 
-        readouts = Muscle.displayOrdered.map { muscle in
+        plan = buildPlan()
+        focusSuggestion = WorkoutGenerator.suggestedFocus(
+            profile: planningProfile, history: sessions, catalog: catalog,
+            recovery: recovery, asOf: asOf
+        )
+        recalibrated = FatigueModel.recalibrate(
+            recovery, sessions: sessions, catalog: catalog
+        )
+        records = RecordDetector.records(
+            in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+        )
+    }
+
+    /// One row per muscle: its fatigue in `fatigue`, and its sets over the week
+    /// ending at `date` against its landmarks.
+    private func muscleReadouts(for fatigue: FatigueState, endingAt date: Date) -> [MuscleReadout] {
+        let weekly = VolumeAccounting.trailingWeek(
+            sessions: sessions, catalog: catalog, endingAt: date
+        )
+        return Muscle.displayOrdered.map { muscle in
             let landmarks = VolumeLandmarks.landmarks(
                 for: muscle, experience: profile.experience
             )
@@ -1408,17 +1552,24 @@ public final class AppModel {
                 isExcluded: profile.excludedMuscles.contains(muscle)
             )
         }
+    }
 
-        plan = buildPlan()
-        focusSuggestion = WorkoutGenerator.suggestedFocus(
-            profile: planningProfile, history: sessions, catalog: catalog,
-            recovery: recovery, asOf: asOf
+    /// Recovery as it stands now, or as it would read at a later `date` with nothing
+    /// new logged. For looking ahead on the Recovery screen: the app's own clock,
+    /// and so Today's plan and the date a workout is stamped with, stay where they
+    /// are.
+    public func recoveryReading(asOf date: Date? = nil) -> RecoveryReading {
+        guard let date, date > asOf else {
+            return RecoveryReading(asOf: asOf, fatigue: fatigue, readouts: readouts)
+        }
+        let state = FatigueModel.state(
+            at: date, sessions: sessions, catalog: catalog, recovery: recovery,
+            selfReportedMultiplier: profile.fatigueMultiplier(on: date),
+            recentTraining: profile.recentTraining,
+            outsideWorkouts: profile.outsideWorkouts(given: sessions)
         )
-        recalibrated = FatigueModel.recalibrate(
-            recovery, sessions: sessions, catalog: catalog
-        )
-        records = RecordDetector.records(
-            in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+        return RecoveryReading(
+            asOf: date, fatigue: state, readouts: muscleReadouts(for: state, endingAt: date)
         )
         // A workout logged, a rest day, a plan moved: any of them can change which
         // reminders should be waiting.
@@ -1509,7 +1660,7 @@ public final class AppModel {
 
     /// The joints carrying the most accumulated stress, worst first.
     public var joints: [(joint: Joint, stress: Double)] {
-        fatigue.jointsByStress.filter { $0.stress > 0.01 }
+        recoveryReading().joints
     }
 
     /// Records set most recently first. What the Today screen shows.

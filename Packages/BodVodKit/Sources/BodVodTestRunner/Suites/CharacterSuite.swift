@@ -129,5 +129,81 @@ let characterSuite = TestSuite(
             t.expectEqual(TrainingRank(level: 1.5), .s, "clamped above")
             t.expectEqual(TrainingRank(level: -1), .e, "clamped below")
         },
+
+        TestCase("secret ranks come only from holding S") { t in
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 90), .s)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 91), .sPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 182), .sPlusPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 365), .sPlusPlusPlus)
+            t.expectEqual(TrainingRank(level: 1, daysAtS: 2000), .sPlusPlusPlus, "S+++ is the last")
+            t.expectEqual(TrainingRank(level: 0.5, daysAtS: 400), .b, "only from S")
+            t.expectEqual(TrainingRank.sPlus.threshold, TrainingRank.s.threshold, "same level as S")
+        },
+
+        TestCase("a year and more of steady training reaches S+++, a long break starts over") { t in
+            let sessions = plan(weekdays: fourDays, weeks: 75)
+            let sDay = (0..<(75 * 7)).first { form(sessions, on: $0).rank == .s } ?? 0
+            t.expect(sDay > 90, "S takes months: day \(sDay)")
+            t.expectEqual(form(sessions, on: sDay + 89).rank, .s, "3 months at S is not quite enough")
+            t.expectEqual(form(sessions, on: sDay + 90).rank, .sPlus, "S+")
+            t.expectEqual(form(sessions, on: sDay + 181).rank, .sPlusPlus, "S++")
+            t.expectEqual(form(sessions, on: sDay + 364).rank, .sPlusPlusPlus, "S+++")
+
+            let stopped = plan(weekdays: fourDays, weeks: 50)
+            let atStop = form(stopped, on: 50 * 7 - 1)
+            t.expectEqual(atStop.rank, .sPlusPlus, "S++ when training stops")
+            let afterBreak = form(stopped, on: 58 * 7 - 1)
+            t.expectEqual(afterBreak.daysAtS, 0, "two months off drops below S")
+            t.expect(afterBreak.rank < .s, "and the secret rank with it")
+        },
+        TestCase("coins: 1 a workout day, 1 more with a record, 2 for a full week") { t in
+            // Day 0 is a Sunday, so days 1 to 7 are one Monday-to-Sunday week.
+            var calendar = utc
+            calendar.firstWeekday = 2
+            calendar.minimumDaysInFirstWeek = 4
+            let sessions = [2, 3, 5, 7].map { workout(on: $0) }
+            let record = sessions[1].id
+            let tally = CoinRules.tally(
+                sessions: sessions, recordSessions: [record], daysPerWeek: 4,
+                asOf: day(8), calendar: calendar
+            )
+            t.expectEqual(tally.workoutDays, 4, "workout days")
+            t.expectEqual(tally.recordDays, 1, "record days")
+            t.expectEqual(tally.fullWeeks, 1, "full weeks")
+            t.expectEqual(tally.earned, 4 + 1 + 2, "earned")
+
+            let short = CoinRules.tally(
+                sessions: Array(sessions.prefix(3)), recordSessions: [], daysPerWeek: 4,
+                asOf: day(8), calendar: calendar
+            )
+            t.expectEqual(short.fullWeeks, 0, "3 of 4 planned days is not a full week")
+        },
+
+        TestCase("coins count days, not workouts, and skip warm-ups and the future") { t in
+            let twice = [workout(on: 1), workout(on: 1)]
+            t.expectEqual(
+                CoinRules.tally(
+                    sessions: twice, recordSessions: [], daysPerWeek: 7, asOf: day(1), calendar: utc
+                ).workoutDays,
+                1,
+                "two workouts in a day"
+            )
+            let warmUps = [workout(on: 1, kind: .warmup)]
+            t.expectEqual(
+                CoinRules.tally(
+                    sessions: warmUps, recordSessions: [], daysPerWeek: 3, asOf: day(2), calendar: utc
+                ),
+                .zero,
+                "warm-ups only"
+            )
+            let future = [workout(on: 5)]
+            t.expectEqual(
+                CoinRules.tally(
+                    sessions: future, recordSessions: [], daysPerWeek: 3, asOf: day(2), calendar: utc
+                ),
+                .zero,
+                "after today"
+            )
+        },
     ]
 )

@@ -467,5 +467,40 @@ let recordsSuite = TestSuite(
             )
             t.note("\(records.count) records across the block")
         },
+        TestCase("the sessions that beat a record match what the finish screen celebrates") { t in
+            let first = recSession("rec-bench", [(8, 80, .working)], at: recDaysAgo(9))
+            let same = recSession("rec-bench", [(8, 80, .working)], at: recDaysAgo(6))
+            let better = recSession("rec-bench", [(8, 85, .working)], at: recDaysAgo(3))
+            let newLift = recSession("rec-db-curl", [(10, 14, .working)], at: recDaysAgo(1))
+            let history = [newLift, better, same, first]
+            let found = RecordDetector.sessionsWithCelebratedRecords(
+                in: history, catalog: recCatalog
+            )
+            t.expectEqual(found, [better.id], "only the heavier bench session")
+
+            for session in history {
+                let known = RecordDetector.exercisesWithHistory(
+                    in: history, before: session.startedAt, excluding: session.id
+                )
+                let celebrated = RecordDetector.newRecords(
+                    in: session, history: history, catalog: recCatalog
+                ).filter { known.contains($0.exerciseID) }
+                t.expectEqual(
+                    found.contains(session.id), !celebrated.isEmpty,
+                    "agrees with newRecords for each session"
+                )
+            }
+        },
+
+        TestCase("a later, weaker session at the same weight beats nothing") { t in
+            let first = recSession("rec-bench", [(8, 100, .working)], at: recDaysAgo(5))
+            let weaker = recSession(
+                "rec-bench", [(6, 100, .working), (7, 100, .working)], at: recDaysAgo(2)
+            )
+            let found = RecordDetector.sessionsWithCelebratedRecords(
+                in: [first, weaker], catalog: recCatalog
+            )
+            t.expect(found.isEmpty, "7 after 6 the same day is still short of 8")
+        },
     ]
 )

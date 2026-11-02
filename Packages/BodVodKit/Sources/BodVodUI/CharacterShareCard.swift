@@ -8,15 +8,16 @@ import SwiftUI
 // or anywhere else only when you pick it. It shows no weights and no body details.
 
 extension TrainingForm {
-    /// How far through the current rank, 0...1.
+    /// How far through the current rank, 0...1. Full at a secret rank.
     var rankProgress: Double {
-        let span = 1 / Double(TrainingRank.allCases.count)
+        guard !rank.isSecret else { return 1 }
+        let span = 1 / Double(TrainingRank.byLevel.count)
         return min(1, max(0, (level - rank.threshold) / span))
     }
 
-    /// The rank after this one, or nil at S.
+    /// The rank after this one, or nil from S up, so the secret ranks stay secret.
     var nextRank: TrainingRank? {
-        TrainingRank(rawValue: rank.rawValue + 1)
+        rank < .s ? TrainingRank(rawValue: rank.rawValue + 1) : nil
     }
 }
 
@@ -122,7 +123,7 @@ struct CharacterShareCard: View {
             .frame(width: 220, height: 6)
             Text(
                 form.nextRank.map { "\(Int((form.rankProgress * 100).rounded()))% of the way to rank \($0.letter)" }
-                    ?? "Top rank"
+                    ?? (form.rank.isSecret ? "Secret rank" : "Top rank")
             )
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(inkSecondary)

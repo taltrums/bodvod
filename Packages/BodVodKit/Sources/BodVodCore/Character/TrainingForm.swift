@@ -16,6 +16,20 @@ public struct TrainingForm: Equatable, Sendable {
     public let recentWorkouts: Double
     /// Workout days the plan asks for in four weeks.
     public let recentTarget: Int
+    /// Days in a row, up to today, the level has stayed at rank S. Holding it long
+    /// enough reaches the secret ranks.
+    public let daysAtS: Int
+
+    public init(
+        level: Double, levelAWeekAgo: Double, recentWorkouts: Double, recentTarget: Int,
+        daysAtS: Int = 0
+    ) {
+        self.level = level
+        self.levelAWeekAgo = levelAWeekAgo
+        self.recentWorkouts = recentWorkouts
+        self.recentTarget = recentTarget
+        self.daysAtS = daysAtS
+    }
 
     public enum Trend: Equatable, Sendable {
         case growing, steady, easingOff
@@ -28,7 +42,7 @@ public struct TrainingForm: Equatable, Sendable {
         return .steady
     }
 
-    public var rank: TrainingRank { TrainingRank(level: level) }
+    public var rank: TrainingRank { TrainingRank(level: level, daysAtS: daysAtS) }
 
     /// The start: nothing logged yet.
     public static let start = TrainingForm(
@@ -36,15 +50,43 @@ public struct TrainingForm: Equatable, Sendable {
     )
 }
 
-/// The rank shown next to the character, from E up to S.
+/// The rank shown next to the character, from E up to S, then three secret ranks
+/// for keeping S: S+ after 3 months, S++ after 6 and S+++ after a year. The level
+/// tops out at S, so only time held there reaches them, and dropping below S starts
+/// that count again.
 public enum TrainingRank: Int, CaseIterable, Comparable, Sendable {
     case e, d, c, b, a, s
+    case sPlus, sPlusPlus, sPlusPlusPlus
+
+    /// The ranks the level itself reaches, which split it evenly.
+    public static let byLevel: [TrainingRank] = [.e, .d, .c, .b, .a, .s]
 
     public init(level: Double) {
         let clamped = min(max(level, 0), 1)
-        let index = min(Int(clamped * Double(Self.allCases.count)), Self.allCases.count - 1)
-        self = Self(rawValue: index) ?? .e
+        let count = Self.byLevel.count
+        self = Self.byLevel[min(Int(clamped * Double(count)), count - 1)]
     }
+
+    /// Rank S becomes a secret rank once it has been held long enough.
+    public init(level: Double, daysAtS: Int) {
+        self.init(level: level)
+        guard self == .s else { return }
+        if let secret = [Self.sPlusPlusPlus, .sPlusPlus, .sPlus].first(where: { daysAtS >= $0.daysAtS }) {
+            self = secret
+        }
+    }
+
+    /// Days at S a secret rank needs, 0 for the others.
+    public var daysAtS: Int {
+        switch self {
+        case .sPlus: 91
+        case .sPlusPlus: 182
+        case .sPlusPlusPlus: 365
+        default: 0
+        }
+    }
+
+    public var isSecret: Bool { self > .s }
 
     public var letter: String {
         switch self {
@@ -54,12 +96,15 @@ public enum TrainingRank: Int, CaseIterable, Comparable, Sendable {
         case .b: "B"
         case .a: "A"
         case .s: "S"
+        case .sPlus: "S+"
+        case .sPlusPlus: "S++"
+        case .sPlusPlusPlus: "S+++"
         }
     }
 
-    /// The level this rank starts at.
+    /// The level this rank starts at. The secret ranks share S's.
     public var threshold: Double {
-        Double(rawValue) / Double(Self.allCases.count)
+        Double(min(self, .s).rawValue) / Double(Self.byLevel.count)
     }
 
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
@@ -112,6 +157,7 @@ public enum TrainingFormModel {
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: today) ?? today
         var level = 0.0
         var levelAWeekAgo = 0.0
+        var daysAtS = 0
         var window = 0.0
         var days: [Date] = []
         var day = first
@@ -127,6 +173,7 @@ public enum TrainingFormModel {
             } else {
                 level = max(goal, level - dailyFall)
             }
+            daysAtS = TrainingRank(level: level) == .s ? daysAtS + 1 : 0
             if day <= weekAgo {
                 levelAWeekAgo = level
             }
@@ -138,7 +185,8 @@ public enum TrainingFormModel {
             level: level,
             levelAWeekAgo: levelAWeekAgo,
             recentWorkouts: window,
-            recentTarget: target
+            recentTarget: target,
+            daysAtS: daysAtS
         )
     }
 }

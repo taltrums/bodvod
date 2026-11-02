@@ -108,6 +108,8 @@ struct CharacterFigure: View {
     @Environment(\.colorScheme) private var scheme
     let character: TrainingCharacter
     let level: Double
+    /// A flex, partway in or held. At rest when nil.
+    var flex: CharacterFlex?
 
     var body: some View {
         let t = min(max(level, 0), 1)
@@ -115,9 +117,10 @@ struct CharacterFigure: View {
         let fill = Theme.accentBright.resolve(scheme)
         let trim = Theme.surfaceRaised.resolve(scheme)
         let character = character
+        let flex = flex
         return Canvas { context, size in
             context.scaleBy(x: size.width / FigurePainter.width, y: size.height / FigurePainter.height)
-            let painter = FigurePainter(context: context)
+            let painter = FigurePainter(context: context, flex: flex)
             switch character {
             case .kai:
                 painter.human(t, isMira: false, body: fill, trim: trim, glow: glow)
@@ -142,12 +145,41 @@ struct CharacterFigure: View {
     }
 }
 
+/// How far into a flex the character is.
+struct CharacterFlex: Equatable, Sendable {
+    let pose: FlexPose
+    /// 0 at rest, 1 fully into the pose.
+    var amount: Double
+    /// How hard the flexed muscles squeeze, 0...1, while the pose holds.
+    var squeeze: Double
+
+    /// Fully posed and squeezing, for a still picture.
+    static func held(_ pose: FlexPose) -> CharacterFlex {
+        CharacterFlex(pose: pose, amount: 1, squeeze: 1)
+    }
+}
+
 /// Draws in a 100 × 140 box, feet at the bottom.
 private struct FigurePainter {
     static let width: CGFloat = 100
     static let height: CGFloat = 140
 
     let context: GraphicsContext
+    var flex: CharacterFlex?
+
+    /// How far into the pose, 0 when not flexing.
+    private var posed: Double { flex.map { Self.ease($0.amount) } ?? 0 }
+
+    /// How strongly `pose` is flexing right now, 0 unless it is the pose.
+    private func squeeze(_ pose: FlexPose) -> Double {
+        guard let flex, flex.pose == pose else { return 0 }
+        return Self.ease(flex.amount) * flex.squeeze
+    }
+
+    private static func ease(_ x: Double) -> Double {
+        let x = min(max(x, 0), 1)
+        return x * x * (3 - 2 * x)
+    }
 
     // MARK: Shapes
 
@@ -201,16 +233,16 @@ private struct FigurePainter {
     /// The sizes of a standing figure at one level. Broad fills out more through the
     /// shoulders and arms; lean stays slimmer and gets steadier.
     struct Build {
-        let shoulder: Double
-        let waist: Double
-        let hip: Double
-        let upperArm: Double
-        let forearm: Double
-        let thigh: Double
-        let shin: Double
-        let neck: Double
-        let deltoidX: Double
-        let deltoidY: Double
+        var shoulder: Double
+        var waist: Double
+        var hip: Double
+        var upperArm: Double
+        var forearm: Double
+        var thigh: Double
+        var shin: Double
+        var neck: Double
+        var deltoidX: Double
+        var deltoidY: Double
 
         init(_ t: Double, lean: Bool) {
             let lerp = FigurePainter.lerp
@@ -244,10 +276,19 @@ private struct FigurePainter {
     ) {
         let lerp = Self.lerp
         let p = Self.point
-        let build = build ?? Build(t, lean: isMira)
+        var build = build ?? Build(t, lean: isMira)
+        // The flexed muscles fill out while they squeeze.
+        build.shoulder += 3 * squeeze(.back)
+        build.upperArm += 3 * squeeze(.arms)
+        build.forearm += 1 * squeeze(.arms)
+        build.deltoidX += 2.5 * squeeze(.shoulders)
+        build.deltoidY += 2 * squeeze(.shoulders)
+        build.thigh += 3 * squeeze(.legs)
+        build.shin += 1 * squeeze(.legs)
         if drawsAura {
             aura(50, 72, radius: lerp(40, 62, t), glow, opacity: lerp(0.15, 0.55, t))
         }
+        highlight(build, glow)
         behind(build)
 
         let shoulder = build.shoulder
@@ -280,14 +321,21 @@ private struct FigurePainter {
         }
         ellipse(50, 21, lerp(9, 9.3, t), 10, body)
 
+        if squeeze(.chest) > 0 {
+            for side in [-1.0, 1.0] {
+                let size = squeeze(.chest)
+                ellipse(50 + side * 5.5, 46, 5 + 2 * size, 3.5 + 1.5 * size, glow, opacity: 0.35 * size)
+            }
+        }
+
         for side in [-1.0, 1.0] {
             let shoulderX = 50 + side * (shoulder - 1.5)
-            let elbowX = 50 + side * (shoulder + lerp(2.5, 4, t))
-            let handX = 50 + side * (shoulder + lerp(2, 3, t))
+            let (elbow, hand) = arm(side: side, build: build, t)
             ellipse(shoulderX, 40, build.deltoidX, build.deltoidY, body)
-            capsule(shoulderX, 41, elbowX, 58, width: build.upperArm, body)
-            capsule(elbowX, 58, handX, 75, width: build.forearm, body)
-            ellipse(handX, 78, lerp(3, 3.4, t), lerp(3.4, 3.8, t), body)
+            capsule(shoulderX, 41, elbow.x, elbow.y, width: build.upperArm, body)
+            capsule(elbow.x, elbow.y, hand.x, hand.y, width: build.forearm, body)
+            let fist = Self.beyond(hand, from: elbow, by: 3)
+            ellipse(fist.x, fist.y, lerp(3, 3.4, t), lerp(3.4, 3.8, t), body)
         }
 
         shape(trim) { path in
@@ -308,11 +356,95 @@ private struct FigurePainter {
             }
         }
 
+        if squeeze(.core) > 0 {
+            for row in 0..<3 {
+                for side in [-1.0, 1.0] {
+                    let y = 52 + Double(row) * 5
+                    ellipse(50 + side * 2.6, y, 2, 1.8, glow, opacity: 0.5 * squeeze(.core))
+                }
+            }
+        }
+
         front(build)
 
         // The eyes glow a little brighter as it grows.
         for side in [-1.0, 1.0] {
             ellipse(50 + side * 3.6, 21, 1.5, lerp(1.2, 1.6, t), eyes, opacity: lerp(0.6, 1, t))
+        }
+    }
+
+    /// Where the elbow and the hand are: at rest by the sides, moving into the
+    /// flex's pose as it comes in.
+    private func arm(side: Double, build: Build, _ t: Double) -> (elbow: CGPoint, hand: CGPoint) {
+        let lerp = Self.lerp
+        let s = build.shoulder
+        let restElbow = (x: 50 + side * (s + lerp(2.5, 4, t)), y: 58.0)
+        let restHand = (x: 50 + side * (s + lerp(2, 3, t)), y: 75.0)
+        guard let flex else {
+            return (Self.point(restElbow.x, restElbow.y), Self.point(restHand.x, restHand.y))
+        }
+        let elbow: (x: Double, y: Double)
+        let hand: (x: Double, y: Double)
+        switch flex.pose {
+        case .arms:
+            // Both arms up, fists by the head.
+            elbow = (50 + side * (s + 12), 36)
+            hand = (50 + side * (s + 10), 20)
+        case .chest:
+            // Hands together in front, squeezing the chest.
+            elbow = (50 + side * (s + 3), 60)
+            hand = (50 + side * 6, 66)
+        case .back, .legs:
+            // Fists on the hips, elbows wide.
+            elbow = (50 + side * (s + 11), 55)
+            hand = (50 + side * (build.waist + 3), 66)
+        case .shoulders:
+            // Arms up and out.
+            elbow = (50 + side * (s + 9), 25)
+            hand = (50 + side * (s + 15), 9)
+        case .core:
+            // Hands behind the head.
+            elbow = (50 + side * (s + 9), 17)
+            hand = (50 + side * 7, 12)
+        }
+        let a = posed
+        return (
+            Self.point(lerp(restElbow.x, elbow.x, a), lerp(restElbow.y, elbow.y, a)),
+            Self.point(lerp(restHand.x, hand.x, a), lerp(restHand.y, hand.y, a))
+        )
+    }
+
+    /// A point `distance` on from `end`, carrying on the line from `start`.
+    private static func beyond(_ end: CGPoint, from start: CGPoint, by distance: Double) -> CGPoint {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let length = max(0.001, (dx * dx + dy * dy).squareRoot())
+        return CGPoint(x: end.x + dx / length * distance, y: end.y + dy / length * distance)
+    }
+
+    /// A soft glow behind the part that is flexing.
+    private func highlight(_ build: Build, _ glow: Color) {
+        guard let flex else { return }
+        let size = squeeze(flex.pose)
+        guard size > 0 else { return }
+        let opacity = 0.5 * size
+        switch flex.pose {
+        case .arms:
+            for side in [-1.0, 1.0] {
+                aura(50 + side * (build.shoulder + 11), 30, radius: 16, glow, opacity: opacity)
+            }
+        case .chest:
+            aura(50, 47, radius: 20, glow, opacity: opacity)
+        case .back:
+            aura(50, 52, radius: 30, glow, opacity: opacity)
+        case .shoulders:
+            for side in [-1.0, 1.0] {
+                aura(50 + side * build.shoulder, 38, radius: 14, glow, opacity: opacity)
+            }
+        case .legs:
+            aura(50, 102, radius: 26, glow, opacity: opacity)
+        case .core:
+            aura(50, 58, radius: 18, glow, opacity: opacity)
         }
     }
 
@@ -387,7 +519,7 @@ private struct FigurePainter {
             front: { build in
                 bolt(at: 50, 50, size: lerp(5, 8, t), Self.voltSpark)
                 guard t > 0.5 else { return }
-                let shown = (t - 0.5) * 2
+                let shown = (t - 0.5) * 2 * (1 - posed)
                 for side in [-1.0, 1.0] {
                     let x = 50 + side * (build.shoulder + 3)
                     var path = Path()
@@ -554,8 +686,13 @@ private struct FigurePainter {
 
         for side in [-1.0, 1.0] {
             let shoulder = p(50 + side * 26, 104)
-            let hand = p(50 + side * lerp(33, 38, t), lerp(110, 96, t))
-            capsule(shoulder.x, shoulder.y, hand.x, hand.y, width: lerp(5, 8, t) * scale, Self.emberFlame)
+            // A flex of any kind raises both arms.
+            let hand = p(
+                50 + side * lerp(lerp(33, 38, t), 32, posed),
+                lerp(lerp(110, 96, t), 76, posed)
+            )
+            let width = lerp(5, 8, t) * scale * (1 + 0.4 * (flex.map { $0.squeeze * posed } ?? 0))
+            capsule(shoulder.x, shoulder.y, hand.x, hand.y, width: width, Self.emberFlame)
             let foot = p(50 + side * 12, 127)
             ellipse(foot.x, foot.y, 7 * scale, 3.5 * scale, Self.emberFlame)
             let eye = p(50 + side * 7, 102)
@@ -602,10 +739,17 @@ private struct FigurePainter {
         for side in [-1.0, 1.0] {
             let reach = lerp(34, 40, t)
             let shoulder = p(50 + side * 27, 96)
-            let wrist = p(50 + side * reach, 114)
-            capsule(shoulder.x, shoulder.y, wrist.x, wrist.y, width: lerp(8, 12, t) * scale, Self.pebbleStone)
-            let fist = p(50 + side * reach, 117)
-            ellipse(fist.x, fist.y, lerp(5, 8, t) * scale, lerp(5, 7, t) * scale, Self.pebbleStone)
+            // A flex of any kind raises both fists.
+            let wrist = p(50 + side * lerp(reach, 36, posed), lerp(114, 76, posed))
+            let bulk = 1 + 0.35 * (flex.map { $0.squeeze * posed } ?? 0)
+            capsule(
+                shoulder.x, shoulder.y, wrist.x, wrist.y,
+                width: lerp(8, 12, t) * scale * bulk, Self.pebbleStone
+            )
+            let rest = p(50 + side * reach, 117)
+            let raised = Self.beyond(wrist, from: shoulder, by: 3 * scale)
+            let fist = CGPoint(x: lerp(rest.x, raised.x, posed), y: lerp(rest.y, raised.y, posed))
+            ellipse(fist.x, fist.y, lerp(5, 8, t) * scale * bulk, lerp(5, 7, t) * scale * bulk, Self.pebbleStone)
             let foot = p(50 + side * 13, 128)
             ellipse(foot.x, foot.y, 9 * scale, 4 * scale, Self.pebbleStone)
             let eye = p(50 + side * 9, 94)
@@ -1092,5 +1236,103 @@ struct TrainingCharacterSettings: View {
             TrainingCharacterPicker(level: form.level, coins: model.coins)
             TrainingCharacterExplainer()
         }
+    }
+}
+
+// MARK: - Flex
+
+/// The flex after a workout, over time: a pause, the move into the pose, then a
+/// few squeezes, ending on a held squeeze.
+enum FlexAnimation {
+    static let delay = 0.5
+    static let rise = 0.6
+    /// Ends at the top of a squeeze, so the last frame is the held flex.
+    static let squeezes = 2.5
+    static let squeezeLength = 0.7
+
+    static var duration: Double { delay + rise + squeezes * squeezeLength }
+
+    static func flex(_ pose: FlexPose, after elapsed: Double) -> CharacterFlex {
+        let amount = min(max((elapsed - delay) / rise, 0), 1)
+        let holding = min(elapsed - delay - rise, squeezes * squeezeLength)
+        let squeeze = holding > 0 ? 0.5 - 0.5 * cos(2 * Double.pi * holding / squeezeLength) : 0
+        return CharacterFlex(pose: pose, amount: amount, squeeze: squeeze)
+    }
+}
+
+/// The character flexing what a workout trained, on the screen after saving it.
+/// Tapping it plays the flex again.
+struct CharacterFlexCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
+    let pose: FlexPose
+    let level: Double
+
+    @State private var start: Date?
+    @State private var isSettled = false
+    /// Bumped as the pose lands, for a light haptic.
+    @State private var landings = 0
+
+    private var character: TrainingCharacter { TrainingCharacter(stored: stored) }
+
+    var body: some View {
+        Button(action: play) {
+            HStack(alignment: .center, spacing: 16) {
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isSettled)) { context in
+                    CharacterFigure(character: character, level: level, flex: flex(at: context.date))
+                }
+                .frame(width: 96, height: 134)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(pose.title) day")
+                        .font(Theme.title)
+                        .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    Text("\(character.name) flexes the part you trained most.")
+                        .font(Theme.body)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !reduceMotion {
+                        Label("Tap to play again", systemImage: "arrow.counterclockwise")
+                            .font(.caption)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(reduceMotion)
+        .card()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(character.name) flexes. \(pose.title) day.")
+        .sensoryFeedback(.impact(weight: .light), trigger: landings)
+        .onAppear {
+            if start == nil { play() }
+        }
+        .task(id: start) {
+            guard start != nil else { return }
+            try? await Task.sleep(for: .seconds(FlexAnimation.delay + FlexAnimation.rise))
+            guard !Task.isCancelled else { return }
+            landings += 1
+            try? await Task.sleep(for: .seconds(FlexAnimation.squeezes * FlexAnimation.squeezeLength))
+            guard !Task.isCancelled else { return }
+            isSettled = true
+        }
+    }
+
+    private func flex(at date: Date) -> CharacterFlex {
+        guard !isSettled else { return .held(pose) }
+        guard let start else { return CharacterFlex(pose: pose, amount: 0, squeeze: 0) }
+        return FlexAnimation.flex(pose, after: date.timeIntervalSince(start))
+    }
+
+    private func play() {
+        guard !reduceMotion else {
+            isSettled = true
+            return
+        }
+        isSettled = false
+        start = .now
     }
 }

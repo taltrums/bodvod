@@ -250,7 +250,10 @@ workout survives iOS quitting the app. It holds one `WorkoutDraft`: the `session
 it stands (prescribed sets with `isCompleted: false`, logged ones with their
 `completedAt`), `pastWorkoutMinutes` when it is a past workout being written down,
 the `missingGear` and `swappedOut` lists from swaps in this workout, the `rest`
-running (`endsAt`, `seconds`, `note`) and `savedAt`. The same encoder settings as the
+running (`endsAt`, `seconds`, `note`, and `entryID`, the exercise whose set started
+it), `leftAt` while a workout left more than six hours is waiting for "Still going?"
+to be answered, and `savedAt`. A draft whose session is already in history is
+deleted at launch rather than put back. The same encoder settings as the
 export container, and the same leniency on the way in: unknown gear is skipped, and
 a file that cannot be decoded is deleted rather than half-read. Never exported, never
 backed up: it is not history until the workout is saved.

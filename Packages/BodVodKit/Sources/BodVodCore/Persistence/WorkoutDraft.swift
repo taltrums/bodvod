@@ -12,21 +12,25 @@ import Foundation
 // change, nothing for records, recovery or exports to filter out, and a draft that
 // cannot be read can never stop the log from loading.
 
-/// A rest between sets: when it ends, how long it was in all, and why it was longer
-/// than planned when it was.
+/// A rest between sets: when it ends, how long it was in all, which exercise's set
+/// started it, and why it was longer than planned when it was.
 public struct RestPeriod: Codable, Sendable, Equatable {
     public var endsAt: Date
     public var seconds: Int
     public var note: String?
+    /// The exercise whose set started it, so the timer sits in that exercise's card.
+    /// `nil` in a draft written before rests were tied to an exercise.
+    public var entryID: UUID?
 
-    public init(endsAt: Date, seconds: Int, note: String? = nil) {
+    public init(endsAt: Date, seconds: Int, note: String? = nil, entryID: UUID? = nil) {
         self.endsAt = endsAt
         self.seconds = max(0, seconds)
         self.note = note
+        self.entryID = entryID
     }
 
     private enum CodingKeys: String, CodingKey {
-        case endsAt, seconds, note
+        case endsAt, seconds, note, entryID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -34,7 +38,8 @@ public struct RestPeriod: Codable, Sendable, Equatable {
         self.init(
             endsAt: try container.decode(Date.self, forKey: .endsAt),
             seconds: try container.decodeIfPresent(Int.self, forKey: .seconds) ?? 0,
-            note: try container.decodeIfPresent(String.self, forKey: .note)
+            note: try container.decodeIfPresent(String.self, forKey: .note),
+            entryID: try container.decodeIfPresent(UUID.self, forKey: .entryID)
         )
     }
 
@@ -43,6 +48,7 @@ public struct RestPeriod: Codable, Sendable, Equatable {
         try container.encode(endsAt, forKey: .endsAt)
         try container.encode(seconds, forKey: .seconds)
         try container.encodeIfPresent(note, forKey: .note)
+        try container.encodeIfPresent(entryID, forKey: .entryID)
     }
 }
 
@@ -60,6 +66,10 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
     public var swappedOut: Set<String>
     /// The rest that was running, if one was.
     public var rest: RestPeriod?
+    /// Set when the workout was left longer than ``longBreak`` and you have not yet
+    /// said whether you are carrying on. Kept, so the question is still there if the
+    /// app closes again before it is answered.
+    public var leftAt: Date?
     /// When this was written.
     public var savedAt: Date
 
@@ -69,6 +79,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
         missingGear: Set<Equipment> = [],
         swappedOut: Set<String> = [],
         rest: RestPeriod? = nil,
+        leftAt: Date? = nil,
         savedAt: Date
     ) {
         self.session = session
@@ -76,11 +87,12 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
         self.missingGear = missingGear
         self.swappedOut = swappedOut
         self.rest = rest
+        self.leftAt = leftAt
         self.savedAt = savedAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case session, pastWorkoutMinutes, missingGear, swappedOut, rest, savedAt
+        case session, pastWorkoutMinutes, missingGear, swappedOut, rest, leftAt, savedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -93,6 +105,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
             missingGear: Set(gear.compactMap(Equipment.init(rawValue:))),
             swappedOut: Set(try container.decodeIfPresent([String].self, forKey: .swappedOut) ?? []),
             rest: try container.decodeIfPresent(RestPeriod.self, forKey: .rest),
+            leftAt: try container.decodeIfPresent(Date.self, forKey: .leftAt),
             savedAt: try container.decodeIfPresent(Date.self, forKey: .savedAt) ?? .distantPast
         )
     }
@@ -108,7 +121,77 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
             try container.encode(swappedOut.sorted(), forKey: .swappedOut)
         }
         try container.encodeIfPresent(rest, forKey: .rest)
+        try container.encodeIfPresent(leftAt, forKey: .leftAt)
         try container.encode(savedAt, forKey: .savedAt)
+    }
+}
+
+extension WorkoutDraft {
+    /// How long a workout can sit untouched before coming back to it asks whether you
+    /// are still going.
+    ///
+    /// Long enough for a rest, a phone call, or a drive between gyms; a night's sleep
+    /// is longer. It only asks. A workout is never ended for you, but finishing one
+    /// left since yesterday would make it last all night, so saving it as it stood
+    /// when you left is offered too.
+    public static let longBreak: TimeInterval = 6 * 3600
+
+    /// This draft as it should come back at `now`, or `nil` when there is nothing to
+    /// put back.
+    ///
+    /// Always put back as it was, every set logged in it included, however long ago
+    /// it was left, unless it is already in `history`: then it was finished and only
+    /// clearing the draft did not happen, so it is not put back to be finished twice.
+    /// A rest that ran out meanwhile, or whose exercise is gone, is dropped. Left
+    /// longer than ``longBreak`` it comes back with ``leftAt`` set, so you are asked
+    /// whether you are carrying on. A clock that has gone backwards counts as no time.
+    public func restored(history: [WorkoutSession], now: Date) -> WorkoutDraft? {
+        if history.contains(where: { $0.id == session.id }) { return nil }
+        var restored = self
+        if let rest {
+            let entryGone = rest.entryID.map { id in
+                !session.entries.contains { $0.id == id }
+            } ?? false
+            if rest.endsAt <= now || entryGone { restored.rest = nil }
+        }
+        if restored.leftAt == nil, now.timeIntervalSince(savedAt) >= Self.longBreak {
+            restored.leftAt = savedAt
+        }
+        return restored
+    }
+
+    /// When a workout saved without being finished can be said to have ended: a past
+    /// workout after its stated length, otherwise when its last set was logged, or
+    /// when it was left if nothing was. Never before it started.
+    public var endedAt: Date {
+        if let minutes = pastWorkoutMinutes {
+            return session.startedAt.addingTimeInterval(TimeInterval(minutes * 60))
+        }
+        let lastSet = session.entries
+            .flatMap(\.sets)
+            .filter(\.isCompleted)
+            .compactMap(\.completedAt)
+            .max()
+        return max(lastSet ?? leftAt ?? savedAt, session.startedAt)
+    }
+}
+
+extension WorkoutSession {
+    /// This workout as it goes into history: ended at `endedAt`, with only the sets
+    /// that were done.
+    ///
+    /// Prescribed but never logged sets are dropped: kept, they would leave
+    /// uncompleted sets in history, and every engine accessor filters on
+    /// `isCompleted` anyway, so they would be invisible dead weight.
+    public func finished(at endedAt: Date, sessionRPE: Double? = nil) -> WorkoutSession {
+        var session = self
+        session.endedAt = endedAt
+        session.sessionRPE = sessionRPE
+        for index in session.entries.indices {
+            session.entries[index].sets.removeAll { !$0.isCompleted }
+        }
+        session.entries.removeAll { $0.sets.isEmpty }
+        return session
     }
 }
 

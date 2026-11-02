@@ -60,14 +60,13 @@ public struct ActiveWorkoutView: View {
                     if let supersetCue {
                         supersetCueCard(supersetCue)
                     }
-                    // The rest lives in the model, so a workout brought back after iOS
-                    // quit the app picks up a rest still running.
-                    if let rest = model.activeRest {
-                        RestTimer(
-                            endsAt: rest.endsAt, total: TimeInterval(rest.seconds), note: rest.note,
-                            onAdjust: { adjustRest(by: $0) },
-                            onDismiss: { stopRest() }
-                        )
+                    if let leftAt = model.leftAt {
+                        stillGoingCard(session, leftAt: leftAt)
+                    }
+                    // A rest from before rests belonged to an exercise has no card to
+                    // sit in, so it stays up here.
+                    if let rest = model.activeRest, rest.entryID == nil {
+                        restTimer(rest)
                     }
                     ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
                         entryCard(
@@ -398,6 +397,14 @@ public struct ActiveWorkoutView: View {
                 )
             }
 
+            // The rest after a set sits under this exercise's sets, beside the next one
+            // to do, rather than at the top of a screen that has scrolled away. The
+            // rest lives in the model, so a workout brought back after iOS quit the
+            // app picks up a rest still running.
+            if let rest = model.activeRest, rest.entryID == entry.id {
+                restTimer(rest)
+            }
+
             // How to load the bar for the next set to do, so there is no maths
             // between sets.
             if let exercise,
@@ -652,7 +659,10 @@ public struct ActiveWorkoutView: View {
 
         if record.kind == .warmup {
             supersetCue = nil
-            startRest(seconds: WarmUp.restSeconds, note: "A warm-up set: a short rest.", next: nextUp(after: entry))
+            startRest(
+                after: entry.id, seconds: WarmUp.restSeconds,
+                note: "A warm-up set: a short rest.", next: nextUp(after: entry)
+            )
             return
         }
 
@@ -670,6 +680,7 @@ public struct ActiveWorkoutView: View {
             targetRIR: model.todaysTargetRIR
         )
         startRest(
+            after: entry.id,
             seconds: seconds,
             note: seconds > prescribed
                 ? "Longer than planned: that set was closer to failure than your target."
@@ -771,8 +782,17 @@ public struct ActiveWorkoutView: View {
         }
     }
 
-    private func startRest(seconds: Int, note: String? = nil, next: String? = nil) {
-        model.startRest(seconds: seconds, note: note)
+    private func restTimer(_ rest: RestPeriod) -> some View {
+        RestTimer(
+            endsAt: rest.endsAt, total: TimeInterval(rest.seconds), note: rest.note,
+            isInCard: rest.entryID != nil,
+            onAdjust: { adjustRest(by: $0) },
+            onDismiss: { stopRest() }
+        )
+    }
+
+    private func startRest(after entryID: UUID, seconds: Int, note: String? = nil, next: String? = nil) {
+        model.startRest(after: entryID, seconds: seconds, note: note)
         restNext = next
         // For when the phone is in a pocket by the time it is up.
         if let rest = model.activeRest {
@@ -796,6 +816,60 @@ public struct ActiveWorkoutView: View {
         model.stopRest()
         restNext = nil
         RestAlerts.cancel()
+    }
+
+    // MARK: Coming back after a long break
+
+    /// Asked when a workout comes back after more than six hours. Nothing happens
+    /// until it is answered, and the question is saved with the workout.
+    private func stillGoingCard(_ session: WorkoutSession, leftAt: Date) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Still going?")
+                .font(Theme.headline)
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text(
+                "You left this workout "
+                    + leftAt.formatted(.relative(presentation: .named))
+                    + ". Carry on, or save it as it was then."
+            )
+            .font(Theme.caption)
+            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
+            if let error = model.finishError {
+                finishErrorText(error)
+            }
+            VStack(spacing: 8) {
+                Button("Carry on") { model.carryOn() }
+                    .buttonStyle(.primary)
+                Button(model.finishError == nil ? "Save as it was" : "Try saving again") {
+                    guard !isSaving else { return }
+                    isSaving = true
+                    Task {
+                        let saved = await model.saveAsItStood()
+                        isSaving = false
+                        guard let saved else { return }
+                        supersetCue = nil
+                        stopRest()
+                        finished = saved
+                    }
+                }
+                .buttonStyle(.secondaryFullWidth)
+                .disabled(isSaving || session.completedSets.isEmpty)
+            }
+            if session.completedSets.isEmpty {
+                Text("Nothing was logged yet, so there is nothing to save.")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            }
+        }
+        .card()
+    }
+
+    private func finishErrorText(_ error: String) -> some View {
+        Label(error, systemImage: "exclamationmark.triangle")
+            .font(Theme.caption)
+            .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Finishing
@@ -828,13 +902,20 @@ public struct ActiveWorkoutView: View {
                 }
                 .sensoryFeedback(.selection, trigger: reportedRPE)
 
+                // Saving failed: the workout is still open and saved as in progress.
+                if let error = model.finishError {
+                    finishErrorText(error)
+                }
+
                 VStack(spacing: 8) {
-                    Button("Save workout") {
+                    Button(model.finishError == nil ? "Save workout" : "Try saving again") {
                         guard !isSaving else { return }
                         isSaving = true
                         Task {
                             let saved = await model.finishWorkout(sessionRPE: reportedRPE)
                             isSaving = false
+                            // Still open after a failed save, so the panel stays to retry.
+                            guard model.activeSession == nil else { return }
                             isFinishing = false
                             supersetCue = nil
                             stopRest()
@@ -877,9 +958,10 @@ public struct ActiveWorkoutView: View {
                     }
                 }
                 if isConfirmingDiscard {
-                    // Nothing has been written to disk yet, so there is nothing to
-                    // recover from — which is exactly why this asks twice.
-                    Text("This throws the workout away. It has not been saved, so it "
+                    // Only the workout in progress is on disk, and discarding removes
+                    // it, so there is nothing to recover from: which is why this asks
+                    // twice.
+                    Text("This throws the workout away. It is not in your history, so it "
                         + "cannot be recovered.")
                         .font(Theme.caption)
                         .foregroundStyle(Theme.statusInk(Theme.statusCritical, scheme))
@@ -1175,6 +1257,8 @@ struct RestTimer: View {
     var total: TimeInterval = 0
     /// Why this rest is longer than prescribed, when it is.
     var note: String?
+    /// Set into an exercise's card rather than standing on its own.
+    var isInCard = false
     /// Lengthen or shorten the rest by a number of seconds. Hidden when absent.
     var onAdjust: ((Int) -> Void)?
     let onDismiss: () -> Void
@@ -1188,7 +1272,7 @@ struct RestTimer: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(format(remaining))
-                        .scaledFont(40, weight: .bold, design: .rounded)
+                        .scaledFont(isInCard ? 32 : 40, weight: .bold, design: .rounded)
                         .monospacedDigit()
                         .foregroundStyle(remaining > 0
                             ? Theme.inkPrimary.resolve(scheme)
@@ -1218,10 +1302,7 @@ struct RestTimer: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .systemPanel(
-                remaining > 0 ? "Rest" : "Rest complete",
-                symbolName: remaining > 0 ? "timer" : "checkmark.circle.fill"
-            )
+            .modifier(RestFrame(isInCard: isInCard, isDone: remaining <= 0))
             // A tap when rest is up, for a phone lying face-up on the bench. Only on the
             // way to zero, not when a new rest starts.
             .sensoryFeedback(.success, trigger: remaining <= 0) { wasDone, isDone in
@@ -1233,5 +1314,42 @@ struct RestTimer: View {
     private func format(_ seconds: TimeInterval) -> String {
         let whole = Int(seconds.rounded(.up))
         return String(format: "%d:%02d", whole / 60, whole % 60)
+    }
+}
+
+/// The rest timer's frame: its own panel at the top of the screen, or a block set into
+/// an exercise's card, darker than the card so its buttons stand out.
+private struct RestFrame: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let isInCard: Bool
+    let isDone: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isInCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(
+                    isDone ? "Rest complete" : "Rest",
+                    systemImage: isDone ? "checkmark.circle.fill" : "timer"
+                )
+                .font(Theme.caption.weight(.semibold))
+                .foregroundStyle(
+                    isDone
+                        ? Theme.statusInk(Theme.statusGood, scheme)
+                        : Theme.inkSecondary.resolve(scheme)
+                )
+                content
+            }
+            .padding(12)
+            .background(
+                Theme.plane.resolve(scheme),
+                in: RoundedRectangle(cornerRadius: Theme.systemRadius, style: .continuous)
+            )
+        } else {
+            content.systemPanel(
+                isDone ? "Rest complete" : "Rest",
+                symbolName: isDone ? "checkmark.circle.fill" : "timer"
+            )
+        }
     }
 }

@@ -722,6 +722,14 @@ all. A file rather than a table because a workout in progress is not history yet
 nothing that reads history has to filter it out, there is no schema change, and a
 draft that cannot be read is dropped without touching the log.
 
+Only you end a workout. However long it was left, it comes back as it was; after more
+than six hours (`WorkoutDraft.longBreak`) the workout screen asks "Still going?",
+with Carry on or Save as it was, which ends it at its last logged set so yesterday's
+workout does not last until today. Finishing saves to history first and clears the
+draft second. If saving to history fails, nothing is closed: the workout stays open
+with every set, the finish panel says so and offers to try again, and because a
+session is saved by its id a retry replaces rather than adds.
+
 `BodVodUI` depends on the protocol only, never on `BodVodStore`. The app host picks
 the concrete store, so swapping it later touches one file.
 

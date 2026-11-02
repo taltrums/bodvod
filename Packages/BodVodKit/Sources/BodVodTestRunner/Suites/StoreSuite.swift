@@ -789,7 +789,8 @@ let storeSuite = TestSuite(
             t.expectEqual(try waitFor { try await store.load() }, nil, "empty")
             let draft = WorkoutDraft(session: sampleSession(daysAgo: 0), savedAt: storeEpoch)
             try waitFor { try await store.save(draft) }
-            t.expectEqual(try waitFor { try await store.load() }, draft, "saved")
+            let saved = try waitFor { try await store.load() }
+            t.expectEqual(saved, draft, "saved")
             try waitFor { try await store.clear() }
             t.expectEqual(try waitFor { try await store.load() }, nil, "cleared")
         },

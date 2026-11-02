@@ -32,7 +32,8 @@ What's here:
 - In the gym: swap an exercise for the closest stand-in your equipment allows (sets
   already logged stay put), supersets that send you straight to the partner exercise
   and rest after the round, warm-up sets that build up to heavy lifts in weights you
-  can load, and a rest alert when the phone is locked
+  can load, a rest alert when the phone is locked, and a workout that carries on
+  where it was if iOS quits the app mid-session
 - A character on Today (Kai, Mira, Ember or Pebble) that grows a little at a time as
   you train on your planned days and eases off more slowly when you don't, ranked E
   to S. It follows your log over the last four weeks, not your body

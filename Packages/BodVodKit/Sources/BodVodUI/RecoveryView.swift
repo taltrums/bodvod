@@ -12,6 +12,18 @@ public struct RecoveryView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
     @State private var selected: Muscle?
+    /// How far ahead this screen is looking, in days. Only this screen: the app's
+    /// clock, and with it Today's plan and the date a workout is stamped with, stay
+    /// put. Looking ahead used to move the whole app's clock, which left Today on a
+    /// future date until Reset was found.
+    @State private var lookAhead: Double = 0
+
+    /// Recovery now, or as it would read `lookAhead` days on.
+    private var reading: RecoveryReading {
+        model.recoveryReading(
+            asOf: lookAhead > 0 ? model.asOf.addingTimeInterval(lookAhead * 24 * 3600) : nil
+        )
+    }
 
     public init(model: AppModel) {
         self.model = model
@@ -22,53 +34,66 @@ public struct RecoveryView: View {
     }
 
     public var body: some View {
-        ScrollView {
+        // Read once per body: looking ahead works the model out afresh.
+        let reading = self.reading
+        return ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
-                clock
-                axes
-                heatmap
-                if let selected, let readout = model.readouts.first(where: { $0.muscle == selected }) {
+                clock(reading)
+                axes(reading)
+                heatmap(reading)
+                if let selected, let readout = reading.readouts.first(where: { $0.muscle == selected }) {
                     detail(readout)
                 }
-                table
+                table(reading)
             }
             .padding(Theme.gutter)
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Recovery")
+        // Looking ahead is for a glance; it does not follow you to another tab.
+        .onDisappear { lookAhead = 0 }
     }
 
-    // MARK: Time travel
+    // MARK: Looking ahead
 
-    private var clock: some View {
+    private func clock(_ reading: RecoveryReading) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionHeader(
-                title: "As of \(model.asOf.formatted(date: .abbreviated, time: .shortened))",
-                subtitle: "Fatigue decays on a half-life, so scrub forward to see when "
-                    + "a muscle comes back"
+                title: lookAhead > 0
+                    ? "Looking ahead to \(reading.asOf.formatted(date: .abbreviated, time: .shortened))"
+                    : "As of \(reading.asOf.formatted(date: .abbreviated, time: .shortened))",
+                subtitle: "Fatigue fades on a half-life, so look ahead to see when a "
+                    + "muscle comes back. Only this screen moves; Today stays on today."
             )
             HStack(spacing: 6) {
                 ForEach([0.5, 1.0, 2.0, 3.0], id: \.self) { days in
                     Button("+\(days == 0.5 ? "12h" : "\(Int(days))d")") {
-                        model.advance(days: days)
+                        lookAhead += days
                     }
                     .buttonStyle(.secondary)
+                    .accessibilityLabel(
+                        days == 0.5 ? "Look 12 hours further ahead" : "Look \(Int(days)) days further ahead"
+                    )
                 }
-                Button("Reset") { model.resetClock() }
-                    .buttonStyle(.secondary)
+                if lookAhead > 0 {
+                    Button("Now") { lookAhead = 0 }
+                        .buttonStyle(.secondary)
+                        .accessibilityLabel("Back to now")
+                }
             }
+            .sensoryFeedback(.selection, trigger: lookAhead)
         }
     }
 
     // MARK: The other two axes
 
-    private var axes: some View {
+    private func axes(_ reading: RecoveryReading) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { axisTiles }
-                VStack(spacing: 8) { axisTiles }
+                HStack(spacing: 8) { axisTiles(reading) }
+                VStack(spacing: 8) { axisTiles(reading) }
             }
-            if !model.joints.isEmpty {
+            if !reading.joints.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 2) {
                         Text("Joint stress")
@@ -83,7 +108,7 @@ public struct RecoveryView: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
-                    ForEach(model.joints, id: \.joint) { item in
+                    ForEach(reading.joints, id: \.joint) { item in
                         HStack(spacing: 8) {
                             Text(item.joint.displayName)
                                 .font(.caption2)
@@ -117,8 +142,8 @@ public struct RecoveryView: View {
         }
     }
 
-    @ViewBuilder private var axisTiles: some View {
-        let systemic = model.fatigue.systemic
+    @ViewBuilder private func axisTiles(_ reading: RecoveryReading) -> some View {
+        let systemic = reading.fatigue.systemic
         StatTile(
             label: "Systemic fatigue",
             value: "\(Int((systemic * 100).rounded()))%",
@@ -138,6 +163,7 @@ public struct RecoveryView: View {
                 + model.recalibrated.scale.formatted(.number.precision(.fractionLength(2))),
             info: .sessionRPE
         )
+        let mostFatigued = mostFatigued(in: reading)
         StatTile(
             label: "Most fatigued",
             value: mostFatigued?.muscle.displayName ?? "—",
@@ -149,15 +175,15 @@ public struct RecoveryView: View {
 
     /// The most fatigued muscle, if any is fatigued at all: with nothing logged, the
     /// first muscle in the list at 0% is not a finding.
-    private var mostFatigued: MuscleReadout? {
-        model.readouts
+    private func mostFatigued(in reading: RecoveryReading) -> MuscleReadout? {
+        reading.readouts
             .filter { Int(($0.fatigue * 100).rounded()) > 0 }
             .max { $0.fatigue < $1.fatigue }
     }
 
     // MARK: Heatmap
 
-    private var heatmap: some View {
+    private func heatmap(_ reading: RecoveryReading) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(
@@ -169,7 +195,7 @@ public struct RecoveryView: View {
                 FatigueLegend()
             }
             LazyVGrid(columns: columns, spacing: Theme.surfaceGap * 2) {
-                ForEach(model.readouts) { readout in
+                ForEach(reading.readouts) { readout in
                     Button {
                         selected = selected == readout.muscle ? nil : readout.muscle
                     } label: {
@@ -234,10 +260,10 @@ public struct RecoveryView: View {
     // A heatmap encodes with colour, so the same numbers must be reachable without
     // it. This is the accessibility fallback, not a duplicate.
 
-    private var table: some View {
+    private func table(_ reading: RecoveryReading) -> some View {
         DisclosureGroup("Table view") {
             VStack(spacing: 0) {
-                ForEach(model.readouts) { readout in
+                ForEach(reading.readouts) { readout in
                     HStack(spacing: 8) {
                         Text(readout.muscle.displayName)
                             .frame(maxWidth: .infinity, alignment: .leading)

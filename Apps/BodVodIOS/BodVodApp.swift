@@ -29,9 +29,16 @@ struct BodVodApp: App {
             unavailable = Self.storageProblem(for: error)
         }
 
+        // The workout in progress, kept beside the database so a workout survives iOS
+        // quitting the app mid-session. If its file cannot be set up the workout
+        // lives in memory only, as it always did; nothing else is affected.
+        let draftStore: any WorkoutDraftStore =
+            (try? FileWorkoutDraftStore.standard()) ?? InMemoryWorkoutDraftStore()
+
         _model = State(
             initialValue: AppModel(
                 store: store,
+                draftStore: draftStore,
                 // A blank profile, not the demo's: no bodyweight until you give one.
                 profile: UserProfile(),
                 asOf: .now,

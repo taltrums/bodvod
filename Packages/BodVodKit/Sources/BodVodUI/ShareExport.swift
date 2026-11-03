@@ -74,11 +74,14 @@ enum ShareRender {
         style: ShareStyle,
         units: UnitSystem,
         progress: Double = 1,
-        photo: Image? = nil
+        photo: Image? = nil,
+        character: ShareCharacter? = nil,
+        flexSeconds: Double = .infinity
     ) -> CGImage? {
         let renderer = ImageRenderer(
             content: ShareCardView(
-                summary: summary, style: style, units: units, progress: progress, photo: photo
+                summary: summary, style: style, units: units, progress: progress, photo: photo,
+                character: character, flexSeconds: flexSeconds
             )
         )
         renderer.scale = scale
@@ -89,10 +92,12 @@ enum ShareRender {
 
     /// The finished card as an image for the share sheet.
     static func image(
-        summary: ShareSummary, style: ShareStyle, units: UnitSystem, photo: Image? = nil
+        summary: ShareSummary, style: ShareStyle, units: UnitSystem, photo: Image? = nil,
+        character: ShareCharacter? = nil
     ) -> Image? {
-        guard let cgImage = cgImage(summary: summary, style: style, units: units, photo: photo)
-        else { return nil }
+        guard let cgImage = cgImage(
+            summary: summary, style: style, units: units, photo: photo, character: character
+        ) else { return nil }
         return Image(cgImage, scale: scale, label: Text("\(summary.title), \(style.title) card"))
     }
 
@@ -110,6 +115,32 @@ enum ShareRender {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([NSImage(cgImage: image, size: .zero)])
         #endif
+    }
+
+    /// Frames a second for the character laid over a video. Fewer than the video's
+    /// own, since every frame is a full picture held in memory until the export ends.
+    static let flexFramesPerSecond = 20.0
+
+    /// The character alone, on a transparent background, at each step of its flex:
+    /// the frames of the animation laid over your own video.
+    static func flexFrames(_ character: ShareCharacter) -> [CGImage] {
+        let count = Int((FlexAnimation.duration * flexFramesPerSecond).rounded(.up)) + 1
+        return (0..<count).compactMap { index in
+            let renderer = ImageRenderer(
+                content: CharacterFigure(
+                    character: character.character,
+                    level: character.level,
+                    flex: FlexAnimation.flex(character.pose, after: Double(index) / flexFramesPerSecond)
+                )
+                .frame(width: 150, height: 210)
+                .padding(10)
+                .shadow(color: .black.opacity(0.45), radius: 6, x: 0, y: 2)
+                .environment(\.colorScheme, .dark)
+            )
+            renderer.scale = 2
+            renderer.isOpaque = false
+            return renderer.cgImage
+        }
     }
 
     /// A picked photo, the right way up and no bigger than a story needs. Every frame
@@ -143,7 +174,8 @@ enum StoryVideoMaker {
     /// drawn once and reused.
     static func animatedCard(
         to url: URL,
-        frame: (Double) -> CGImage?,
+        holdsAfter: Double = ShareAnimation.countUpSeconds,
+        frame: (_ progress: Double, _ seconds: Double) -> CGImage?,
         onProgress: (Double) -> Void
     ) async throws {
         let width = StoryVideo.pixelWidth
@@ -172,7 +204,10 @@ enum StoryVideoMaker {
         writer.startSession(atSourceTime: .zero)
 
         do {
-            try await writeFrames(to: input, adaptor: adaptor, writer: writer, frame: frame, onProgress: onProgress)
+            try await writeFrames(
+                to: input, adaptor: adaptor, writer: writer, holdsAfter: holdsAfter,
+                frame: frame, onProgress: onProgress
+            )
         } catch {
             // Closed mid-way, or a frame failed: leave no half-written file behind.
             writer.cancelWriting()
@@ -193,7 +228,8 @@ enum StoryVideoMaker {
         to input: AVAssetWriterInput,
         adaptor: AVAssetWriterInputPixelBufferAdaptor,
         writer: AVAssetWriter,
-        frame: (Double) -> CGImage?,
+        holdsAfter: Double,
+        frame: (_ progress: Double, _ seconds: Double) -> CGImage?,
         onProgress: (Double) -> Void
     ) async throws {
         let width = StoryVideo.pixelWidth
@@ -206,13 +242,16 @@ enum StoryVideoMaker {
                 try await Task.sleep(nanoseconds: 2_000_000)
             }
             let progress = StoryVideo.progress(atFrame: index)
+            let seconds = Double(index) / Double(StoryVideo.framesPerSecond)
+            // Once everything has stopped moving, every frame is the same.
+            let isHeld = progress >= 1 && seconds >= holdsAfter
             let image: CGImage
-            if progress >= 1, let settled {
+            if isHeld, let settled {
                 image = settled
             } else {
-                guard let drawn = frame(progress) else { throw ShareExportError.couldNotRender }
+                guard let drawn = frame(progress, seconds) else { throw ShareExportError.couldNotRender }
                 image = drawn
-                if progress >= 1 { settled = drawn }
+                if isHeld { settled = drawn }
             }
             guard let buffer = pixelBuffer(from: image, width: width, height: height),
                   adaptor.append(
@@ -229,9 +268,15 @@ enum StoryVideoMaker {
         }
     }
 
-    /// Your video with the sticker laid over its lower part, fading in. Keeps the
-    /// sound, and the first minute — a story does not take more.
-    static func overlay(_ sticker: CGImage, on source: URL, to output: URL) async throws {
+    /// Your video with the sticker laid over its lower part, fading in, and the
+    /// character's flex above it when `character` has frames. Keeps the sound, and the
+    /// first minute — a story does not take more.
+    static func overlay(
+        _ sticker: CGImage,
+        character: [CGImage] = [],
+        on source: URL,
+        to output: URL
+    ) async throws {
         let asset = AVURLAsset(url: source)
         let duration = try await asset.load(.duration)
         guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
@@ -298,6 +343,11 @@ enum StoryVideoMaker {
         parentLayer.frame = CGRect(origin: .zero, size: renderSize)
         parentLayer.addSublayer(videoLayer)
         parentLayer.addSublayer(stickerLayer)
+        if let first = character.first, let last = character.last {
+            parentLayer.addSublayer(
+                flexLayer(first: first, last: last, frames: character, above: stickerLayer.frame, in: renderSize)
+            )
+        }
 
         let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: compositionVideo)
         layerInstruction.setTransform(upright, at: .zero)
@@ -337,6 +387,38 @@ enum StoryVideoMaker {
         guard export.status == .completed else {
             throw export.error ?? ShareExportError.couldNotWrite
         }
+    }
+
+    /// The character over the video, just above the sticker: plays its flex once
+    /// from the start, then holds the last frame.
+    private static func flexLayer(
+        first: CGImage, last: CGImage, frames: [CGImage], above sticker: CGRect, in renderSize: CGSize
+    ) -> CALayer {
+        let aspect = CGFloat(first.width) / CGFloat(max(first.height, 1))
+        // A third of the height on a portrait clip; on a landscape one, whatever is
+        // left above the sticker.
+        let room = renderSize.height - sticker.maxY - renderSize.height * 0.04
+        let height = max(0, min(renderSize.height * 0.32, room, renderSize.width * 0.5 / aspect))
+        let width = height * aspect
+        let layer = CALayer()
+        // The origin is the bottom left here too, so this sits just above the sticker.
+        layer.frame = CGRect(
+            x: (renderSize.width - width) / 2,
+            y: sticker.maxY + renderSize.height * 0.02,
+            width: width,
+            height: height
+        )
+        layer.contentsGravity = .resizeAspect
+        layer.contents = last
+        let flex = CAKeyframeAnimation(keyPath: "contents")
+        flex.values = frames
+        flex.calculationMode = .discrete
+        flex.beginTime = AVCoreAnimationBeginTimeAtZero
+        flex.duration = Double(frames.count) / ShareRender.flexFramesPerSecond
+        flex.fillMode = .both
+        flex.isRemovedOnCompletion = false
+        layer.add(flex, forKey: "flex")
+        return layer
     }
 
     /// A frame the writer can take.

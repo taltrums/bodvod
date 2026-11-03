@@ -74,10 +74,6 @@ struct ShareComposer: View {
     @State private var isSettled = false
     @State private var replays = 0
     @State private var job = ShareJob()
-    @AppStorage(TrainingCharacter.storageKey) private var storedCharacter = TrainingCharacter.kai.rawValue
-    /// Whether the character flexes on the photo look and over your own video. On to
-    /// start with when the character shows on Today.
-    @State private var includesCharacter: Bool
     #if os(iOS)
     @State private var camera: CameraPicker.Mode?
     #endif
@@ -86,28 +82,6 @@ struct ShareComposer: View {
         self.model = model
         self.session = session
         _style = State(initialValue: initialStyle)
-        _includesCharacter = State(
-            initialValue: UserDefaults.standard.object(forKey: TrainingCharacter.shownKey) as? Bool ?? true
-        )
-    }
-
-    private var characterChoice: TrainingCharacter { TrainingCharacter(stored: storedCharacter) }
-
-    /// The character as it goes on the card and video, when included.
-    private var shareCharacter: ShareCharacter? {
-        guard includesCharacter else { return nil }
-        return ShareCharacter(
-            character: characterChoice,
-            level: model.trainingForm.level,
-            pose: FlexPose.pose(for: session, catalog: model.catalog)
-        )
-    }
-
-    /// How long the preview and the card video move for: the count-up, and the flex
-    /// when the card shows the character.
-    private var movingSeconds: Double {
-        let flexes = includesCharacter && style == .photo
-        return max(ShareAnimation.countUpSeconds, flexes ? FlexAnimation.duration : 0)
     }
 
     private var summary: ShareSummary {
@@ -122,7 +96,7 @@ struct ShareComposer: View {
     private var units: UnitSystem { model.profile.units }
 
     /// Changes whenever the card does, so the still is redrawn.
-    private var contentKey: String { "\(style.rawValue)-\(photoVersion)-\(includesCharacter)" }
+    private var contentKey: String { "\(style.rawValue)-\(photoVersion)" }
 
     /// Changes whenever the count-up should play: a new card, or a tap.
     private var animationKey: String { "\(contentKey)-\(replays)" }
@@ -148,8 +122,6 @@ struct ShareComposer: View {
                     .font(.caption)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                     .frame(maxWidth: .infinity, alignment: .leading)
-
-                characterToggle
 
                 if style == .photo {
                     photoControls
@@ -203,7 +175,6 @@ struct ShareComposer: View {
         let scale = min(1, 300 / size.width)
         let summary = self.summary
         let key = animationKey
-        let character = shareCharacter
 
         return TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isSettled)) { context in
             ShareCardView(
@@ -211,9 +182,7 @@ struct ShareComposer: View {
                 style: style,
                 units: units,
                 progress: progress(at: context.date, for: key),
-                photo: photo,
-                character: character,
-                flexSeconds: flexSeconds(at: context.date, for: key)
+                photo: photo
             )
         }
         .scaleEffect(scale)
@@ -260,30 +229,6 @@ struct ShareComposer: View {
         guard animatedKey == key else { return 0 }
         if isSettled { return 1 }
         return ShareAnimation.progress(after: date.timeIntervalSince(animationStart))
-    }
-
-    /// Seconds into the flex, the same way: held when finished or with Reduce Motion
-    /// on, and at the start for a card whose animation has not begun.
-    private func flexSeconds(at date: Date, for key: String) -> Double {
-        if reduceMotion { return .infinity }
-        guard animatedKey == key else { return 0 }
-        if isSettled { return .infinity }
-        return date.timeIntervalSince(animationStart)
-    }
-
-    // MARK: Character
-
-    private var characterToggle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("\(characterChoice.name) flexing", isOn: $includesCharacter)
-                .font(Theme.body)
-                .toggleStyle(.switch)
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-            Text("On the Photo look and over your own video.")
-                .font(.caption)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-        }
-        .disabled(isWorking)
     }
 
     // MARK: Photo
@@ -375,9 +320,7 @@ struct ShareComposer: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(
                 title: "Over your own video",
-                subtitle: includesCharacter
-                    ? "Film a set or pick a clip, and your numbers and \(characterChoice.name) go on top"
-                    : "Film a set or pick a clip, and your numbers go on top"
+                subtitle: "Film a set or pick a clip, and your numbers go on top"
             )
             HStack(spacing: 8) {
                 #if os(iOS)
@@ -421,9 +364,7 @@ struct ShareComposer: View {
 
     private func redrawStill() {
         copied = false
-        still = ShareRender.image(
-            summary: summary, style: style, units: units, photo: photo, character: shareCharacter
-        )
+        still = ShareRender.image(summary: summary, style: style, units: units, photo: photo)
     }
 
     private func playCountUp() async {
@@ -435,7 +376,7 @@ struct ShareComposer: View {
             return
         }
         isSettled = false
-        try? await Task.sleep(for: .seconds(movingSeconds + 0.25))
+        try? await Task.sleep(for: .seconds(ShareAnimation.countUpSeconds + 0.25))
         guard !Task.isCancelled else { return }
         isSettled = true
     }
@@ -501,8 +442,6 @@ struct ShareComposer: View {
         let style = self.style
         let units = self.units
         let photo = self.photo
-        let character = style == .photo ? shareCharacter : nil
-        let holdsAfter = movingSeconds
         let key = contentKey
         message = nil
         working = "Making the video…"
@@ -513,12 +452,10 @@ struct ShareComposer: View {
         do {
             try await StoryVideoMaker.animatedCard(
                 to: url,
-                holdsAfter: holdsAfter,
-                frame: { progress, seconds in
+                frame: { progress in
                     ShareRender.cgImage(
                         summary: summary, style: style, units: units,
-                        progress: progress, photo: photo,
-                        character: character, flexSeconds: seconds
+                        progress: progress, photo: photo
                     )
                 },
                 onProgress: { value in workProgress = value }
@@ -536,9 +473,7 @@ struct ShareComposer: View {
     private func overlay(on source: URL) async {
         message = nil
         ownVideo = nil
-        working = includesCharacter
-            ? "Putting your numbers and \(characterChoice.name) on the video…"
-            : "Putting your numbers on the video…"
+        working = "Putting your numbers on the video…"
         workProgress = -1
         defer {
             working = nil
@@ -551,8 +486,7 @@ struct ShareComposer: View {
 
         let output = ShareFiles.temporaryURL(named: "BodVod-your-video.mp4")
         do {
-            let flex = shareCharacter.map { ShareRender.flexFrames($0) } ?? []
-            try await StoryVideoMaker.overlay(sticker, character: flex, on: source, to: output)
+            try await StoryVideoMaker.overlay(sticker, on: source, to: output)
             ownVideo = output
         } catch is CancellationError {
             return

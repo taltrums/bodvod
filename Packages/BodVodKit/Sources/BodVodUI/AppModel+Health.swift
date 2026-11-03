@@ -56,19 +56,27 @@ extension AppModel {
     public func disconnectAppleHealth() {
         HealthPreferences.isEnabled = false
         healthReading = nil
+        stepsForCoins = 0
     }
 
     /// Read Health again, if it is on. Called when the app opens or comes back.
     public func refreshHealth() async {
         guard usesAppleHealth, isAppleHealthAvailable else {
             if healthReading != nil { healthReading = nil }
+            if stepsForCoins != 0 { stepsForCoins = 0 }
             return
         }
-        let snapshot = await HealthReader.read(now: Date())
+        let now = Date()
+        let snapshot = await HealthReader.read(now: now)
+        let steps = await HealthReader.stepsForCoins(now: now)
         // Switched off while the read was running: keep nothing.
         guard usesAppleHealth else { return }
         if snapshot != healthReading {
             healthReading = snapshot
+        }
+        // A failed read keeps the last count rather than taking coins away.
+        if let steps, steps != stepsForCoins {
+            stepsForCoins = steps
         }
     }
 

@@ -315,7 +315,18 @@ public final class AppModel {
 
     /// The coins the log has earned, for unlocking characters — see ``CoinRules``.
     /// Derived like the records, and recomputed with them.
-    public private(set) var coins: CoinTally = .zero
+    private var logCoins: CoinTally = .zero
+
+    /// Steps walked since step coins began, read from Apple Health with the rest of
+    /// it. 0 with Health off.
+    public internal(set) var stepsForCoins: Double = 0
+
+    /// The log's coins, plus walking when Apple Health is on.
+    public var coins: CoinTally {
+        var coins = logCoins
+        coins.steps = stepsForCoins
+        return coins
+    }
 
     /// Whether an optional on-device pass is currently personalizing exercise
     /// selection. The deterministic plan is already available while it runs.
@@ -1598,6 +1609,17 @@ public final class AppModel {
         records = RecordDetector.records(
             in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
         )
+        logCoins = CoinRules.tally(
+            sessions: sessions,
+            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
+                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
+            ),
+            daysPerWeek: profile.daysPerWeek,
+            asOf: asOf
+        )
+        // A workout logged, a rest day, a plan moved: any of them can change which
+        // reminders should be waiting.
+        remindersMayHaveChanged()
     }
 
     /// One row per muscle: its fatigue in `fatigue`, and its sets over the week
@@ -1640,25 +1662,6 @@ public final class AppModel {
         return RecoveryReading(
             asOf: date, fatigue: state, readouts: muscleReadouts(for: state, endingAt: date)
         )
-        coins = CoinRules.tally(
-            sessions: sessions,
-            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
-                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
-            ),
-            daysPerWeek: profile.daysPerWeek,
-            asOf: asOf
-        )
-        coins = CoinRules.tally(
-            sessions: sessions,
-            recordSessions: RecordDetector.sessionsWithCelebratedRecords(
-                in: sessions, catalog: catalog, bodyweightKg: profile.bodyweightKg
-            ),
-            daysPerWeek: profile.daysPerWeek,
-            asOf: asOf
-        )
-        // A workout logged, a rest day, a plan moved: any of them can change which
-        // reminders should be waiting.
-        remindersMayHaveChanged()
     }
 
     /// Build the day's deterministic workout, with optional local-AI preferences.

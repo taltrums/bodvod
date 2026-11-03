@@ -1009,7 +1009,8 @@ struct TrainingCharacterExplainer: View {
             Text(
                 "Coins unlock more characters. You get 1 for each day you log a workout, "
                     + "1 more when a workout beats one of your records, and 2 more for each "
-                    + "week you train on all your planned days. They can't be bought."
+                    + "week you train on all your planned days. With Apple Health on, every "
+                    + "10,000 steps adds 1 more. They can't be bought."
             )
             Text(
                 "It reflects your log, not your body. It can't see your muscles or your "
@@ -1055,6 +1056,14 @@ struct TrainingCharacterPicker: View {
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 Spacer(minLength: 8)
                 CoinBadge(amount: balance)
+            }
+            if coins.steps > 0 {
+                Label(
+                    "\(coins.stepsToNextCoin.formatted()) steps to your next coin from walking",
+                    systemImage: "figure.walk"
+                )
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
             LazyVGrid(
                 columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -1119,7 +1128,8 @@ struct TrainingCharacterPicker: View {
         }
         return "\(character.name) needs \(character.cost) coins and you have \(balance). "
             + "You get 1 for each day you log a workout, 1 more when a workout beats a "
-            + "record, and 2 more for each week you train on all your planned days."
+            + "record, 2 more for each week you train on all your planned days, and 1 "
+            + "for every 10,000 steps with Apple Health on."
     }
 
     private func unlock(_ character: TrainingCharacter) {

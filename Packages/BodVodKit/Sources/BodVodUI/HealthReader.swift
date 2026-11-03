@@ -34,6 +34,20 @@ enum HealthReader {
         HealthPreferences.accessVersion = HealthPreferences.currentAccessVersion
     }
 
+    /// Steps since step coins began, today's so far included, for coins only. Kept
+    /// apart from the snapshot, which the plan reads: the count changes with every
+    /// walk, and the plan shouldn't be rebuilt for it.
+    static func stepsForCoins(now: Date) async -> Double? {
+        #if os(iOS)
+        guard isAvailable else { return nil }
+        return try? await stepTotal(
+            since: HealthPreferences.stepCoinsStart(now: now), store: HKHealthStore(), now: now
+        )
+        #else
+        return nil
+        #endif
+    }
+
     /// Everything the plan uses, as of `now`.
     static func read(now: Date) async -> HealthSnapshot? {
         #if os(iOS)
@@ -177,6 +191,19 @@ enum HealthReader {
         return (yesterday: last, baseline: baseline)
     }
 
+    /// All steps from `start` to `now`, with phone and watch counted once, for coins.
+    private static func stepTotal(
+        since start: Date, store: HKHealthStore, now: Date
+    ) async throws -> Double? {
+        guard start < now else { return 0 }
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now)
+        let descriptor = HKStatisticsQueryDescriptor(
+            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
+            options: .cumulativeSum
+        )
+        return try await descriptor.result(for: store)?.sumQuantity()?.doubleValue(for: .count())
+    }
+
     /// The last week's workouts from every source but BodVod itself.
     private static func outsideWorkouts(store: HKHealthStore, now: Date) async throws -> [OutsideWorkout] {
         let start = now.addingTimeInterval(
@@ -241,6 +268,19 @@ enum HealthPreferences {
     private static let answeredKey = "health.answeredWorkouts"
     private static let accessVersionKey = "health.accessVersion"
     private static let inviteShownKey = "health.inviteShown"
+    private static let stepCoinsStartKey = "health.stepCoinsStart"
+
+    /// Where steps start counting for coins: the start of the day this was first
+    /// asked, kept from then on. Walking before it earns nothing, so a phone's years
+    /// of step history don't unlock every character on the first read.
+    static func stepCoinsStart(now: Date) -> Date {
+        if let stored = UserDefaults.standard.object(forKey: stepCoinsStartKey) as? Date {
+            return stored
+        }
+        let start = Calendar.current.startOfDay(for: now)
+        UserDefaults.standard.set(start, forKey: stepCoinsStartKey)
+        return start
+    }
 
     /// Which set of types access was last asked for. 1 was sleep, HRV, resting heart
     /// rate and workouts; 2 added steps. Health only shows its sheet again for types

@@ -149,6 +149,7 @@ struct CharacterShareButton: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
     @AppStorage(TrainingCharacter.unlockedKey) private var storedUnlocked = ""
+    @AppStorage(AppTheme.unlockedKey) private var storedThemes = ""
     let form: TrainingForm
     let coins: CoinTally
 
@@ -161,7 +162,7 @@ struct CharacterShareButton: View {
 
     /// What the card shows; anything made for another card is not offered.
     private var key: String {
-        "\(stored)|\(storedUnlocked)|\(form.level)|\(coins.earned)"
+        "\(stored)|\(storedUnlocked)|\(storedThemes)|\(form.level)|\(coins.earned)"
     }
 
     var body: some View {
@@ -227,7 +228,9 @@ struct CharacterShareButton: View {
         return CharacterShareCard(
             character: TrainingCharacter(stored: stored),
             form: form,
-            coins: TrainingCharacter.balance(earned: coins.earned, unlocked: unlocked),
+            coins: TrainingCharacter.balance(
+                earned: coins.earned, unlocked: unlocked, themes: AppTheme.unlocked(from: storedThemes)
+            ),
             unlocked: unlocked,
             flex: flex
         )

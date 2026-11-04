@@ -4,7 +4,8 @@ import SwiftUI
 //
 // Midnight and Daylight are the app's own dark and light palettes. The rest take a
 // mood from characters in anime and games, by colour alone: every name here is our
-// own, and no theme borrows a logo, a symbol, artwork, or a font. Only the palette
+// own, and no theme borrows a logo, a symbol, artwork, or a font. The last four are
+// unlocked with coins, from the same balance as the characters. Only the palette
 // changes between themes — layout, the data colours, the fatigue ramp, and the
 // status colours stay exactly the same, so a number never means something different
 // because the theme did.
@@ -40,10 +41,16 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     case duskRunner = "dusk_runner"
     case neonDistrict = "neon_district"
     case blossom
+    case tidewater
+    case monolith
+    case parchment
+    case eclipse
 
     /// Where the choice is kept. Raw values are stored, so **never rename a case's
     /// raw value**; an unknown one falls back to Midnight.
     public static let storageKey = "appTheme"
+    /// The themes unlocked with coins, comma-separated raw values.
+    public static let unlockedKey = "appTheme.unlocked"
 
     public var id: String { rawValue }
 
@@ -58,6 +65,10 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .duskRunner: "Dusk Runner"
         case .neonDistrict: "Neon District"
         case .blossom: "Blossom"
+        case .tidewater: "Tidewater"
+        case .monolith: "Monolith"
+        case .parchment: "Parchment"
+        case .eclipse: "Eclipse"
         }
     }
 
@@ -73,13 +84,39 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         case .duskRunner: "Warm orange at twilight, built for speed."
         case .neonDistrict: "Electric yellow and cyan on a rain-dark city."
         case .blossom: "Soft petals and spring light."
+        case .tidewater: "Sea-glass teal on deep water."
+        case .monolith: "Black, white and silver. Nothing else."
+        case .parchment: "Warm paper and indigo ink."
+        case .eclipse: "A pink corona around a black sun."
         }
+    }
+
+    /// Coins to unlock it. 0 for the free ones.
+    var cost: Int {
+        switch self {
+        // Nearer goals than the characters: at about 12 coins a week, Tidewater
+        // takes about 5 weeks and Eclipse about 4 months.
+        case .tidewater: 60
+        case .monolith: 100
+        case .parchment: 150
+        case .eclipse: 200
+        default: 0
+        }
+    }
+
+    /// The themes unlocked so far, from what is stored under `unlockedKey`.
+    static func unlocked(from stored: String) -> Set<AppTheme> {
+        Set(stored.split(separator: ",").compactMap { AppTheme(rawValue: String($0)) })
+    }
+
+    static func storing(_ unlocked: Set<AppTheme>) -> String {
+        unlocked.map(\.rawValue).sorted().joined(separator: ",")
     }
 
     /// The mode the theme runs in, or nil to follow the iPhone's setting.
     var colorScheme: ColorScheme? {
         switch self {
-        case .daylight, .blossom: .light
+        case .daylight, .blossom, .parchment: .light
         case .matchPhone: nil
         default: .dark
         }
@@ -201,6 +238,66 @@ public enum AppTheme: String, CaseIterable, Identifiable, Sendable {
                 onAccent: ModeColor(0xFFFFFF),
                 system: ModeColor(0x875BBA)
             )
+        case .tidewater:
+            Palette(
+                plane: ModeColor(0x040A0C),
+                surface: ModeColor(0x0A1418),
+                surfaceRaised: ModeColor(0x111E23),
+                inkPrimary: ModeColor(0xEAF7F6),
+                inkSecondary: ModeColor(0xA2BDBE),
+                inkMuted: ModeColor(0x748F92),
+                gridline: ModeColor(0x16272D),
+                baseline: ModeColor(0x23383F),
+                accent: ModeColor(0x1FA89C),
+                accentBright: ModeColor(0x5FD6CB),
+                onAccent: ModeColor(0x00110F),
+                system: ModeColor(0x7FF0E4)
+            )
+        case .monolith:
+            Palette(
+                plane: ModeColor(0x050505),
+                surface: ModeColor(0x0F0F0F),
+                surfaceRaised: ModeColor(0x181818),
+                inkPrimary: ModeColor(0xF5F5F5),
+                inkSecondary: ModeColor(0xB0B0B0),
+                inkMuted: ModeColor(0x858585),
+                gridline: ModeColor(0x222222),
+                baseline: ModeColor(0x333333),
+                accent: ModeColor(0xD9D9D9),
+                accentBright: ModeColor(0xEDEDED),
+                onAccent: ModeColor(0x0A0A0A),
+                system: ModeColor(0xFFFFFF)
+            )
+        case .parchment:
+            Palette(
+                plane: ModeColor(0xF6F0E4),
+                surface: ModeColor(0xFBF7EF),
+                surfaceRaised: ModeColor(0xEEE6D5),
+                inkPrimary: ModeColor(0x1C1812),
+                inkSecondary: ModeColor(0x574D3E),
+                inkMuted: ModeColor(0x6E6352),
+                gridline: ModeColor(0xE3D9C5),
+                baseline: ModeColor(0xCDBFA5),
+                accent: ModeColor(0x2F4A8A),
+                accentBright: ModeColor(0x2A4380),
+                onAccent: ModeColor(0xFFFFFF),
+                system: ModeColor(0x8A5A2B)
+            )
+        case .eclipse:
+            Palette(
+                plane: ModeColor(0x030204),
+                surface: ModeColor(0x0C090F),
+                surfaceRaised: ModeColor(0x151018),
+                inkPrimary: ModeColor(0xF7F0F7),
+                inkSecondary: ModeColor(0xBBA9BC),
+                inkMuted: ModeColor(0x8E7B90),
+                gridline: ModeColor(0x201824),
+                baseline: ModeColor(0x312536),
+                accent: ModeColor(0xC73E93),
+                accentBright: ModeColor(0xEE78C0),
+                onAccent: ModeColor(0xFFFFFF),
+                system: ModeColor(0xFF9BD6)
+            )
         }
     }
 
@@ -223,40 +320,121 @@ extension Theme {
 // MARK: - Picker
 
 /// The theme picker in Settings: a swatch per theme, drawn in that theme's own
-/// colours so you can see it before you pick it.
+/// colours so you can see it before you pick it. A locked theme shows its price;
+/// tapping it offers to unlock it, from the same coins as the characters.
 struct AppearanceSettings: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(AppTheme.storageKey) private var stored = AppTheme.midnight.rawValue
+    @AppStorage(AppTheme.unlockedKey) private var storedUnlocked = ""
+    @AppStorage(TrainingCharacter.unlockedKey) private var storedCharacters = ""
+    let coins: CoinTally
+
+    /// The locked theme tapped, while its unlock question shows.
+    @State private var offered: AppTheme?
+    /// Bumped on each unlock, for the success haptic.
+    @State private var unlocks = 0
 
     private var selected: AppTheme { AppTheme(stored: stored) }
+    private var unlocked: Set<AppTheme> { AppTheme.unlocked(from: storedUnlocked) }
+    private var balance: Int {
+        TrainingCharacter.balance(
+            earned: coins.earned,
+            unlocked: TrainingCharacter.unlocked(from: storedCharacters),
+            themes: unlocked
+        )
+    }
+
+    private func isLocked(_ theme: AppTheme) -> Bool {
+        theme.cost > 0 && !unlocked.contains(theme)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Theme")
-                .font(Theme.headline)
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            HStack(alignment: .firstTextBaseline) {
+                Text("Theme")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                Spacer(minLength: 8)
+                CoinBadge(amount: balance)
+            }
             LazyVGrid(
                 columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                 spacing: 10
             ) {
                 ForEach(AppTheme.allCases) { theme in
                     Button {
-                        stored = theme.rawValue
+                        if isLocked(theme) {
+                            offered = theme
+                        } else {
+                            stored = theme.rawValue
+                        }
                     } label: {
-                        ThemeSwatch(theme: theme, isSelected: theme == selected)
+                        ThemeSwatch(
+                            theme: theme,
+                            isSelected: theme == selected,
+                            price: isLocked(theme) ? theme.cost : nil
+                        )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(theme.name). \(theme.mood)")
+                    .accessibilityLabel(accessibilityLabel(theme))
                     .accessibilityAddTraits(theme == selected ? .isSelected : [])
                 }
             }
             .sensoryFeedback(.selection, trigger: stored)
-            Text("Changes colours only. Your numbers, charts and status colours stay the same.")
-                .font(.caption)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .fixedSize(horizontal: false, vertical: true)
+            .sensoryFeedback(.success, trigger: unlocks)
+            Text(
+                "Changes colours only. Your numbers, charts and status colours stay the same. "
+                    + "The last four unlock with coins."
+            )
+            .font(.caption)
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .fixedSize(horizontal: false, vertical: true)
         }
         .card()
+        .alert(
+            alertTitle,
+            isPresented: Binding(
+                get: { offered != nil },
+                set: { if !$0 { offered = nil } }
+            ),
+            presenting: offered
+        ) { theme in
+            if balance >= theme.cost {
+                Button("Unlock") { unlock(theme) }
+                Button("Not now", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { theme in
+            Text(alertMessage(theme))
+        }
+    }
+
+    private var alertTitle: String {
+        guard let offered else { return "" }
+        return balance >= offered.cost ? "Unlock \(offered.name)?" : "Not enough coins yet"
+    }
+
+    private func alertMessage(_ theme: AppTheme) -> String {
+        if balance >= theme.cost {
+            return "This uses \(theme.cost) of your \(balance) coins. \(theme.name) stays unlocked."
+        }
+        return "\(theme.name) needs \(theme.cost) coins and you have \(balance). "
+            + "You earn them by training, the same coins as the characters."
+    }
+
+    private func unlock(_ theme: AppTheme) {
+        guard balance >= theme.cost else { return }
+        var now = unlocked
+        now.insert(theme)
+        storedUnlocked = AppTheme.storing(now)
+        stored = theme.rawValue
+        unlocks += 1
+    }
+
+    private func accessibilityLabel(_ theme: AppTheme) -> String {
+        let base = "\(theme.name). \(theme.mood)"
+        return isLocked(theme) ? "\(base) Locked, \(theme.cost) coins." : base
     }
 }
 
@@ -265,6 +443,8 @@ struct ThemeSwatch: View {
     @Environment(\.colorScheme) private var scheme
     let theme: AppTheme
     let isSelected: Bool
+    /// Its price while it is locked, nil once it can be picked.
+    var price: Int?
 
     var body: some View {
         let palette = theme.palette
@@ -307,7 +487,13 @@ struct ThemeSwatch: View {
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if isSelected {
+                if let price {
+                    Label("\(price)", systemImage: "lock.fill")
+                        .labelStyle(.titleAndIcon)
+                        .scaledFont(12, weight: .semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                } else if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .scaledFont(14)
                         .foregroundStyle(Theme.accentInk.resolve(scheme))

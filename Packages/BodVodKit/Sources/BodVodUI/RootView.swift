@@ -412,7 +412,7 @@ public struct SettingsView: View {
         VStack(alignment: .leading, spacing: Theme.gutter) {
             SettingsRowGroup {
                 row("Theme", symbolName: "paintpalette", value: AppTheme(stored: storedTheme).name) {
-                    AppearanceSettings()
+                    AppearanceSettings(coins: model.coins)
                 }
                 SettingsRowDivider()
                 row(

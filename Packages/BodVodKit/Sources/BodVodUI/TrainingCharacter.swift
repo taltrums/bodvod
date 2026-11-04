@@ -87,10 +87,12 @@ public enum TrainingCharacter: String, CaseIterable, Identifiable, Sendable {
         unlocked.map(\.rawValue).sorted().joined(separator: ",")
     }
 
-    /// Coins left to spend: what the log has earned, less what unlocking cost. Never
-    /// below zero, since deleting workouts can earn back less than was spent.
-    static func balance(earned: Int, unlocked: Set<TrainingCharacter>) -> Int {
-        max(0, earned - unlocked.reduce(0) { $0 + $1.cost })
+    /// Coins left to spend: what the log has earned, less what unlocking characters
+    /// and themes cost. Never below zero, since deleting workouts can earn back less
+    /// than was spent.
+    static func balance(earned: Int, unlocked: Set<TrainingCharacter>, themes: Set<AppTheme>) -> Int {
+        let spent = unlocked.reduce(0) { $0 + $1.cost } + themes.reduce(0) { $0 + $1.cost }
+        return max(0, earned - spent)
     }
 }
 
@@ -775,6 +777,7 @@ struct TrainingCharacterCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
     @AppStorage(TrainingCharacter.unlockedKey) private var storedUnlocked = ""
+    @AppStorage(AppTheme.unlockedKey) private var storedThemes = ""
     let form: TrainingForm
     let coins: CoinTally
 
@@ -789,7 +792,9 @@ struct TrainingCharacterCard: View {
 
     private var balance: Int {
         TrainingCharacter.balance(
-            earned: coins.earned, unlocked: TrainingCharacter.unlocked(from: storedUnlocked)
+            earned: coins.earned,
+            unlocked: TrainingCharacter.unlocked(from: storedUnlocked),
+            themes: AppTheme.unlocked(from: storedThemes)
         )
     }
 
@@ -1016,7 +1021,7 @@ struct TrainingCharacterExplainer: View {
                     + "enough and there's more to find."
             )
             Text(
-                "Coins unlock more characters. You get 1 for each day you log a workout, "
+                "Coins unlock more characters and themes. You get 1 for each day you log a workout, "
                     + "1 more when a workout beats one of your records, and 2 more for each "
                     + "week you train on all your planned days. With Apple Health on, every "
                     + "10,000 steps adds 1 more. They can't be bought."
@@ -1041,6 +1046,7 @@ struct TrainingCharacterPicker: View {
     @AppStorage(TrainingCharacter.storageKey) private var stored = TrainingCharacter.kai.rawValue
     @AppStorage(TrainingCharacter.shownKey) private var isShown = true
     @AppStorage(TrainingCharacter.unlockedKey) private var storedUnlocked = ""
+    @AppStorage(AppTheme.unlockedKey) private var storedThemes = ""
     let level: Double
     let coins: CoinTally
 
@@ -1051,7 +1057,11 @@ struct TrainingCharacterPicker: View {
 
     private var selected: TrainingCharacter { TrainingCharacter(stored: stored) }
     private var unlocked: Set<TrainingCharacter> { TrainingCharacter.unlocked(from: storedUnlocked) }
-    private var balance: Int { TrainingCharacter.balance(earned: coins.earned, unlocked: unlocked) }
+    private var balance: Int {
+        TrainingCharacter.balance(
+            earned: coins.earned, unlocked: unlocked, themes: AppTheme.unlocked(from: storedThemes)
+        )
+    }
 
     private func isLocked(_ character: TrainingCharacter) -> Bool {
         character.cost > 0 && !unlocked.contains(character)

@@ -61,7 +61,7 @@ NAV = [
     ("support.html", "Support"),
 ]
 
-STATIC = ["style.css", "icon.png", "apple-touch-icon.png", "og.png"]
+STATIC = ["style.css", "icon.png", "apple-touch-icon.png", "og.png", "tour.jpg"]
 
 # Every place that gives the support email, so a change to one is caught.
 EMAIL_SOURCES = [

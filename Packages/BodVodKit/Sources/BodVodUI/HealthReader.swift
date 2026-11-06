@@ -48,6 +48,19 @@ enum HealthReader {
         #endif
     }
 
+    /// Steps so far today, from midnight, for the line on Today. Kept apart from the
+    /// snapshot for the same reason as ``stepsForCoins(now:)``.
+    static func stepsToday(now: Date) async -> Double? {
+        #if os(iOS)
+        guard isAvailable else { return nil }
+        return try? await stepTotal(
+            since: Calendar.current.startOfDay(for: now), store: HKHealthStore(), now: now
+        )
+        #else
+        return nil
+        #endif
+    }
+
     /// Everything the plan uses, as of `now`.
     static func read(now: Date) async -> HealthSnapshot? {
         #if os(iOS)

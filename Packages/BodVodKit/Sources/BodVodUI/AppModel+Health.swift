@@ -57,6 +57,7 @@ extension AppModel {
         HealthPreferences.isEnabled = false
         healthReading = nil
         stepsForCoins = 0
+        stepsToday = nil
     }
 
     /// Read Health again, if it is on. Called when the app opens or comes back.
@@ -64,11 +65,13 @@ extension AppModel {
         guard usesAppleHealth, isAppleHealthAvailable else {
             if healthReading != nil { healthReading = nil }
             if stepsForCoins != 0 { stepsForCoins = 0 }
+            if stepsToday != nil { stepsToday = nil }
             return
         }
         let now = Date()
         let snapshot = await HealthReader.read(now: now)
         let steps = await HealthReader.stepsForCoins(now: now)
+        let today = await HealthReader.stepsToday(now: now)
         // Switched off while the read was running: keep nothing.
         guard usesAppleHealth else { return }
         if snapshot != healthReading {
@@ -77,6 +80,9 @@ extension AppModel {
         // A failed read keeps the last count rather than taking coins away.
         if let steps, steps != stepsForCoins {
             stepsForCoins = steps
+        }
+        if let today, today != stepsToday {
+            stepsToday = today
         }
     }
 

@@ -43,7 +43,9 @@ public struct TodayView: View {
                     questPanel
                 }
                 if showsCharacter {
-                    TrainingCharacterCard(form: model.trainingForm, coins: model.coins)
+                    TrainingCharacterCard(
+                        form: model.trainingForm, coins: model.coins, stepsToday: model.stepsToday
+                    )
                 }
                 HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
                 keepQuestionCard

@@ -321,6 +321,10 @@ public final class AppModel {
     /// it. 0 with Health off.
     public internal(set) var stepsForCoins: Double = 0
 
+    /// Steps so far today, read from Apple Health with the rest of it, for Today.
+    /// `nil` with Health off or when Health has no steps for today.
+    public internal(set) var stepsToday: Double?
+
     /// The log's coins, plus walking when Apple Health is on.
     public var coins: CoinTally {
         var coins = logCoins

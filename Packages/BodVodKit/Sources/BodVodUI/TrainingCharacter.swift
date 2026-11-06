@@ -780,6 +780,8 @@ struct TrainingCharacterCard: View {
     @AppStorage(AppTheme.unlockedKey) private var storedThemes = ""
     let form: TrainingForm
     let coins: CoinTally
+    /// Steps so far today from Apple Health; `nil` hides the line.
+    var stepsToday: Double? = nil
 
     /// When the figure started moving from last week's level to today's, so the
     /// week's change shows each time Today opens.
@@ -827,6 +829,12 @@ struct TrainingCharacterCard: View {
                         .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
+                    if let walking = walkingText {
+                        Label(walking, systemImage: "figure.walk")
+                            .font(Theme.caption)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -840,7 +848,7 @@ struct TrainingCharacterCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(character.name), rank \(form.rank.letter). \(trendText). \(caption). "
-                + CoinBadge.spoken(balance)
+                + (walkingText.map { "\($0). " } ?? "") + CoinBadge.spoken(balance)
         )
         .accessibilityHint("Shows how your character changes")
         .onAppear(perform: playWeek)
@@ -905,6 +913,14 @@ struct TrainingCharacterCard: View {
         guard !form.rank.isSecret else { return 1 }
         let span = 1 / Double(TrainingRank.byLevel.count)
         return min(1, (form.level - form.rank.threshold) / span)
+    }
+
+    /// Today's steps and how far to the next coin from walking, while Apple Health
+    /// has steps for today.
+    private var walkingText: String? {
+        guard let stepsToday, stepsToday.isFinite, stepsToday >= 1 else { return nil }
+        return "\(Int(stepsToday).formatted()) steps today · "
+            + "\(coins.stepsToNextCoin.formatted()) to the next coin"
     }
 
     private var caption: String {

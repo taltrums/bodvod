@@ -274,11 +274,9 @@ enum HealthReader {
 }
 
 /// Settings for Apple Health that belong to this phone rather than to your training,
-/// like the app lock: whether it is turned on, and which workouts Today has already
-/// asked about.
+/// like the app lock, including whether it is turned on.
 enum HealthPreferences {
     static let enabledKey = "health.enabled"
-    private static let answeredKey = "health.answeredWorkouts"
     private static let accessVersionKey = "health.accessVersion"
     private static let inviteShownKey = "health.inviteShown"
     private static let stepCoinsStartKey = "health.stepCoinsStart"
@@ -316,23 +314,12 @@ enum HealthPreferences {
         get { UserDefaults.standard.bool(forKey: inviteShownKey) }
         set { UserDefaults.standard.set(newValue, forKey: inviteShownKey) }
     }
-    /// Enough for weeks of workouts; older ones fall out of the read window anyway.
-    private static let answeredLimit = 50
-
     static var isEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: enabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 
-    /// Oldest first.
-    static var answeredWorkouts: [UUID] {
-        let stored = UserDefaults.standard.stringArray(forKey: answeredKey) ?? []
-        return stored.compactMap(UUID.init(uuidString:))
-    }
-
-    static func save(answered: [UUID]) {
-        UserDefaults.standard.set(
-            answered.suffix(answeredLimit).map(\.uuidString), forKey: answeredKey
-        )
+    static func removeLegacyWorkoutIdentifiers() {
+        UserDefaults.standard.removeObject(forKey: "health.answeredWorkouts")
     }
 }

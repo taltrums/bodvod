@@ -348,22 +348,9 @@ public struct OnboardingAnswers: Sendable, Hashable {
         return UserProfile.bodyweightRangeKg.contains(Mass.canonical(value, from: units))
     }
 
-    /// Whether age, gender and bodyweight are all answered, counting what `profile`
-    /// already holds for any left untouched. Onboarding needs these three before it
-    /// moves on. "Prefer not to say" is an answer.
-    public func hasRequiredAnswers(given profile: UserProfile, on date: Date) -> Bool {
-        let hasAge: Bool = if let age {
-            !age.trimmingCharacters(in: .whitespaces).isEmpty && Self.isValidAge(age)
-        } else {
-            profile.age(on: date) != nil
-        }
-        let hasBodyweight: Bool = if let bodyweight {
-            !bodyweight.trimmingCharacters(in: .whitespaces).isEmpty
-                && Self.isValidBodyweight(bodyweight, units: units ?? profile.units)
-        } else {
-            profile.bodyweightKg != nil
-        }
-        return hasAge && hasBodyweight && (gender ?? profile.gender) != nil
+    /// Blank measurements are valid. Check supplied values before using them.
+    public func hasValidMeasurements(in units: UnitSystem) -> Bool {
+        Self.isValidAge(age ?? "") && Self.isValidBodyweight(bodyweight ?? "", units: units)
     }
 
     /// `profile` with the touched answers written in.

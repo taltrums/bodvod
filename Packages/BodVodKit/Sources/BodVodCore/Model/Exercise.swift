@@ -347,6 +347,11 @@ extension Exercise {
 // MARK: - Derived properties
 
 extension Exercise {
+    /// Whether this movement can be recorded by the repetition-based workout logger.
+    public var supportsRepLogging: Bool {
+        loadStyle != .timeOrDistance
+    }
+
     public var primaryMuscles: [Muscle] {
         contributions.filter { $0.role == .primary }.map(\.muscle)
     }

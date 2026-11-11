@@ -423,12 +423,28 @@ public actor SQLiteWorkoutStore: WorkoutStore {
     /// of training in the file.
     public func save(sessions: [WorkoutSession]) async throws {
         guard !sessions.isEmpty else { return }
-        let db = try db()
-        try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")
-        do {
+        try transaction {
             for session in sessions {
                 try write(session: session)
             }
+        }
+    }
+
+    public func save(archive: ExportArchive) async throws {
+        try transaction {
+            for session in archive.sessions {
+                try write(session: session)
+            }
+            try saveSetting("profile", archive.profile)
+            try saveSetting("recovery", archive.recovery)
+        }
+    }
+
+    private func transaction(_ body: () throws -> Void) throws {
+        let db = try db()
+        try Self.exec(db, "BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            try body()
             try Self.exec(db, "COMMIT;")
         } catch {
             try? Self.exec(db, "ROLLBACK;")

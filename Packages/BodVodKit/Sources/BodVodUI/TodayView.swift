@@ -16,6 +16,7 @@ public struct TodayView: View {
     @State private var dismissedSleepRestSuggestionDay: Date?
     /// A day being planned from the week at the top or the quest panel.
     @State private var dayToPlan: DayToPlan?
+    @State private var showsPastWorkout = false
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -47,7 +48,7 @@ public struct TodayView: View {
                         form: model.trainingForm, coins: model.coins, stepsToday: model.stepsToday
                     )
                 }
-                HealthWorkoutPrompt(model: model, onOpenWorkout: onOpenWorkout)
+                HealthWorkoutPrompt(model: model) { showsPastWorkout = true }
                 keepQuestionCard
                 ReadinessRow(model: model)
                 if model.activeSession == nil {
@@ -66,9 +67,15 @@ public struct TodayView: View {
         .sheet(item: $dayToPlan) { item in
             PlanDaySheet(model: model, day: item.day)
         }
+        .sheet(isPresented: $showsPastWorkout, onDismiss: {
+            if model.activeSession != nil { onOpenWorkout() }
+        }) {
+            PastWorkoutSheet(model: model)
+        }
     }
 
     @ViewBuilder private var problems: some View {
+        DraftPersistenceNotice(model: model)
         if let problem = model.storageUnavailableReason {
             NoticeBanner(text: problem, symbolName: "exclamationmark.triangle")
         }
@@ -136,12 +143,17 @@ public struct TodayView: View {
                     Label("Build my own workout", systemImage: "square.and.pencil")
                 }
                 .buttonStyle(.secondaryFullWidth)
+                .disabled(!model.canStartWorkout)
             }
             .systemPanel(isRest ? "Rest day" : "No quest today", symbolName: "moon.zzz")
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     questSummary
+                    Text(model.plan.prefix(3).map(\.exercise.name).joined(separator: " · "))
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
                     scheduleLine
                 }
                 if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
@@ -172,6 +184,7 @@ public struct TodayView: View {
                     }
                     .buttonStyle(.secondaryFullWidth)
                 }
+                .disabled(!model.canStartWorkout)
             }
             .systemPanel("Daily quest", symbolName: "scroll")
         }

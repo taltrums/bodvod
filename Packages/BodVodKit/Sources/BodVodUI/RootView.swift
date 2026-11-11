@@ -80,6 +80,7 @@ public struct RootView: View {
                 .tag(candidate)
             }
         }
+        .disabled(model.isRestoringArchive)
         // The colour tokens are read as statics, not observed, so a new theme
         // rebuilds the screens to pick it up. The workout itself lives in the model
         // and survives; only on-screen state like scroll position starts over.
@@ -102,6 +103,7 @@ public struct RootView: View {
             // A workout put back after the app was closed opens where you left it, not
             // behind Today.
             if !wasTraining, model.activeSession != nil { tab = .workout }
+            offerHealthInviteIfDue()
         }
         // Starts the clock for the one-time tip prompt, and finishes any tip completed
         // while the app was closed. Neither contacts the App Store.
@@ -131,7 +133,12 @@ public struct RootView: View {
                 Task { await model.refreshHealth() }
                 // Answers given from a reminder while BodVod was away, and the
                 // reminders put back in line with the plan.
-                Task { await model.refreshSchedule() }
+                Task {
+                    await model.refreshSchedule()
+                    if model.draftError != nil, model.canRetryDraftPersistence {
+                        await model.retryDraftPersistence()
+                    }
+                }
                 Task { await lock.sceneDidBecomeActive() }
                 offerHealthInviteIfDue()
             default:
@@ -259,7 +266,8 @@ public struct RootView: View {
     /// turned Apple Health on is asked whether to; someone who turned it on before
     /// steps were read is asked for steps. Once per phone, either way.
     private func offerHealthInviteIfDue() {
-        guard !checkedHealthInvite, !showsIntroduction, !isCovered, plannedDay == nil else { return }
+        guard model.hasLoaded, model.activeSession == nil, !checkedHealthInvite,
+              !showsIntroduction, !isCovered, plannedDay == nil else { return }
         checkedHealthInvite = true
         guard model.isHealthInviteDue else { return }
         invitesForSteps = model.asksForNewHealthAccess

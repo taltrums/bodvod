@@ -436,7 +436,9 @@ public enum WorkoutGenerator {
         // Pattern usage over the trailing week, mutated as picks are made.
         var axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
 
-        let permitted = catalog.exercises.filter { profile.permits($0, on: date) }
+        let permitted = catalog.exercises.filter {
+            $0.supportsRepLogging && profile.permits($0, on: date)
+        }
         let candidates = permitted.filter { focus.includes($0) }
         var notes: [String] = []
 
@@ -746,7 +748,7 @@ public enum WorkoutGenerator {
 
         let axisCounts = axisUsage(in: history, catalog: catalog, endingAt: date)
         let candidates = catalog.exercises.filter {
-            profile.permits($0, on: date) && focus.includes($0)
+            $0.supportsRepLogging && profile.permits($0, on: date) && focus.includes($0)
                 && !exerciseIDs.contains($0.id)
         }
 

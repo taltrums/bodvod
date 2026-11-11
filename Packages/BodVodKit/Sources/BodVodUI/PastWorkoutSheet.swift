@@ -71,7 +71,7 @@ struct PastWorkoutSheet: View {
                             .padding(.vertical, 4)
                     }
                     .buttonStyle(.primary)
-                    .disabled(model.activeSession != nil)
+                    .disabled(!model.canStartWorkout)
 
                     if model.activeSession != nil {
                         Text("Finish or discard the workout in progress first.")

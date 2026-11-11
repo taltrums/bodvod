@@ -30,7 +30,7 @@ security work from drifting into theatre.
 | Workout history | Phone lost or stolen while locked | Yes | iOS Data Protection; DB, sidecars and the workout-in-progress file at `completeUnlessOpen` ✅ |
 | Workout history | Read from a backup file left in iCloud Drive or email | Yes | `.bodvod` backups sealed with AES-GCM ✅ |
 | Everything | Third-party SDK exfiltration | **Eliminated** | Zero external dependencies ✅ |
-| Everything | Network interception | **Eliminated** for app data | No networking code sends app data; the only web content is YouTube's player, loaded on a tap ✅ |
+| Everything | Network interception | **Eliminated** for app data | No networking code sends app data; exercise video links open in the browser or YouTube app ✅ |
 | App integrity | Malicious import file | Yes | Size checked before reading, schema version before decoding, full validation before any write ✅ |
 | Backup key | Key lost, data unrecoverable | Yes — the most likely *real* failure | Displayable recovery key with a typo-catching checksum ✅ |
 | Workout history | Database silently damaged | Yes | `quick_check` on every open; refused and left untouched ✅ |
@@ -76,15 +76,9 @@ connect to the host, and sends nothing — no identifier, no training data. The 
 learns your IP because your *browser* requested a page, exactly as if you had typed
 the address. The destination is shown in the UI before you tap.
 
-⚠️ **Video demos load YouTube's player, and only once tapped.** Some exercise guides
-have a "Watch a video demo" card (`Sources/BodVodUI/ExerciseVideoDemo.swift`). The card
-is drawn locally with no thumbnail, so opening a guide contacts nobody. Tapping it
-loads YouTube's embedded player from `youtube-nocookie.com` in a web view with a
-non-persistent data store, so no cookies or storage outlive the sheet. YouTube then
-learns your IP, device details and which video you watched, under Google's privacy
-policy, which the card links to before the tap. The embed URL carries only the video
-id and standard player parameters; no workout, profile or health data goes in it, and
-links out of the player open in the system browser.
+**Video links open outside BodVod.** Some exercise guides link to YouTube. The
+system opens the video in the browser or YouTube app when the user taps it. The
+link contains the video ID. The offline guide works without opening it.
 
 ⚠️ **The tip jar talks to the App Store, through StoreKit, and only once opened.**
 Opening it (`Sources/BodVodUI/TipJar.swift`) asks Apple for the tips' local prices,
@@ -313,10 +307,11 @@ everything", and a picked or filmed clip is deleted as soon as the overlay is ma
 Opt-in and read-only: sleep analysis, HRV (SDNN), resting heart rate, step count, and
 workouts. Nothing is written. Nothing is requested until "Use Apple Health" (or "Allow
 steps") is tapped in Settings or in the one-time invitation, and the app works fully with any or all of it denied. Readings are held in
-memory only (`UserProfile.health` is left out of the profile's coding keys), so they
-never reach the database, a backup archive, or an export. `UserDefaults` keeps the
-on/off switch, which set of types was last asked for, whether the invitation was
-shown, and the identifiers of workouts already asked about on Today.
+memory only. A detected workout can open the manual logger, where the user enters
+the details and sets. Preferences record the on/off switch, the permission version,
+whether the invitation was shown and when step coins began. Dismissed workout IDs
+stay in memory. On iPhone, the app excludes the workout directory from automatic
+device backups.
 
 ### Watch link ⬜
 

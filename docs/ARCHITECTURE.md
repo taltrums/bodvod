@@ -379,13 +379,10 @@ across every card.
 
 ### The first-launch introduction
 
-`BodVodUI/Onboarding.swift`, five pages, shown once per install and replayable from
-Settings: what the app does, how the plan is made, what to log, **how backups and the
-recovery key work**, and the optional app lock. The recovery key is explained up front
-rather than discovered in Settings, because the moment someone needs it is after the
-phone is already gone — the page offers to show the key there and then. The
-introduction is held back while the app is locked, so it never appears over the lock
-screen.
+Welcome offers Quick Start with goal, equipment and time, a backup restore, and
+a guided setup. Age, gender and bodyweight are optional. Guided setup covers
+logging, backups and the recovery key, and the app lock. The introduction waits
+until the app is unlocked.
 
 ### Why the recovery screen is a grid, not a body
 

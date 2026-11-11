@@ -82,9 +82,8 @@ public final class AppModel {
     public internal(set) var healthReading: HealthSnapshot? {
         didSet { profile.health = healthReading }
     }
-    /// Workouts from Apple Health already answered on Today, so each is asked about
-    /// once. Health's identifiers only, kept on this phone.
-    var answeredHealthWorkouts: [UUID] = HealthPreferences.answeredWorkouts
+    /// Health identifiers dismissed during this launch. Kept in memory only.
+    var answeredHealthWorkouts: Set<UUID> = []
     /// Which of the schedule's reminders are on: this phone's setting, not the
     /// profile's. See `AppModel+Schedule.swift`.
     public internal(set) var reminderSettings: ScheduleReminderSettings = ScheduleStorage.settings
@@ -237,9 +236,15 @@ public final class AppModel {
         unreadable[.profile] != nil
     }
 
+    var isRecoveryUnreadable: Bool {
+        unreadable[.recovery] != nil
+    }
+
     /// Set once ``load()`` has read what is saved. Until then the profile is the
     /// default one, and nothing may replace the phone's reminders from it.
-    @ObservationIgnored var hasLoaded = false
+    private(set) var hasLoaded = false
+    private(set) var isRestoringArchive = false
+    private var settingsWritesInFlight = 0
     /// What the reminders looked like at the last sync, so a recompute that changes
     /// nothing about them leaves the notification centre alone.
     @ObservationIgnored var lastReminderSignature: Set<String>?
@@ -378,7 +383,8 @@ public final class AppModel {
         asOf: Date = SampleData.reference,
         followsWallClock: Bool = false,
         seedsSampleHistory: Bool = false,
-        storageUnavailableReason: String? = nil
+        storageUnavailableReason: String? = nil,
+        draftStorageUnavailable: Bool = false
     ) {
         let result = ExerciseCatalog.bundledResult
         catalog = result.catalog
@@ -386,6 +392,8 @@ public final class AppModel {
         self.store = store
         self.draftStore = draftStore
         self.storageUnavailableReason = storageUnavailableReason
+        self.draftStorageUnavailable = draftStorageUnavailable
+        HealthPreferences.removeLegacyWorkoutIdentifiers()
         self.followsWallClock = followsWallClock
         self.seedsSampleHistory = seedsSampleHistory
 
@@ -509,6 +517,13 @@ public final class AppModel {
 
     /// The write waiting to happen, so a run of taps becomes one write.
     private var draftWrite: Task<Void, Never>?
+    private var draftSave: Task<Void, Never>?
+    private var draftLoaded = false
+    private var isReadingDraft = false
+    private let draftStorageUnavailable: Bool
+    public private(set) var draftError: String?
+    public var canRetryDraftPersistence: Bool { !draftStorageUnavailable && !isReadingDraft }
+    public var canStartWorkout: Bool { activeSession == nil && draftLoaded }
 
     /// Called whenever anything that belongs in the draft changes. A moment later the
     /// draft is written, or removed when there is no workout any more.
@@ -530,6 +545,17 @@ public final class AppModel {
     }
 
     private func writeDraft() async {
+        guard draftLoaded, !draftStorageUnavailable else { return }
+        let previous = draftSave
+        let next = Task {
+            await previous?.value
+            await persistDraft()
+        }
+        draftSave = next
+        await next.value
+    }
+
+    private func persistDraft() async {
         do {
             if let session = activeSession {
                 try await draftStore.save(WorkoutDraft(
@@ -544,25 +570,51 @@ public final class AppModel {
             } else {
                 try await draftStore.clear()
             }
+            draftError = nil
         } catch {
-            // Not surfaced: the workout is still here and the next change tries
-            // again, and a banner about a file nobody asked for would read as the
-            // workout itself failing to save, which it has not.
+            draftError = activeSession == nil
+                ? "The previous workout draft could not be cleared. Try again."
+                : "The current workout could not be saved for resuming. Finish it or retry before closing BodVod."
+        }
+    }
+
+    public func retryDraftPersistence() async {
+        if draftLoaded {
+            await flushDraft()
+        } else {
+            await restoreDraft()
         }
     }
 
     /// Pick up the workout left in progress, if there is one, however long ago it was
     /// left. Only you end a workout. See ``WorkoutDraft/restored(history:now:)``.
     ///
-    /// A draft that cannot be read is dropped: it was never history, and left in place
-    /// it would stand in the way of every later one. One already in history was
-    /// finished, and only clearing it did not happen, so it goes too.
+    /// Keep a draft through temporary read errors. Clear malformed drafts and drafts
+    /// that already appear in saved history.
     private func restoreDraft() async {
-        guard activeSession == nil else { return }
+        guard !draftLoaded, !isReadingDraft else { return }
+        isReadingDraft = true
+        defer { isReadingDraft = false }
+        if draftStorageUnavailable {
+            draftLoaded = true
+            draftError = "Workout drafts are unavailable. Finish the workout before closing BodVod."
+            return
+        }
         do {
-            guard let saved = try await draftStore.load() else { return }
+            let saved: WorkoutDraft?
+            do {
+                saved = try await draftStore.load()
+            } catch StoreError.corruptRecord {
+                try await draftStore.clear()
+                draftLoaded = true
+                draftError = "A damaged workout draft could not be recovered."
+                return
+            }
+            draftLoaded = true
+            draftError = nil
+            guard let saved else { return }
             guard let draft = saved.restored(history: sessions, now: Date()) else {
-                try? await draftStore.clear()
+                await writeDraft()
                 return
             }
             // The rest first, so the session's check on it finds it in place.
@@ -573,7 +625,7 @@ public final class AppModel {
             swappedOut = draft.swappedOut
             leftAt = draft.leftAt
         } catch {
-            try? await draftStore.clear()
+            draftError = "Your saved workout draft could not be opened. Unlock your device and retry."
         }
     }
 
@@ -633,6 +685,9 @@ public final class AppModel {
     /// Each one counts as readable again only once its own save has worked, so a failed
     /// write leaves the warning up rather than claiming the change is kept.
     public func replaceUnreadableSettings() async {
+        guard !isRestoringArchive else { return }
+        settingsWritesInFlight += 1
+        defer { settingsWritesInFlight -= 1 }
         do {
             try await store.save(profile: profile)
             unreadable[.profile] = nil
@@ -647,6 +702,9 @@ public final class AppModel {
     /// Persist the profile and recovery settings. Called from the settings screen.
     /// A setting that could not be read at launch is skipped — see ``unreadable``.
     public func saveSettings() async {
+        guard !isRestoringArchive else { return }
+        settingsWritesInFlight += 1
+        defer { settingsWritesInFlight -= 1 }
         do {
             if unreadable[.profile] == nil {
                 try await store.save(profile: profile)
@@ -664,7 +722,7 @@ public final class AppModel {
 
     /// Turn today's plan into a workout of prescribed, uncompleted sets.
     public func startWorkout() {
-        guard activeSession == nil, !plan.isEmpty else { return }
+        guard canStartWorkout, !plan.isEmpty else { return }
 
         let entries = plan.enumerated().map { index, planned in
             ExerciseEntry(
@@ -754,7 +812,7 @@ public final class AppModel {
     /// Loads come from the progression engine as it stands today, not from whatever they
     /// were when the template was written — so the same template gets harder as you do.
     public func startWorkout(from template: WorkoutTemplate) async {
-        guard activeSession == nil else { return }
+        guard canStartWorkout else { return }
 
         var session = template.instantiate(
             profile: planningProfile, history: sessions, catalog: catalog,
@@ -765,8 +823,7 @@ public final class AppModel {
             session.addWarmUps(catalog: catalog, equipment: planningProfile.equipment)
         }
         guard !session.entries.isEmpty else {
-            storeError = "Nothing in \"\(template.name)\" is available with your current "
-                + "equipment and exclusions."
+            storeError = "None of the exercises in \"\(template.name)\" can be logged right now."
             return
         }
         activeSession = session
@@ -783,7 +840,7 @@ public final class AppModel {
     public func unavailableCount(in template: WorkoutTemplate) -> Int {
         template.items.count { item in
             guard let exercise = catalog.exercise(id: item.exerciseID) else { return true }
-            return !profile.permits(exercise, on: asOf)
+            return !exercise.supportsRepLogging || !profile.permits(exercise, on: asOf)
         }
     }
 
@@ -795,7 +852,7 @@ public final class AppModel {
     /// ones you write yourself. Recording a hand-built session as generated would make
     /// that question unanswerable.
     public func startFreestyleWorkout() {
-        guard activeSession == nil else { return }
+        guard canStartWorkout else { return }
         activeSession = WorkoutSession(
             startedAt: now,
             title: "My workout",
@@ -816,7 +873,7 @@ public final class AppModel {
     /// saved as lasting `minutes`. No rest timer and no warm-ups are added — this is
     /// writing down what you did, not doing it.
     public func startPastWorkout(at startedAt: Date, minutes: Int, title: String) {
-        guard activeSession == nil else { return }
+        guard canStartWorkout else { return }
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         activeSession = WorkoutSession(
             // Never in the future: that is not a past workout.
@@ -861,7 +918,7 @@ public final class AppModel {
     /// session should mean choosing the *movements*, not re-deriving your working weight
     /// from memory.
     public func addExercise(_ exercise: Exercise) {
-        guard var session = activeSession else { return }
+        guard exercise.supportsRepLogging, var session = activeSession else { return }
         guard !session.entries.contains(where: { $0.exerciseID == exercise.id }) else { return }
 
         let entry = prescribedEntry(
@@ -929,7 +986,7 @@ public final class AppModel {
         to exercise: Exercise,
         missing: Set<Equipment>? = nil
     ) {
-        guard var session = activeSession,
+        guard exercise.supportsRepLogging, var session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID })
         else { return }
         if let missing { missingGear = missing }
@@ -996,7 +1053,10 @@ public final class AppModel {
         let taken = Set(activeSession?.entries.map(\.exerciseID) ?? [])
         let pool = query.isEmpty ? catalog.exercises : catalog.search(query)
         return pool
-            .filter { profile.permits($0, on: asOf) && !taken.contains($0.id) }
+            .filter {
+                $0.supportsRepLogging && profile.permits($0, on: asOf)
+                    && !taken.contains($0.id)
+            }
             .sorted { $0.name < $1.name }
     }
 
@@ -1102,6 +1162,11 @@ public final class AppModel {
             pastWorkoutMinutes = nil
             activeRest = nil
             forgetSwaps()
+            return nil
+        }
+
+        if let storageUnavailableReason {
+            finishError = storageUnavailableReason
             return nil
         }
 
@@ -1408,24 +1473,19 @@ public final class AppModel {
     /// Returns the number of sessions that actually changed, so the UI can report what
     /// happened rather than a vague "done".
     @discardableResult
-    public func importArchive(_ archive: ExportArchive) async -> Int {
+    public func importArchive(_ archive: ExportArchive) async throws -> Int {
+        guard hasLoaded, historyLoadError == nil, storageUnavailableReason == nil else {
+            throw StoreError.operationFailed("workout storage is unavailable")
+        }
+        guard !isRestoringArchive, settingsWritesInFlight == 0 else {
+            throw StoreError.operationFailed("another data operation is in progress")
+        }
+        isRestoringArchive = true
+        defer { isRestoringArchive = false }
+        try await store.save(archive: archive)
         let plan = DataTransfer.plan(importing: archive, into: sessions)
         let merged = DataTransfer.merged(importing: archive, into: sessions)
-
-        do {
-            // Sessions first, then settings, so a failure part-way leaves the log
-            // consistent rather than the settings pointing at history that is not there.
-            try await store.save(sessions: archive.sessions)
-            try await store.save(profile: archive.profile)
-            try await store.save(recovery: archive.recovery)
-            storeError = nil
-        } catch {
-            storeError = String(describing: error)
-            // Nothing is applied in memory if the write failed — otherwise the UI would
-            // show imported data that is not on disk and will vanish on relaunch.
-            return 0
-        }
-
+        storeError = nil
         profile = archive.profile
         recovery = archive.recovery
         // Both were just written over on purpose, so neither is unreadable any more.

@@ -1,6 +1,7 @@
 import BodVodCore
 import BodVodStore
 import Foundation
+import SQLite3
 
 // Persistence tests.
 //
@@ -132,6 +133,50 @@ let storeSuite = TestSuite(
         },
 
         // MARK: - SQLite
+
+        TestCase("an archive rolls back when saving its recovery settings fails") { t in
+            let url = temporaryStoreURL()
+            defer { removeStore(at: url) }
+            let store = try SQLiteWorkoutStore(url: url)
+            let original = UserProfile(goal: .strength)
+            let archive = ExportArchive(
+                exportedAt: storeEpoch, profile: UserProfile(goal: .hypertrophy),
+                recovery: RecoveryProfile(scale: 1.4), sessions: [sampleSession(daysAgo: 1)]
+            )
+            try waitFor { try await store.save(profile: original) }
+
+            var connection: OpaquePointer?
+            let opened = sqlite3_open(url.path, &connection)
+            defer { sqlite3_close(connection) }
+            guard opened == SQLITE_OK else { t.fail("could not open test connection"); return }
+            let trigger = """
+                CREATE TRIGGER fail_recovery BEFORE INSERT ON settings
+                WHEN NEW.key = 'recovery'
+                BEGIN SELECT RAISE(ABORT, 'injected write failure'); END;
+                """
+            guard sqlite3_exec(connection, trigger, nil, nil, nil) == SQLITE_OK else {
+                t.fail("could not install failure trigger")
+                return
+            }
+            do {
+                try waitFor { try await store.save(archive: archive) }
+                t.fail("the injected write should fail")
+            } catch {
+                let profile = try waitFor { try await store.loadProfile() }
+                let count = try waitFor { try await store.sessionCount() }
+                t.expectEqual(profile, original, "profile write rolled back")
+                t.expectEqual(count, 0, "session writes rolled back")
+            }
+            guard sqlite3_exec(connection, "DROP TRIGGER fail_recovery;", nil, nil, nil) == SQLITE_OK
+            else { t.fail("could not remove failure trigger"); return }
+            try waitFor { try await store.save(archive: archive) }
+            let profile = try waitFor { try await store.loadProfile() }
+            let recovery = try waitFor { try await store.loadRecoveryProfile() }
+            let sessions = try waitFor { try await store.loadSessions() }
+            t.expectEqual(profile, archive.profile, "profile is restored on retry")
+            t.expectEqual(recovery, archive.recovery, "recovery is restored on retry")
+            t.expectEqual(sessions, archive.sessions, "retry saves the session once")
+        },
 
         TestCase("data survives closing and reopening the database") { t in
             // The whole point of persistence. Two separate store instances over one

@@ -174,7 +174,8 @@ extension WorkoutTemplate {
 
         for item in items.sorted(by: { $0.order < $1.order }) {
             guard let exercise = catalog.exercise(id: item.exerciseID) else { continue }
-            guard profile.permits(exercise, on: date) else { continue }
+            guard exercise.supportsRepLogging, profile.permits(exercise, on: date)
+            else { continue }
 
             let prescription = ProgressionEngine.prescribe(
                 exercise: exercise, history: history, profile: profile,

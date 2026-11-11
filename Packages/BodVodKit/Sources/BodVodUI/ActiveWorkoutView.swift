@@ -50,6 +50,7 @@ public struct ActiveWorkoutView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
+                DraftPersistenceNotice(model: model)
                 if let session = model.activeSession {
                     // Record detection scans the saved history. Resolve it once per
                     // body update and share it with the header and exercise rows.
@@ -87,6 +88,7 @@ public struct ActiveWorkoutView: View {
                 }
             }
             .padding(Theme.gutter)
+            .disabled(isSaving)
         }
         .scrollDismissesKeyboard(.interactively)
         // The number pad has no return key, so a typed weight needs a way out.
@@ -265,6 +267,7 @@ public struct ActiveWorkoutView: View {
         hasActiveRecord: Bool
     ) -> some View {
         let exercise = model.catalog.exercise(id: entry.exerciseID)
+        let canLogSets = exercise?.supportsRepLogging != false
         let supersetLabel = session.supersetLabel(for: entry.id)
         // Linking with the next exercise means something only when it is not already
         // in this superset.
@@ -359,6 +362,13 @@ public struct ActiveWorkoutView: View {
                 swapPicker(entry)
             }
 
+            if !canLogSets, hasWorkLeft {
+                Text("This movement needs time or distance logging. Swap it to finish the remaining sets.")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             // What you did last time, right above the sets, so you can see the numbers
             // you are trying to match or beat without leaving the workout.
             if let last = model.lastTime(of: entry.exerciseID) {
@@ -374,7 +384,8 @@ public struct ActiveWorkoutView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            ForEach(Array(entry.sets.enumerated()), id: \.element.id) { index, record in
+            let visibleSets = entry.sets.enumerated().filter { canLogSets || $0.element.isCompleted }
+            ForEach(visibleSets, id: \.element.id) { index, record in
                 SetRow(
                     number: numbers[index],
                     record: record,
@@ -407,7 +418,7 @@ public struct ActiveWorkoutView: View {
 
             // How to load the bar for the next set to do, so there is no maths
             // between sets.
-            if let exercise,
+            if canLogSets, let exercise,
                let next = entry.sets.first(where: { !$0.isCompleted }),
                let loading = PlateMath.loadingSummary(
                    for: next.weightKg, style: exercise.loadStyle,
@@ -420,12 +431,14 @@ public struct ActiveWorkoutView: View {
                     .accessibilityLabel("Plates for the next set. \(loading)")
             }
 
-            Button {
-                model.addSet(toEntry: entry.id)
-            } label: {
-                Label("Add a set", systemImage: "plus")
+            if canLogSets {
+                Button {
+                    model.addSet(toEntry: entry.id)
+                } label: {
+                    Label("Add a set", systemImage: "plus")
+                }
+                .buttonStyle(.secondaryFullWidth)
             }
-            .buttonStyle(.secondaryFullWidth)
         }
         .card()
         // A superset's exercises share a rule down their leading edge, so the group
@@ -1030,8 +1043,25 @@ public struct ActiveWorkoutView: View {
 }
 
 /// One set: the target, the fields, and a single tap to log it.
+struct DraftPersistenceNotice: View {
+    let model: AppModel
+
+    var body: some View {
+        if let error = model.draftError {
+            VStack(alignment: .leading, spacing: 6) {
+                NoticeBanner(text: error, symbolName: "exclamationmark.triangle")
+                if model.canRetryDraftPersistence {
+                    Button("Retry workout draft") { Task { await model.retryDraftPersistence() } }
+                        .buttonStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
 struct SetRow: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let number: Int
     let record: SetRecord
@@ -1041,84 +1071,127 @@ struct SetRow: View {
     let onToggle: () -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(record.kind == .warmup ? "W" : "\(number)")
-                .scaledFont(13, weight: .semibold, design: .rounded)
-                .monospacedDigit()
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .frame(width: 16, alignment: .center)
-                .accessibilityLabel(record.kind == .warmup ? "Warm-up set" : "Set \(number)")
-
-            stepper(
-                label: "reps",
-                value: "\(record.reps)",
-                onDown: { onChange(max(0, record.reps - 1), nil, nil) },
-                onUp: { onChange(record.reps + 1, nil, nil) },
-                // Typed too: a set of 20 is a lot of taps.
-                onTyped: { text in
-                    guard let reps = NumberEntry.whole(text), reps <= Self.maximumReps else {
-                        return false
+        Group {
+            if record.isCompleted {
+                HStack {
+                    setNumber
+                    Text(completedSummary)
+                        .font(Theme.body)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    Spacer(minLength: 0)
+                    logButton
+                }
+            } else if dynamicTypeSize.isAccessibilitySize {
+                expanded(columns: [GridItem(.flexible())])
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        setNumber
+                        setFields
+                        Spacer(minLength: 0)
+                        logButton
                     }
-                    onChange(reps, nil, nil)
-                    return true
-                },
-                typesWholeNumbers: true
-            )
-
-            if tracksWeight {
-                let step = units == .metric ? 2.5 : Mass.kgPerPound * 5
-                stepper(
-                    label: units.abbreviation,
-                    value: Mass.formatted(record.weightKg, in: units, includeUnit: false),
-                    onDown: { onChange(nil, max(0, record.weightKg - step), nil) },
-                    onUp: { onChange(nil, record.weightKg + step, nil) },
-                    // Typed as well as stepped: gyms differ in what their dumbbells
-                    // and plates go up by, and +/- only moves in one size of step.
-                    onTyped: { text in
-                        guard let value = NumberEntry.decimal(text) else { return false }
-                        let kg = Mass.canonical(value, from: units)
-                        guard kg <= Self.maximumWeightKg else { return false }
-                        onChange(nil, kg, nil)
-                        return true
-                    }
-                )
+                    expanded(columns: [GridItem(.adaptive(minimum: 132), spacing: 6)])
+                }
             }
-
-            stepper(
-                label: "RIR",
-                value: record.rir.map {
-                    $0.formatted(.number.precision(.fractionLength(0...1)))
-                } ?? "—",
-                onDown: { onChange(nil, nil, max(0, (record.rir ?? 2) - 1)) },
-                onUp: { onChange(nil, nil, min(5, (record.rir ?? 2) + 1)) }
-            )
-
-            Spacer(minLength: 4)
-
-            // The one tap that matters on this screen, so it is the biggest target
-            // in the row and answers with a pop and a tap you can feel.
-            Button {
-                onToggle()
-            } label: {
-                Image(systemName: record.isCompleted
-                    ? "checkmark.circle.fill" : "circle")
-                    .scaledFont(30, weight: .regular)
-                    .foregroundStyle(record.isCompleted
-                        ? Theme.statusGood
-                        : Theme.inkMuted.resolve(scheme))
-                    .symbolEffect(.bounce, value: record.isCompleted)
-                    .frame(minWidth: 40, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.impact(weight: .medium), trigger: record.isCompleted) { _, isDone in
-                isDone
-            }
-            .help(record.isCompleted ? "Undo this set" : "Log this set")
-            .accessibilityLabel(record.isCompleted ? "Undo this set" : "Log this set")
         }
         .padding(.vertical, 2)
-        .opacity(record.isCompleted ? 0.6 : 1)
+    }
+
+    private var completedSummary: String {
+        let load = HistoryFormat.load(record, tracksWeight: tracksWeight, units: units)
+        guard let rir = record.rir else { return load }
+        return load + " · " + HistoryFormat.decimal(rir) + " RIR"
+    }
+
+    private func expanded(columns: [GridItem]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                setNumber
+                Spacer()
+                logButton
+            }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 4) {
+                setFields
+            }
+        }
+    }
+
+    private var setNumber: some View {
+        Text(record.kind == .warmup ? "W" : "\(number)")
+            .scaledFont(13, weight: .semibold, design: .rounded)
+            .monospacedDigit()
+            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+            .frame(minWidth: 16)
+            .accessibilityLabel(record.kind == .warmup ? "Warm-up set" : "Set \(number)")
+    }
+
+    @ViewBuilder private var setFields: some View {
+        stepper(
+            label: "reps",
+            value: "\(record.reps)",
+            onDown: { onChange(max(0, record.reps - 1), nil, nil) },
+            onUp: { onChange(min(record.reps, Self.maximumReps - 1) + 1, nil, nil) },
+            // Typed too: a set of 20 is a lot of taps.
+            onTyped: { text in
+                guard let reps = NumberEntry.whole(text), reps <= Self.maximumReps else {
+                    return false
+                }
+                onChange(reps, nil, nil)
+                return true
+            },
+            typesWholeNumbers: true
+        )
+
+        if tracksWeight {
+            let step = units == .metric ? 2.5 : Mass.kgPerPound * 5
+            stepper(
+                label: units.abbreviation,
+                value: Mass.formatted(record.weightKg, in: units, includeUnit: false),
+                onDown: { onChange(nil, max(0, record.weightKg - step), nil) },
+                onUp: { onChange(nil, min(Self.maximumWeightKg, record.weightKg + step), nil) },
+                // Typed as well as stepped: gyms differ in what their dumbbells
+                // and plates go up by, and +/- only moves in one size of step.
+                onTyped: { text in
+                    guard let value = NumberEntry.decimal(text) else { return false }
+                    let kg = Mass.canonical(value, from: units)
+                    guard kg <= Self.maximumWeightKg else { return false }
+                    onChange(nil, kg, nil)
+                    return true
+                }
+            )
+        }
+
+        stepper(
+            label: "RIR",
+            value: record.rir.map {
+                $0.formatted(.number.precision(.fractionLength(0...1)))
+            } ?? "—",
+            onDown: { onChange(nil, nil, max(0, (record.rir ?? 2) - 1)) },
+            onUp: { onChange(nil, nil, min(5, (record.rir ?? 2) + 1)) }
+        )
+    }
+
+    private var logButton: some View {
+        Button {
+            onToggle()
+        } label: {
+            Image(systemName: record.isCompleted
+                ? "checkmark.circle.fill" : "circle")
+                .scaledFont(30, weight: .regular)
+                .foregroundStyle(record.isCompleted
+                    ? Theme.statusGood
+                    : Theme.inkMuted.resolve(scheme))
+                .symbolEffect(.bounce, value: record.isCompleted)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .medium), trigger: record.isCompleted) { _, isDone in
+            isDone
+        }
+        .help(record.isCompleted ? "Undo this set" : "Log this set")
+        .accessibilityLabel(record.isCompleted ? "Undo this set" : "Log this set")
     }
 
     /// The heaviest weight a set can be typed as, the same limit as editing history.
@@ -1138,7 +1211,7 @@ struct SetRow: View {
             Button { onDown() } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 11, weight: .bold))
-                    .frame(width: 22, height: 36)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1163,12 +1236,12 @@ struct SetRow: View {
                     .scaledFont(10, weight: .medium)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
             }
-            .frame(minWidth: 30)
+            .frame(minWidth: 44, minHeight: 44)
 
             Button { onUp() } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 11, weight: .bold))
-                    .frame(width: 22, height: 36)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1217,7 +1290,7 @@ struct TypedValue: View {
             .scaledFont(15, weight: .bold, design: .rounded)
             .monospacedDigit()
             .foregroundStyle(isValid ? Theme.inkPrimary.resolve(scheme) : Theme.statusCritical)
-            .frame(width: 44)
+            .frame(minWidth: 44, minHeight: 44)
             .focused($isFocused)
             #if os(iOS)
             .keyboardType(wholeNumbers ? .numberPad : .decimalPad)

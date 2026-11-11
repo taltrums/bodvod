@@ -22,8 +22,8 @@ struct HealthSettings: View {
                         + "below."
                 )
                 caption(
-                    "Read on this phone each time BodVod opens. Nothing is saved by BodVod "
-                        + "or sent anywhere, and BodVod writes nothing to Apple Health."
+                    "BodVod uses these readings in memory for planning and step rewards. Detected "
+                        + "workouts can open the manual logger, where you enter the details yourself."
                 )
 
                 if isOn {
@@ -267,7 +267,7 @@ struct HealthInviteView: View {
                     point("moon.zzz", "Sleep, HRV and resting heart rate",
                           "Suggest a check-in answer. A short night can make the plan lighter.")
                     point("figure.walk", "Steps",
-                          "A day with a lot more walking than usual counts a little toward leg recovery.")
+                          "Extra walking counts toward leg recovery, and steps earn coins for character rewards.")
                     if !asksForSteps {
                         point("figure.run", "Other workouts",
                               "Runs, rides and sessions from a watch count toward recovery.")
@@ -364,11 +364,11 @@ struct HealthInviteView: View {
 
 /// "Was this today's workout?", for a strength workout from today that Apple Health
 /// has and BodVod does not: recorded on an Apple Watch, a Fitbit, a Garmin or a WHOOP
-/// while the phone stayed in the bag. Shown once per workout, and only then.
+/// while the phone stayed in the bag. Offers a separate manual log.
 struct HealthWorkoutPrompt: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
-    let onOpenWorkout: () -> Void
+    let onLogManually: () -> Void
 
     var body: some View {
         if let workout = model.outsideStrengthWorkoutToAsk {
@@ -387,12 +387,11 @@ struct HealthWorkoutPrompt: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
-                    Button("Yes, log it") {
-                        model.logOutsideWorkout(workout)
-                        onOpenWorkout()
+                    Button("Log manually") {
+                        onLogManually()
                     }
                     .buttonStyle(.primaryCompact)
-                    Button("No") {
+                    Button("Dismiss") {
                         model.dismissOutsideWorkout(workout)
                     }
                     .buttonStyle(.secondary)
@@ -406,16 +405,8 @@ struct HealthWorkoutPrompt: View {
     private func message(for workout: OutsideWorkout) -> String {
         let minutes = Int(workout.minutes.rounded())
         let time = workout.start.formatted(date: .omitted, time: .shortened)
-        let found = "Apple Health has a \(minutes) min strength workout from "
-            + "\(workout.source) at \(time). "
-        let next: String
-        if model.plan.isEmpty {
-            next = "Log it to add what you did."
-        } else {
-            next = "Log it to see today's plan filled in, then untick anything you "
-                + "skipped and fix any numbers before saving."
-        }
-        return found + next
+        return "Apple Health has a \(minutes) min strength workout from "
+            + "\(workout.source) at \(time). Log it manually to record the exercises and sets you did."
     }
 }
 

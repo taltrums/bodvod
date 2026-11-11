@@ -12,6 +12,9 @@ import UIKit
 /// logging at all, and an unlogged set is worth nothing to the engine.
 public struct ActiveWorkoutView: View {
     @Environment(\.colorScheme) private var scheme
+    #if os(iOS)
+    @Environment(WorkoutAudio.self) private var workoutAudio: WorkoutAudio?
+    #endif
     @Bindable var model: AppModel
 
     @State private var isFinishing = false
@@ -204,6 +207,18 @@ public struct ActiveWorkoutView: View {
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     InfoButton(topic: .rir)
                 }
+                #if os(iOS)
+                if let workoutAudio, workoutAudio.isEnabled, !model.isLoggingPastWorkout,
+                   let prompt = model.nextSetAudioPrompt() {
+                    Button {
+                        workoutAudio.speak(prompt)
+                    } label: {
+                        Label("Hear next set", systemImage: "speaker.wave.2")
+                    }
+                    .buttonStyle(.secondary)
+                    .disabled(workoutAudio.outputName == nil)
+                }
+                #endif
             }
             .systemPanel(
                 model.isLoggingPastWorkout
@@ -682,6 +697,11 @@ public struct ActiveWorkoutView: View {
         if let next = model.activeSession?.nextInSuperset(after: entry.id) {
             supersetCue = "Superset: straight on to \(exerciseName(next)). Rest after the round."
             stopRest()
+            #if os(iOS)
+            if let prompt = model.nextSetAudioPrompt(after: entry.id) {
+                workoutAudio?.speak(prompt)
+            }
+            #endif
             return
         }
 
@@ -705,17 +725,7 @@ public struct ActiveWorkoutView: View {
     /// The exercise the next set belongs to, for the rest alert: the first in a
     /// superset with sets to do, this one if it has more, or the next one that does.
     private func nextUp(after entry: ExerciseEntry) -> String? {
-        guard let session = model.activeSession else { return nil }
-        let group = session.superset(containing: entry.id)
-        if let first = group.first(where: { $0.nextPendingSet != nil }) {
-            return exerciseName(first)
-        }
-        let ordered = session.orderedEntries
-        guard let index = ordered.firstIndex(where: { $0.id == entry.id }) else { return nil }
-        if ordered[index].nextPendingSet != nil {
-            return exerciseName(ordered[index])
-        }
-        return ordered[(index + 1)...].first { $0.nextPendingSet != nil }.map(exerciseName)
+        model.activeSession?.nextPendingEntry(after: entry.id).map(exerciseName)
     }
 
     private func exerciseName(_ entry: ExerciseEntry) -> String {

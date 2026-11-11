@@ -90,6 +90,22 @@ extension WorkoutSession {
         }
     }
 
+    /// The next exercise with a set to do, following the current superset round.
+    public func nextPendingEntry(after entryID: UUID? = nil) -> ExerciseEntry? {
+        guard let entryID else {
+            return orderedEntries.first { $0.nextPendingSet != nil }
+        }
+        if let partner = nextInSuperset(after: entryID) { return partner }
+        if let member = superset(containing: entryID).first(where: { $0.nextPendingSet != nil }) {
+            return member
+        }
+        let ordered = orderedEntries
+        guard let index = ordered.firstIndex(where: { $0.id == entryID }) else {
+            return ordered.first { $0.nextPendingSet != nil }
+        }
+        return ordered.dropFirst(index).first { $0.nextPendingSet != nil }
+    }
+
     /// Take the last exercise out of any superset that has only one left — after the
     /// other was removed, say. A superset of one is not a superset.
     public mutating func dissolveLoneSupersets() {

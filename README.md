@@ -96,6 +96,11 @@ What's here:
 - A test harness covering the model, catalog integrity, the engine maths,
   generation, records, persistence round-trips, and robustness against hostile
   stored data
+- Optional spoken workout prompts through a selected Bluetooth audio output,
+  including paired Ray-Ban Meta glasses. Settings > App > Meta glasses offers an
+  output picker and a test prompt. While BodVod is open and unlocked, it speaks rest
+  cues and the next exercise, reps and weight. Physical Gen 3 compatibility still
+  needs verification on a paired iPhone.
 
 `make test` runs every case. CI runs it, plus an iOS simulator build of the app, on
 every pull request and on `main` — see [.github/workflows/ci.yml](.github/workflows/ci.yml).

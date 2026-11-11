@@ -6,7 +6,7 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "November 11, 2026"
+    static let effectiveDate = "November 12, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
@@ -69,6 +69,12 @@ struct PrivacyPolicyView: View {
                 + "a meal before a session. When you answer one with its buttons, the "
                 + "answer is kept on the phone until BodVod writes it into your "
                 + "schedule. Nothing about notifications is sent anywhere.",
+        ]),
+        LegalSection(title: "Workout audio", paragraphs: [
+            "Spoken workout prompts are optional. BodVod uses iOS speech synthesis to read "
+                + "exercise names, reps, weights and rest cues through your selected Bluetooth "
+                + "audio output, including paired smart glasses or headphones. Prompts play "
+                + "while BodVod is open and unlocked. The audio setting is saved on this phone.",
         ]),
         LegalSection(title: "Camera, photos, and sharing a workout", paragraphs: [
             "Sharing a workout is optional. The share card or video is made on the "

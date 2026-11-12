@@ -13,7 +13,7 @@ Reviewed November 11, 2026. Check each item against the build you intend to ship
 - [ ] **Verify workout draft recovery on a device.** BodVod now surfaces draft errors, retries failed writes, and keeps drafts it cannot read because of a temporary storage problem. Test force quit and locked-device transitions.
 - [x] **Make restores atomic.** One transaction commits sessions, profile and recovery settings. The import preview shows settings changes and can restore them even when sessions match. The test harness injects a failed recovery write and verifies rollback and retry. The archive currently covers workout history, profile and recovery settings.
 - [x] **Scope out timed and distance-based movements for 1.0.** These guides remain in the catalog, with an explanation of the logging limit. New workouts and routines skip movements that require time or distance.
-- [ ] **Verify first run and logger accessibility.** Welcome offers Quick Start and Restore Backup. Demographics are optional, the numeric fields have distinct VoiceOver names, and the set controls reflow with larger touch targets. Complete the workout flow on a small iPhone with VoiceOver and large text.
+- [ ] **Verify first run and logger accessibility.** Welcome offers Quick Start and Restore Backup. Both setups ask for age, gender and bodyweight ("Prefer not to say" counts), the numeric fields have distinct VoiceOver names, and the set controls reflow with larger touch targets. Complete the workout flow on a small iPhone with VoiceOver and large text.
 
 Today now previews up to three exercise names in the workout card.
 

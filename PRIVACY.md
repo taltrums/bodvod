@@ -61,8 +61,8 @@ your schedule. Nothing about notifications is sent anywhere.
 ## Workout audio
 
 Spoken workout prompts are optional. BodVod uses iOS speech synthesis to read
-exercise names, reps, weights and rest cues through your selected Bluetooth audio
-output, including paired smart glasses or headphones. Prompts play while BodVod is
+exercise names, reps, weights and rest cues through connected earphones, headphones
+or audio glasses, wired or Bluetooth, never the phone's speaker. Prompts play while BodVod is
 open and unlocked. The audio setting is saved on this phone.
 
 ## Camera, photos, and sharing a workout

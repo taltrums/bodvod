@@ -96,11 +96,11 @@ Add a short note for each retained optional feature. For Health, point to Settin
 
 ## Product priorities after 1.0
 
-Before advertising Meta glasses compatibility, pair the intended glasses with an
-iPhone, select them in Settings > App > Meta glasses and test prompts, a complete
+Before mentioning audio glasses, pair the intended glasses with an
+iPhone, select them in Settings > App > Spoken cues and test prompts, a complete
 workout, supersets, interruptions, disconnects, the privacy lock, and the foreground
-and background transition. This feature uses iOS Bluetooth audio and speech
-synthesis. Confirm Ray-Ban Meta Gen 3 behavior on hardware.
+and background transition. Check wired or USB-C earphones and AirPods the same way.
+This feature uses iOS audio routing and speech synthesis. Confirm Ray-Ban Meta Gen 3 behavior on hardware.
 
 1. **Time available today.** Put a 20/30/45/60-minute picker beside Today’s estimate using the existing time-budget logic. Keep the usual session length and an active workout intact. Later, let people shorten the remaining plan and preview which exercises or sets will drop while preserving every completed set.
 2. **Complete backup and restore.** Include saved routines and relevant local settings in a versioned format. Support settings-only exports, and keep old backup files readable. A restore path on Welcome makes this useful on a replacement phone.

@@ -462,7 +462,7 @@ public struct SettingsView: View {
                 #if os(iOS)
                 if let workoutAudio {
                     SettingsRowDivider()
-                    row("Meta glasses", symbolName: "eyeglasses", value: workoutAudio.isEnabled ? "On" : "Off") {
+                    row("Spoken cues", symbolName: "headphones", value: workoutAudio.isEnabled ? "On" : "Off") {
                         WorkoutAudioSettings(audio: workoutAudio)
                     }
                 }

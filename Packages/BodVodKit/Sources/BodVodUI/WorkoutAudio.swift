@@ -6,7 +6,8 @@ import Combine
 import Observation
 import SwiftUI
 
-/// Spoken workout cues for glasses or headphones selected as the Bluetooth output.
+/// Spoken workout cues for earphones, headphones or glasses: wired, USB-C or Bluetooth.
+/// Never the phone's own speaker, so a gym doesn't hear your next set.
 @MainActor
 @Observable
 final class WorkoutAudio {
@@ -36,7 +37,8 @@ final class WorkoutAudio {
 
     func refreshRoute() {
         outputName = AVAudioSession.sharedInstance().currentRoute.outputs.first {
-            [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE].contains($0.portType)
+            [.headphones, .usbAudio, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+                .contains($0.portType)
         }?.portName
         if outputName == nil { synthesizer.stopSpeaking(at: .immediate) }
     }
@@ -159,7 +161,7 @@ struct WorkoutAudioSettings: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
-                Text("Pair your Ray-Ban Meta glasses with your iPhone in Meta AI, then choose them as the audio output below.")
+                Text("Hear your next set and rest cues in your earphones, headphones or audio glasses. Connect them to your iPhone, then choose them as the audio output below.")
                     .font(Theme.body)
                     .foregroundStyle(Theme.inkSecondary.resolve(scheme))
 
@@ -176,7 +178,7 @@ struct WorkoutAudioSettings: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Audio output").font(Theme.headline)
-                            Text(audio.outputName ?? "Choose your glasses or Bluetooth headphones")
+                            Text(audio.outputName ?? "Connect earphones or headphones")
                                 .font(Theme.caption)
                                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                         }
@@ -195,7 +197,7 @@ struct WorkoutAudioSettings: View {
             .padding(Theme.gutter)
         }
         .background(Theme.plane.resolve(scheme))
-        .navigationTitle("Meta glasses")
+        .navigationTitle("Spoken cues")
         .onAppear { audio.refreshRoute() }
     }
 }
@@ -206,7 +208,7 @@ private struct WorkoutAudioRoutePicker: UIViewRepresentable {
         picker.prioritizesVideoDevices = false
         picker.tintColor = .secondaryLabel
         picker.activeTintColor = .systemBlue
-        picker.accessibilityLabel = "Choose glasses or headphones"
+        picker.accessibilityLabel = "Choose earphones or headphones"
         return picker
     }
 

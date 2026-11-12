@@ -65,10 +65,18 @@ struct OnboardingView: View {
     private var pageCount: Int { pages.count }
     private var showsWelcomeChoices: Bool { page == 0 && !questionsOnly && model != nil }
 
+    /// Age, gender and bodyweight are answered, or not asked on this run.
+    /// "Prefer not to say" is an answer.
+    private var hasRequiredAnswers: Bool {
+        guard let model, pages.contains(.aboutYou) else { return true }
+        return answers.hasRequiredAnswers(given: model.profile, on: model.asOf)
+    }
+
+    /// Next waits on the About you page until its answers are in.
     private var canGoOn: Bool {
         guard model?.hasLoaded != false else { return false }
         guard pages.indices.contains(page), pages[page] == .aboutYou else { return true }
-        return answers.hasValidMeasurements(in: units)
+        return hasRequiredAnswers
     }
 
     var body: some View {
@@ -76,10 +84,13 @@ struct OnboardingView: View {
             if isQuickStart {
                 VStack(spacing: 0) {
                     ScrollView {
-                        training
-                            .frame(maxWidth: 560, alignment: .leading)
-                            .padding(Theme.gutter)
-                            .frame(maxWidth: .infinity)
+                        VStack(alignment: .leading, spacing: 28) {
+                            aboutYou
+                            training
+                        }
+                        .frame(maxWidth: 560, alignment: .leading)
+                        .padding(Theme.gutter)
+                        .frame(maxWidth: .infinity)
                     }
                     HStack {
                         Button("Back") { isQuickStart = false }
@@ -87,7 +98,7 @@ struct OnboardingView: View {
                         Spacer()
                         Button("Show my plan") { finish() }
                             .buttonStyle(.primaryCompact)
-                            .disabled(model?.hasLoaded != true)
+                            .disabled(model?.hasLoaded != true || !hasRequiredAnswers)
                     }
                     .padding(Theme.gutter)
                 }
@@ -131,7 +142,7 @@ struct OnboardingView: View {
             if !showsWelcomeChoices {
                 HStack {
                     Spacer()
-                    if page < pageCount - 1, model?.hasLoaded != false {
+                    if page < pageCount - 1, model?.hasLoaded != false, hasRequiredAnswers {
                         Button("Skip") { finish() }
                             .buttonStyle(.plain)
                             .font(.caption)
@@ -214,7 +225,8 @@ struct OnboardingView: View {
 
     // MARK: Questions
     //
-    // Age, gender and bodyweight are optional.
+    // Age, gender and bodyweight are needed to go on; everything else is optional or
+    // starts from what the profile already has.
     // What is shown is the profile as it stands until you change
     // it, and only what you change is saved: see `OnboardingAnswers`.
 
@@ -226,8 +238,8 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             hero("person.crop.circle", "A little about you")
             paragraph(
-                "These optional answers help BodVod tailor the plan. You can add or "
-                    + "change them in Settings."
+                "BodVod uses these to choose exercises that suit you. They stay on this "
+                    + "phone, and you can change them later in Settings."
             )
 
             VStack(alignment: .leading, spacing: 14) {
@@ -297,6 +309,11 @@ struct OnboardingView: View {
                 }
             }
             .card(padding: 12)
+
+            if !hasRequiredAnswers {
+                hint("Add your age, gender and bodyweight to continue. \"Prefer not to say\" "
+                    + "is fine for gender.")
+            }
         }
     }
 
@@ -309,7 +326,7 @@ struct OnboardingView: View {
             ?? model?.profile.usualPlace
 
         return VStack(alignment: .leading, spacing: 14) {
-            hero("target", isQuickStart ? "Set up your first plan" : "What are you training for?")
+            hero("target", "What are you training for?")
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {

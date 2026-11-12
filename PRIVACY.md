@@ -94,9 +94,11 @@ and is not sent anywhere.
 
 ## Backups, exports, and files
 
-The iPhone workout store and in-progress draft are excluded from automatic device
-backups. To transfer or recover your workout history, export a JSON file or an
-encrypted BodVod backup. You choose where to save it through the system file picker.
+BodVod does not sync your data to a BodVod cloud service. Your device's own backup
+settings may include app data in an iCloud or computer backup; that backup is
+controlled by your device settings and Apple, not by BodVod. Import and export
+happen only when you choose a file or destination through the system file picker
+or share sheet, and you choose where an export goes.
 
 ## Retention and deletion
 
@@ -105,7 +107,8 @@ delete every saved workout and routine; it asks first, and your settings stay.
 Deleting the app removes everything BodVod stored on the phone. Export a JSON
 archive or make an encrypted backup first if you want to keep a copy of your
 workouts. Routines are stored separately on the phone. Files you export stay at
-the destination you chose until you delete them.
+the destination you chose until you delete them. Data in a device backup may remain
+there according to your backup provider's settings.
 
 ## Your rights
 

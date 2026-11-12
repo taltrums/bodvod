@@ -192,6 +192,9 @@ struct OnboardingView: View {
             )
             point("iphone", "Train offline",
                   "Your workout log stays on this phone. You can export a backup from Settings.")
+            point("heart.text.square", "It only knows what you log",
+                  "Plus Apple Health, only if you turn it on. It is not medical advice, "
+                    + "and training carries a risk of injury — use your judgement.")
             if let model {
                 Button("Quick start") { isQuickStart = true }
                     .buttonStyle(.primary)

@@ -59,10 +59,12 @@ struct BodVodApp: App {
         )
         var directory = base.appendingPathComponent("BodVod", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        // Covers the existing store as well as SQLite's sidecars and the rewritten draft.
+        // Left in the phone's own iCloud or computer backup on purpose, so a restore
+        // or a new phone keeps the training history. See docs/SECURITY.md, Known gaps.
+        // Builds that set the exclusion flag are cleared here.
         var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try directory.setResourceValues(values)
+        values.isExcludedFromBackup = false
+        try? directory.setResourceValues(values)
         return directory
     }
 

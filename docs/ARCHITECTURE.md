@@ -379,7 +379,7 @@ across every card.
 
 ### The first-launch introduction
 
-Welcome offers Quick Start with goal, equipment and time, a backup restore, and
+Welcome offers Quick Start with your age, gender, bodyweight, goal, equipment and time, a backup restore, and
 a guided setup. Age, gender and bodyweight are required in both, with "Prefer not to say" for gender. Guided setup covers
 logging, backups and the recovery key, and the app lock. The introduction waits
 until the app is unlocked.

@@ -1165,11 +1165,9 @@ public final class AppModel {
             return nil
         }
 
-        if let storageUnavailableReason {
-            finishError = storageUnavailableReason
-            return nil
-        }
-
+        // With storage unavailable the store is the in-memory one, so this still
+        // closes the workout for this launch; Today's banner already says nothing
+        // will be kept. Refusing would leave a workout that can never end.
         let session = active.finished(at: endedAt, sessionRPE: sessionRPE)
         finishError = nil
         do {

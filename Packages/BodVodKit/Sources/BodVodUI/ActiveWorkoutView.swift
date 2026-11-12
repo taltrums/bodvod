@@ -1042,7 +1042,7 @@ public struct ActiveWorkoutView: View {
     }
 }
 
-/// One set: the target, the fields, and a single tap to log it.
+/// The workout-in-progress file could not be read or written, with a retry.
 struct DraftPersistenceNotice: View {
     let model: AppModel
 
@@ -1059,6 +1059,7 @@ struct DraftPersistenceNotice: View {
     }
 }
 
+/// One set: the target, the fields, and a single tap to log it.
 struct SetRow: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

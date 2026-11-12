@@ -92,17 +92,20 @@ struct PrivacyPolicyView: View {
                 + "install date and your workout count.",
         ]),
         LegalSection(title: "Backups, exports, and files", paragraphs: [
-            "The iPhone workout store and in-progress draft are excluded from automatic "
-                + "device backups. To transfer or recover your workout history, export a "
-                + "JSON file or an encrypted BodVod backup. You choose where to save it "
-                + "through the system file picker.",
+            "BodVod does not sync your data to a BodVod cloud service. Your device's "
+                + "own iCloud or computer backup may include app data; that is "
+                + "controlled by your device settings and Apple. Import and export "
+                + "happen only when you choose a file or destination, and you choose "
+                + "where an export goes.",
         ]),
         LegalSection(title: "Retention and deletion", paragraphs: [
             "Your data stays on the device until you delete it or remove BodVod. "
                 + "Settings can delete every saved workout and routine while keeping your "
                 + "settings. Export your workout history before deleting the app if you "
                 + "want to keep a copy. Routines are stored separately on the phone. Files "
-                + "you export stay at the destination you chose until you delete them.",
+                + "you export stay at the destination you chose until you delete them. "
+                + "Data in a device backup may remain there according to your backup "
+                + "provider's settings.",
         ]),
         LegalSection(title: "Your rights", paragraphs: [
             "You can see, change, export, and delete your data in the app at any time. "

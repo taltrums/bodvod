@@ -112,14 +112,23 @@ extension AppModel {
     /// A strength workout from today in Health (Apple Watch, Fitbit, Garmin, WHOOP)
     /// that is not in BodVod, for Today to ask about once. `nil` while a workout is open.
     public var outsideStrengthWorkoutToAsk: OutsideWorkout? {
-        guard canStartWorkout, let health = healthReading else { return nil }
+        guard canStartWorkout, let health = healthReading,
+              !HealthPreferences.outsideWorkoutAnswered(on: asOf) else { return nil }
         return health.strengthWorkoutToAsk(
             about: asOf, sessions: sessions, answered: answeredHealthWorkouts
         )
     }
 
-    /// Hide the prompt for this launch without persisting the Health identifier.
+    /// Hide the prompt for the rest of the day. Only the day is kept on this phone,
+    /// never the Health identifier.
     public func dismissOutsideWorkout(_ workout: OutsideWorkout) {
         answeredHealthWorkouts.insert(workout.id)
+        HealthPreferences.markOutsideWorkoutAnswered(on: asOf)
+    }
+
+    /// A workout was opened from the prompt to log by hand, so today's is answered,
+    /// whatever start time it was given.
+    public func outsideWorkoutLoggedManually() {
+        HealthPreferences.markOutsideWorkoutAnswered(on: asOf)
     }
 }

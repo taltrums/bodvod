@@ -280,6 +280,7 @@ enum HealthPreferences {
     private static let accessVersionKey = "health.accessVersion"
     private static let inviteShownKey = "health.inviteShown"
     private static let stepCoinsStartKey = "health.stepCoinsStart"
+    private static let outsideWorkoutAnsweredDayKey = "health.outsideWorkoutAnsweredDay"
 
     /// Where steps start counting for coins: the start of the day this was first
     /// asked, kept from then on. Walking before it earns nothing, so a phone's years
@@ -317,6 +318,20 @@ enum HealthPreferences {
     static var isEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: enabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+    }
+
+    /// Whether Today's "strength workout in Health" card was answered on `date`'s day.
+    /// The day is all that is kept, so nothing read from Health is stored.
+    static func outsideWorkoutAnswered(on date: Date) -> Bool {
+        guard let day = UserDefaults.standard.object(forKey: outsideWorkoutAnsweredDayKey) as? Date
+        else { return false }
+        return Calendar.current.isDate(day, inSameDayAs: date)
+    }
+
+    static func markOutsideWorkoutAnswered(on date: Date) {
+        UserDefaults.standard.set(
+            Calendar.current.startOfDay(for: date), forKey: outsideWorkoutAnsweredDayKey
+        )
     }
 
     static func removeLegacyWorkoutIdentifiers() {

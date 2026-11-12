@@ -68,7 +68,10 @@ public struct TodayView: View {
             PlanDaySheet(model: model, day: item.day)
         }
         .sheet(isPresented: $showsPastWorkout, onDismiss: {
-            if model.activeSession != nil { onOpenWorkout() }
+            if model.activeSession != nil {
+                model.outsideWorkoutLoggedManually()
+                onOpenWorkout()
+            }
         }) {
             PastWorkoutSheet(model: model)
         }

@@ -309,9 +309,9 @@ workouts. Nothing is written. Nothing is requested until "Use Apple Health" (or 
 steps") is tapped in Settings or in the one-time invitation, and the app works fully with any or all of it denied. Readings are held in
 memory only. A detected workout can open the manual logger, where the user enters
 the details and sets. Preferences record the on/off switch, the permission version,
-whether the invitation was shown and when step coins began. Dismissed workout IDs
-stay in memory. On iPhone, the app excludes the workout directory from automatic
-device backups.
+whether the invitation was shown and when step coins began. A dismissed workout is
+remembered only as the day it was dismissed, not by its Health identifier. The
+workout directory stays in device backups (see Known gaps).
 
 ### Watch link ⬜
 

@@ -82,7 +82,7 @@ struct TransferSection: View {
             } else {
                 Text(
                     "Export your workout history, profile and recovery settings to keep a copy. "
-                        + "On iPhone, this data is excluded from automatic device backups. "
+                        + "Your iPhone's own iCloud or computer backup includes it too. "
                         + "An encrypted backup uses a recovery key. Saved routines stay on this device."
                 )
                 .font(.caption2)

@@ -6,7 +6,7 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "November 12, 2026"
+    static let effectiveDate = "November 13, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
@@ -76,6 +76,14 @@ struct PrivacyPolicyView: View {
                 + "headphones or audio glasses, wired or Bluetooth, never the phone's "
                 + "speaker. Prompts play "
                 + "while BodVod is open and unlocked. The audio setting is saved on this phone.",
+            "Logging sets by voice is optional and off until you turn it on. BodVod "
+                + "listens only after you tap Say a set, through the iPhone's microphone or"
+                + " one in connected earphones, headphones or glasses, and stops when you "
+                + "pause. Speech is turned into text on this iPhone by Apple's speech "
+                + "recognition, set to work only on the device; if your iPhone can't do "
+                + "that, voice logging stays off. The audio is not recorded or saved, and "
+                + "the text is used only to fill in the set, then discarded. The set is "
+                + "saved like any set you log by tapping.",
         ]),
         LegalSection(title: "Camera, photos, and sharing a workout", paragraphs: [
             "Sharing a workout is optional. The share card or video is made on the "

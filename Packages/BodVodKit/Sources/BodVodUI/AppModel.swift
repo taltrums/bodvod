@@ -899,7 +899,7 @@ public final class AppModel {
     /// The instant the workout in progress is happening at: now, or when a past
     /// workout started. Prescriptions and set timestamps use it, so a past workout is
     /// planned from what came before it and recorded when it happened.
-    private var workoutClock: Date {
+    var workoutClock: Date {
         guard isLoggingPastWorkout, let started = activeSession?.startedAt else { return now }
         return started
     }

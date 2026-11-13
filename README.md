@@ -98,9 +98,13 @@ What's here:
   stored data
 - Optional spoken workout cues through connected earphones, headphones or audio
   glasses (wired, USB-C or Bluetooth; never the phone's speaker). Settings > App >
-  Spoken cues offers an output picker and a test prompt. While BodVod is open and
-  unlocked, it speaks rest cues and the next exercise, reps and weight. Audio
-  glasses such as Ray-Ban Meta still need checking on a paired iPhone.
+  Voice offers an output picker, a test prompt and a short how-to. While BodVod is
+  open and unlocked, it speaks rest cues and the next exercise, reps and weight.
+  Audio glasses such as Ray-Ban Meta still need checking on a paired iPhone.
+- Optional voice logging: tap Say a set in a workout and say "bench press, 60 kilos,
+  8 reps". Speech recognition is required to run on the device, listening stops at
+  a pause, and the set can be undone. The parser lives in
+  `BodVodCore/Logging/SpokenSet.swift` and is covered by the Voice suite.
 
 `make test` runs every case. CI runs it, plus an iOS simulator build of the app, on
 every pull request and on `main` — see [.github/workflows/ci.yml](.github/workflows/ci.yml).

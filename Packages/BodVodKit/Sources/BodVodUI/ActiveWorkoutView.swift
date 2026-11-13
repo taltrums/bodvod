@@ -14,6 +14,7 @@ public struct ActiveWorkoutView: View {
     @Environment(\.colorScheme) private var scheme
     #if os(iOS)
     @Environment(WorkoutAudio.self) private var workoutAudio: WorkoutAudio?
+    @Environment(VoiceLogger.self) private var voiceLogger: VoiceLogger?
     #endif
     @Bindable var model: AppModel
 
@@ -217,6 +218,14 @@ public struct ActiveWorkoutView: View {
                     }
                     .buttonStyle(.secondary)
                     .disabled(workoutAudio.outputName == nil)
+                }
+                if let voiceLogger, voiceLogger.isEnabled {
+                    VoiceLogControl(
+                        model: model,
+                        voice: voiceLogger,
+                        onLogged: afterVoiceLogging,
+                        onUndo: undoVoiceLogging
+                    )
                 }
                 #endif
             }
@@ -721,6 +730,22 @@ public struct ActiveWorkoutView: View {
             next: nextUp(after: entry)
         )
     }
+
+    #if os(iOS)
+    /// A set said out loud gets the same rest as a tapped one.
+    private func afterVoiceLogging(_ logged: VoiceLoggedSet) {
+        guard let entry = model.activeSession?.entries.first(where: { $0.id == logged.entryID }),
+              let record = entry.sets.first(where: { $0.id == logged.setID })
+        else { return }
+        afterLogging(record, in: entry, exercise: model.catalog.exercise(id: entry.exerciseID))
+    }
+
+    private func undoVoiceLogging(_ logged: VoiceLoggedSet) {
+        model.undo(logged)
+        if model.activeRest?.entryID == logged.entryID { stopRest() }
+        supersetCue = nil
+    }
+    #endif
 
     /// The exercise the next set belongs to, for the rest alert: the first in a
     /// superset with sets to do, this one if it has more, or the next one that does.

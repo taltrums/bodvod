@@ -67,6 +67,11 @@ final class WorkoutAudio {
         }
     }
 
+    /// Stop talking without dropping a rest cue still to come: about to listen.
+    func hush() {
+        synthesizer.stopSpeaking(at: .immediate)
+    }
+
     func stop() {
         restTask?.cancel()
         restTask = nil
@@ -85,10 +90,12 @@ struct WorkoutAudioIntegration: ViewModifier {
     let model: AppModel
     let isCovered: Bool
     @State private var audio = WorkoutAudio()
+    @State private var voice = VoiceLogger()
 
     func body(content: Content) -> some View {
         content
             .environment(audio)
+            .environment(voice)
             .onChange(of: scenePhase, initial: true) { _, _ in updateLifecycle() }
             .onChange(of: isCovered) { _, _ in updateLifecycle() }
             .onChange(of: audio.isEnabled) { _, _ in updateRest() }
@@ -100,7 +107,10 @@ struct WorkoutAudioIntegration: ViewModifier {
                 updateRest()
             }
             .onChange(of: model.activeSession) { _, session in
-                if session == nil { audio.stop() }
+                if session == nil {
+                    audio.stop()
+                    voice.cancel()
+                }
                 updateRest()
             }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
@@ -117,6 +127,7 @@ struct WorkoutAudioIntegration: ViewModifier {
 
     private func updateLifecycle() {
         audio.setForeground(scenePhase == .active && !isCovered)
+        if scenePhase != .active || isCovered { voice.cancel() }
         audio.refreshRoute()
         updateRest()
     }
@@ -130,13 +141,7 @@ struct WorkoutAudioIntegration: ViewModifier {
 extension AppModel {
     func nextSetAudioPrompt(after entryID: UUID? = nil) -> String? {
         guard let session = activeSession else { return nil }
-        let ordered = session.orderedEntries
-        let lastCompleted = ordered.compactMap { entry -> (id: UUID, date: Date)? in
-            let completed = entry.sets.filter(\.isCompleted).compactMap(\.completedAt)
-            guard let date = completed.max() else { return nil }
-            return (entry.id, date)
-        }.max { $0.date < $1.date }
-        let next = session.nextPendingEntry(after: entryID ?? lastCompleted?.id)
+        let next = session.nextPendingEntry(after: entryID ?? session.lastLoggedEntryID)
         guard let next, let set = next.nextPendingSet,
               let exercise = catalog.exercise(id: next.exerciseID), exercise.supportsRepLogging
         else { return nil }
@@ -157,6 +162,7 @@ extension AppModel {
 struct WorkoutAudioSettings: View {
     @Environment(\.colorScheme) private var scheme
     let audio: WorkoutAudio
+    let voice: VoiceLogger?
 
     var body: some View {
         ScrollView {
@@ -193,12 +199,53 @@ struct WorkoutAudioSettings: View {
                     .disabled(!audio.isEnabled || audio.outputName == nil)
                 }
                 .card(padding: 12)
+
+                if let voice {
+                    voiceSection(voice)
+                }
+
+                Text("How it works")
+                    .font(Theme.headline)
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+                    .padding(.top, 4)
+                VoiceHowTo()
             }
             .padding(Theme.gutter)
         }
         .background(Theme.plane.resolve(scheme))
-        .navigationTitle("Spoken cues")
+        .navigationTitle("Voice")
         .onAppear { audio.refreshRoute() }
+    }
+}
+
+extension WorkoutAudioSettings {
+    private func voiceSection(_ voice: VoiceLogger) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle("Log sets by voice", isOn: Binding(
+                get: { voice.isEnabled },
+                set: { enabled in Task { await voice.setEnabled(enabled) } }
+            ))
+            .font(Theme.body)
+            Text("In a workout, tap Say a set and say what you did, like \u{201C}bench press, 60 kilos, 8 reps\u{201D}. BodVod listens only after you tap, stops when you pause, and turns speech into text on this iPhone. Nothing you say is recorded or kept.")
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            if let problem = voice.problem {
+                Label(problem, systemImage: "mic.slash")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                if voice.needsSettings {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(.secondary)
+                }
+            }
+        }
+        .card(padding: 12)
     }
 }
 

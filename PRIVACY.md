@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective November 12, 2026
+Effective November 13, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -65,6 +65,14 @@ exercise names, reps, weights and rest cues through connected earphones, headpho
 or audio glasses, wired or Bluetooth, never the phone's speaker. Prompts play while BodVod is
 open and unlocked. The audio setting is saved on this phone.
 
+Logging sets by voice is optional and off until you turn it on. BodVod listens
+only after you tap Say a set, through the iPhone's microphone or one in connected
+earphones, headphones or glasses, and stops when you pause. Speech is turned into
+text on this iPhone by Apple's speech recognition, set to work only on the device;
+if your iPhone can't do that, voice logging stays off. The audio is not recorded
+or saved, and the text is used only to fill in the set, then discarded. The set is
+saved like any set you log by tapping.
+
 ## Camera, photos, and sharing a workout
 
 Sharing a workout is optional. The share card or video is made on the device and
@@ -75,8 +83,8 @@ share sheet.
 BodVod asks for the camera, and for the microphone when filming, only when you
 choose to take a photo or record a video for a share. Photos and videos you pick
 come through the system picker, so BodVod sees only the ones you choose, not your
-library. The camera, microphone, and photo library add permissions are used only
-for these steps. Pictures and videos are used to make the share and are not
+library. The camera and photo library add permissions are used only for these
+steps, and the microphone only for these steps and voice logging. Pictures and videos are used to make the share and are not
 added to your workout history or backups. Working copies live in the app's
 temporary folder, protected like the workout log itself, and are removed when the
 next share begins or when you delete your data; a clip you film or pick is removed

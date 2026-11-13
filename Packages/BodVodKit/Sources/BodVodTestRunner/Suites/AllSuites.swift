@@ -28,4 +28,5 @@ let allSuites: [TestSuite] = [
     characterSuite,
     extrasSuite,
     scheduleSuite,
+    voiceSuite,
 ]

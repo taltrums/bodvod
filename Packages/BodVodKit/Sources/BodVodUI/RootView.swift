@@ -295,6 +295,7 @@ public struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     #if os(iOS)
     @Environment(WorkoutAudio.self) private var workoutAudio: WorkoutAudio?
+    @Environment(VoiceLogger.self) private var voiceLogger: VoiceLogger?
     #endif
     /// Optional so the view still works outside ``RootView``, which provides it.
     @Environment(AppLock.self) private var lock: AppLock?
@@ -462,8 +463,11 @@ public struct SettingsView: View {
                 #if os(iOS)
                 if let workoutAudio {
                     SettingsRowDivider()
-                    row("Spoken cues", symbolName: "headphones", value: workoutAudio.isEnabled ? "On" : "Off") {
-                        WorkoutAudioSettings(audio: workoutAudio)
+                    row(
+                        "Voice", symbolName: "headphones",
+                        value: workoutAudio.isEnabled || voiceLogger?.isEnabled == true ? "On" : "Off"
+                    ) {
+                        WorkoutAudioSettings(audio: workoutAudio, voice: voiceLogger)
                     }
                 }
                 #endif

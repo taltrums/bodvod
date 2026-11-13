@@ -494,6 +494,14 @@ struct VoiceHowTo: View {
                     .font(Theme.caption)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
+                Label {
+                    Text("Without touching the phone: say \u{201C}Hey Siri, log a set in BodVod\u{201D} through AirPods, or put it on the Action Button in the Shortcuts app. Siri asks what you did. Siri does this listening, under Apple's Siri privacy rules.")
+                } icon: {
+                    Image(systemName: "waveform.badge.mic")
+                }
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
             }
             .card(padding: 12)
         }

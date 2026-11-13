@@ -1,5 +1,6 @@
 import BodVodCore
 import Foundation
+import Observation
 
 /// What a spoken set did, for the note under the workout header and the spoken reply.
 public enum VoiceLogResult: Equatable, Sendable {
@@ -89,5 +90,40 @@ extension AppModel {
         guard var session = activeSession else { return }
         session.undoSpokenSet(entryID: logged.entryID, setID: logged.setID, previous: logged.previous)
         activeSession = session
+    }
+}
+
+/// Where a set logged from outside the workout screen, by Siri, is handed over, so
+/// the workout screen can start the rest just as it does after a tap.
+@MainActor
+@Observable
+public final class SpokenSetInbox {
+    public static let shared = SpokenSetInbox()
+
+    /// The app's model, once the app has made it. Weak: the app owns it.
+    @ObservationIgnored public weak var model: AppModel?
+    /// The latest set Siri logged, for the workout screen to act on.
+    public private(set) var latest: VoiceLoggedSet?
+
+    private init() {}
+
+    /// Log a set from what was said to Siri, and return what to say back.
+    public func logFromSiri(_ transcript: String) -> String {
+        guard let model, model.activeSession != nil else {
+            return "There's no workout in progress. Start one in BodVod, then try again."
+        }
+        switch model.logSpokenSet(transcript) {
+        case .logged(let logged):
+            latest = logged
+            return "Logged " + logged.spoken
+        case .notInWorkout(let name):
+            return "\(name) isn't in this workout. Add it in BodVod first."
+        case .unclearExercise:
+            return "More than one exercise fits. Say its full name."
+        case .notUnderstood:
+            return "I didn't catch a set. Try bench press, 60 kilos, 8 reps."
+        case .nothingLeft:
+            return "No exercise in this workout has a set left to log."
+        }
     }
 }

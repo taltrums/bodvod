@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective November 11, 2026
+Effective November 12, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -57,6 +57,13 @@ on the phone. The reminders show only a time and a short message, such as asking
 whether you're training today or suggesting a meal before a session. When you answer
 one with its buttons, the answer is kept on the phone until BodVod writes it into
 your schedule. Nothing about notifications is sent anywhere.
+
+## Workout audio
+
+Spoken workout prompts are optional. BodVod uses iOS speech synthesis to read
+exercise names, reps, weights and rest cues through connected earphones, headphones
+or audio glasses, wired or Bluetooth, never the phone's speaker. Prompts play while BodVod is
+open and unlocked. The audio setting is saved on this phone.
 
 ## Camera, photos, and sharing a workout
 

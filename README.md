@@ -96,6 +96,11 @@ What's here:
 - A test harness covering the model, catalog integrity, the engine maths,
   generation, records, persistence round-trips, and robustness against hostile
   stored data
+- Optional spoken workout cues through connected earphones, headphones or audio
+  glasses (wired, USB-C or Bluetooth; never the phone's speaker). Settings > App >
+  Spoken cues offers an output picker and a test prompt. While BodVod is open and
+  unlocked, it speaks rest cues and the next exercise, reps and weight. Audio
+  glasses such as Ray-Ban Meta still need checking on a paired iPhone.
 
 `make test` runs every case. CI runs it, plus an iOS simulator build of the app, on
 every pull request and on `main` — see [.github/workflows/ci.yml](.github/workflows/ci.yml).

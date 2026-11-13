@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "BodVodSecurity", targets: ["BodVodSecurity"]),
         .library(name: "BodVodUI", targets: ["BodVodUI"]),
         .library(name: "BodVodStore", targets: ["BodVodStore"]),
+        .library(name: "BodVodLiveActivity", targets: ["BodVodLiveActivity"]),
     ],
     targets: [
         // Pure Swift. Foundation only. No UI, no Apple-platform-exclusive APIs.
@@ -44,13 +45,19 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
+        // The rest timer's Live Activity type, shared by the app and the widget
+        // extension that draws it on the Lock Screen. ActivityKit only, iOS only.
+        .target(
+            name: "BodVodLiveActivity",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         // SwiftUI. The "shell" layer from ARCHITECTURE.md: it translates engine
         // values into observable state and draws them. Deliberately a separate
         // target so BodVodCore stays Foundation-only and testable without a UI
         // toolkit — the dependency points one way and never back.
         .target(
             name: "BodVodUI",
-            dependencies: ["BodVodCore", "BodVodSecurity"],
+            dependencies: ["BodVodCore", "BodVodSecurity", "BodVodLiveActivity"],
             resources: [.copy("Resources/ExerciseGuides")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

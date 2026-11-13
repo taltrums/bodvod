@@ -341,6 +341,12 @@ struct VoiceLogControl: View {
             }
             .presentationDetents([.medium, .large])
         }
+        // "Hey Meta, start BodVod": listen as if Say a set was tapped.
+        .task(id: GlassesBridge.shared.listenRequests) {
+            if GlassesBridge.shared.takeListenRequest(), !voice.isListening {
+                listen()
+            }
+        }
         .task(id: note) {
             // A logged set's note goes after a while; a problem stays until the next try.
             guard case .some(.logged) = note else { return }

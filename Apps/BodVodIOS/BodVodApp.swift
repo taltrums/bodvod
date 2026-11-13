@@ -51,6 +51,7 @@ struct BodVodApp: App {
         // Before launch finishes, so a reminder's buttons work even when tapping one
         // is what opened the app.
         NotificationSetup.install()
+        MetaGlasses.shared.start()
     }
 
     private static func workoutDirectory() throws -> URL {
@@ -83,6 +84,7 @@ struct BodVodApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
+                .onOpenURL { MetaGlasses.shared.handle($0) }
         }
     }
 }

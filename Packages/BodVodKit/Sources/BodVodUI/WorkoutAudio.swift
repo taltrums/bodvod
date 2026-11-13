@@ -203,6 +203,9 @@ struct WorkoutAudioSettings: View {
                 if let voice {
                     voiceSection(voice)
                 }
+                if GlassesBridge.shared.connect != nil {
+                    glassesSection
+                }
 
                 Text("How it works")
                     .font(Theme.headline)
@@ -219,6 +222,37 @@ struct WorkoutAudioSettings: View {
 }
 
 extension WorkoutAudioSettings {
+    /// Only in builds that link Meta's glasses toolkit.
+    private var glassesSection: some View {
+        let glasses = GlassesBridge.shared
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Hey Meta")
+                .font(Theme.headline)
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+            Text("Say \u{201C}Hey Meta, start BodVod\u{201D} to open your workout and log a set by voice. Needs Developer Mode in the Meta AI app and Log sets by voice turned on.")
+                .font(Theme.caption)
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            if glasses.isConnected {
+                Label("Connected to Meta AI", systemImage: "checkmark.circle.fill")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+            } else {
+                Button("Connect Meta glasses") {
+                    Task { await glasses.connect?() }
+                }
+                .buttonStyle(.secondary)
+            }
+            if let problem = glasses.problem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card(padding: 12)
+    }
+
     private func voiceSection(_ voice: VoiceLogger) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Log sets by voice", isOn: Binding(

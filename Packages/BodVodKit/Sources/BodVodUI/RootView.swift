@@ -81,6 +81,10 @@ public struct RootView: View {
             }
         }
         .disabled(model.isRestoringArchive)
+        // "Hey Meta, start BodVod" opens the workout, where Say a set starts listening.
+        .onChange(of: GlassesBridge.shared.listenRequests) { _, _ in
+            tab = .workout
+        }
         // The colour tokens are read as statics, not observed, so a new theme
         // rebuilds the screens to pick it up. The workout itself lives in the model
         // and survives; only on-screen state like scroll position starts over.

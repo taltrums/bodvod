@@ -252,14 +252,19 @@ public actor FileWorkoutDraftStore: WorkoutDraftStore {
     }
 
     public func load() async throws -> WorkoutDraft? {
-        let manager = FileManager.default
-        guard manager.fileExists(atPath: url.path) else { return nil }
-        let attributes = try manager.attributesOfItem(atPath: url.path)
-        if let size = attributes[.size] as? Int, size > Self.maximumBytes {
-            throw StoreError.operationFailed("the workout in progress file is too large to be one")
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            if let size = attributes[.size] as? Int, size > Self.maximumBytes {
+                throw StoreError.corruptRecord(id: "draft", underlying: "File is too large")
+            }
+            let data = try Data(contentsOf: url)
+            return try Self.decoder.decode(WorkoutDraft.self, from: data)
+        } catch let error as DecodingError {
+            throw StoreError.corruptRecord(id: "draft", underlying: String(describing: error))
+        } catch let error as CocoaError where error.code == .fileNoSuchFile
+            || error.code == .fileReadNoSuchFile {
+            return nil
         }
-        let data = try Data(contentsOf: url)
-        return try Self.decoder.decode(WorkoutDraft.self, from: data)
     }
 
     public func save(_ draft: WorkoutDraft) async throws {
@@ -272,9 +277,11 @@ public actor FileWorkoutDraftStore: WorkoutDraftStore {
     }
 
     public func clear() async throws {
-        let manager = FileManager.default
-        guard manager.fileExists(atPath: url.path) else { return }
-        try manager.removeItem(at: url)
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
+            return
+        }
     }
 
     // The same conventions as the export container, so the file reads the same way.

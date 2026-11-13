@@ -368,7 +368,7 @@
       ],
       "cues": {
         "setup": "One heavy dumbbell in one hand, shoulders level.",
-        "execution": "Walk without leaning away from the load, ribs stacked over the hips.",
+        "execution": "Walk without leaning away from the load, ribs stacked over the hips. Count each step as one rep.",
         "mistake": "Letting the torso tip sideways, which removes the anti-side-bend work entirely."
       }
     },
@@ -377,7 +377,7 @@
       "name": "Mountain Climber",
       "pattern": "anti_extension",
       "mechanics": "compound",
-      "loadStyle": "time_or_distance",
+      "loadStyle": "bodyweight",
       "equipment": ["none"],
       "skill": "beginner",
       "restSeconds": 60,
@@ -389,7 +389,7 @@
       ],
       "cues": {
         "setup": "High plank position, shoulders over the hands.",
-        "execution": "Drive the knees toward the chest alternately, keeping the hips low and level.",
+        "execution": "Drive the knees toward the chest alternately, keeping the hips low and level. Count each knee drive as one rep.",
         "mistake": "Bouncing the hips up and down instead of holding the plank."
       }
     },

@@ -47,8 +47,8 @@ struct TermsOfUseView: View {
         LegalSection(
             title: "YouTube videos",
             paragraphs: [
-                "Some form guides show videos from YouTube in YouTube's own player. By "
-                    + "playing them, you agree to the YouTube Terms of Service.",
+                "Some form guides link to videos on YouTube. When you open a link, the "
+                    + "video is subject to the YouTube Terms of Service.",
                 "Videos are picked to match each exercise, but they belong to their "
                     + "creators and BodVod doesn't control them. If a video shows "
                     + "something different from the written steps, follow the steps and "

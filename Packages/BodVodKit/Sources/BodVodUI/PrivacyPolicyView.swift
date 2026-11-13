@@ -6,7 +6,7 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "October 28, 2026"
+    static let effectiveDate = "November 11, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
@@ -15,8 +15,7 @@ struct PrivacyPolicyView: View {
                 + "stay on your phone, and nothing is sent to BodVod or to anyone else. "
                 + "The app has no analytics, advertising, or tracking of its own, and "
                 + "does not access contacts or location. The developer cannot see your "
-                + "data. The one time BodVod goes online for content is when you choose "
-                + "to play an exercise video, which comes from YouTube.",
+                + "data. Some exercise guides link to videos you can open on YouTube.",
         ]),
         LegalSection(title: "Data stored on your device", paragraphs: [
             "BodVod stores workout sessions, routines, exercise settings, check-ins, "
@@ -35,30 +34,19 @@ struct PrivacyPolicyView: View {
                 + "Apple Watch, Google Health (Fitbit and Pixel Watch), Garmin Connect, "
                 + "WHOOP, or other apps have shared there. BodVod uses these readings in "
                 + "memory to adjust the day's plan, and counts your steps toward coins for "
-                + "unlocking characters. It does not save them, include them "
-                + "in exports, send them anywhere, or write anything to Apple Health.",
-            "It keeps only whether the setting is on, whether the invitation was shown, "
-                + "the day step coins started counting, and the identifiers of workouts "
-                + "you have already answered about on the Today screen. You can remove "
-                + "BodVod's access at any time in the Health app under Sharing, then Apps.",
+                + "unlocking characters.",
+            "The Today screen can point out a detected strength workout and open the manual "
+                + "logger, where you enter the workout details yourself. BodVod keeps your "
+                + "Health preferences and the day step coins started counting. It never "
+                + "writes to Apple Health. You can remove BodVod's access in the Health app "
+                + "under Sharing, then Apps.",
         ]),
         LegalSection(
             title: "Exercise videos from YouTube",
             paragraphs: [
-                "Some form guides offer a video from YouTube. BodVod uses YouTube API "
-                    + "Services to show it. Nothing is loaded from YouTube until you tap "
-                    + "to play. When you do, the video is streamed from YouTube in its own "
-                    + "player inside the app, and YouTube (Google) receives the "
-                    + "information any embedded video sends, such as your IP address, "
-                    + "device and browser details, and what you watch. While the video is "
-                    + "open, YouTube may place or read cookies or similar technology, and "
-                    + "may show content or ads from third parties. BodVod uses YouTube's "
-                    + "privacy-enhanced player and clears those cookies when you close "
-                    + "the video.",
-                "Google handles this under its own privacy policy, not BodVod's. BodVod "
-                    + "doesn't send your workouts, profile, or health readings to "
-                    + "YouTube, and doesn't receive anything back about you. If you don't "
-                    + "play videos, YouTube is never contacted.",
+                "Some form guides link to YouTube. If you tap the link, your browser or the "
+                    + "YouTube app opens the video. Google handles that visit under its own "
+                    + "privacy policy. The link contains the video ID.",
             ],
             links: [
                 LegalLink(
@@ -112,10 +100,12 @@ struct PrivacyPolicyView: View {
         ]),
         LegalSection(title: "Retention and deletion", paragraphs: [
             "Your data stays on the device until you delete it or remove BodVod. "
-                + "Settings can delete every saved workout and routine; it asks first, "
-                + "and your settings stay. Deleting the app removes everything BodVod "
-                + "stored on the phone. Data in a device backup may remain there "
-                + "according to your backup provider's settings.",
+                + "Settings can delete every saved workout and routine while keeping your "
+                + "settings. Export your workout history before deleting the app if you "
+                + "want to keep a copy. Routines are stored separately on the phone. Files "
+                + "you export stay at the destination you chose until you delete them. "
+                + "Data in a device backup may remain there according to your backup "
+                + "provider's settings.",
         ]),
         LegalSection(title: "Your rights", paragraphs: [
             "You can see, change, export, and delete your data in the app at any time. "

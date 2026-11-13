@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/taltrums/bodvod/actions/workflows/ci.yml/badge.svg)](https://github.com/taltrums/bodvod/actions/workflows/ci.yml)
 
-A personal workout tracker for iOS and Apple Watch. Fitbod's idea — generate my
+A personal workout tracker for iPhone. Fitbod's idea — generate my
 next session from what I've recovered from — but with the reasoning shown, real
 autoregulation, no subscription, no account, and no data leaving my phone.
 
@@ -50,8 +50,8 @@ What's here:
   missed day is never marked
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
-- A daily "how do you feel" report and rest-day override — the one input that is not
-  your training log, since the app reads no health data
+- A daily check-in and rest-day override, with optional read-only Apple Health
+  readings to help tailor the plan
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
 - A workout generator that scores candidates on volume deficit, freshness, pattern
@@ -254,9 +254,8 @@ way. The app offers it once, after a finished workout at least two weeks and thr
 workouts in, and never again.
 
 Opening the tip jar is the only time the app asks anything of the App Store. Some
-form guides offer an exercise video from YouTube, which is loaded from YouTube only
-when you tap to play it; otherwise the app does not fetch media or make network
-requests. See
+form guides link to exercise videos that open in the browser or YouTube app.
+The guides themselves work offline. See
 [docs/SECURITY.md](docs/SECURITY.md) for the precise wording of what that does and does not mean.
 
 The privacy policy is in Settings > App > Privacy policy and in [PRIVACY.md](PRIVACY.md).

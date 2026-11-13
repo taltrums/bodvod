@@ -58,6 +58,10 @@ public final class TipJarStore {
     /// Fetch the tips and their local prices. Only ever called when the tip jar is on
     /// screen, so the App Store is not contacted by someone who never opens it.
     func load() async {
+        if phase == .thanked, !products.isEmpty {
+            phase = .ready
+            return
+        }
         guard products.isEmpty, phase != .loading else { return }
         phase = .loading
         do {
@@ -93,7 +97,7 @@ public final class TipJarStore {
                 break
             }
         } catch {
-            phase = .unavailable("The tip did not go through, and you were not charged.")
+            phase = .unavailable("BodVod couldn’t confirm the tip. Check your App Store purchase history before trying again.")
         }
     }
 

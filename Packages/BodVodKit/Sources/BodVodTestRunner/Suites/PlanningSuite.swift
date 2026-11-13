@@ -84,20 +84,30 @@ let planningSuite = TestSuite(
         },
 
         TestCase("training more often spreads each session across more muscles") { t in
-            func distinctPrimaries(_ workout: GeneratedWorkout) -> Int {
-                Set(workout.picks.flatMap(\.exercise.primaryMuscles)).count
+            func trainedMuscleCount(_ workout: GeneratedWorkout) -> Int {
+                Set(workout.picks.flatMap(\.exercise.trainedMuscles)).count
             }
             let once = plan(UserProfile(sessionMinutes: 60, daysPerWeek: 1))
             let often = plan(UserProfile(sessionMinutes: 60, daysPerWeek: 4))
 
             t.expect(!once.isEmpty && !often.isEmpty, "both still produce a session")
             t.expect(
-                distinctPrimaries(often) >= distinctPrimaries(once),
+                trainedMuscleCount(often) >= trainedMuscleCount(once),
                 "four days a week trains at least as many muscles per session: "
-                    + "\(distinctPrimaries(often)) vs \(distinctPrimaries(once))"
+                    + "\(trainedMuscleCount(often)) vs \(trainedMuscleCount(once))"
             )
             t.note("once a week: " + once.picks.map(\.exercise.name).joined(separator: ", "))
             t.note("four a week: " + often.picks.map(\.exercise.name).joined(separator: ", "))
+        },
+
+        TestCase("timed and distance exercises are omitted from rep-based plans") { t in
+            let exercises = planCatalog.exercises(ids: ["plank", "sled-push"])
+            t.expectEqual(exercises.count, 2, "both exercises remain in the catalog")
+            let workout = WorkoutGenerator.generate(
+                profile: UserProfile(), history: [], catalog: ExerciseCatalog(exercises: exercises),
+                asOf: planEpoch
+            )
+            t.expect(workout.isEmpty, "the planner will not prescribe either as reps")
         },
 
         TestCase("what is still owed is reported for the whole week") { t in

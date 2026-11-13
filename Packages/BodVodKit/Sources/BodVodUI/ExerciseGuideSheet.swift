@@ -148,7 +148,11 @@ struct ExerciseGuideSheet: View {
                         ? "Bodyweight"
                         : exercise.equipment.map(\.displayName).sorted().joined(separator: ", ")
                 )
-                detail("Rep range", exercise.suitableRepRange.description)
+                if exercise.supportsRepLogging {
+                    detail("Rep range", exercise.suitableRepRange.description)
+                } else {
+                    detail("Workout logging", "Reference only. Timed and distance sets aren’t supported yet.")
+                }
                 detail("Rest", "\(exercise.defaultRestSeconds)s")
                 detail(
                     "Systemic cost",
@@ -312,7 +316,7 @@ private struct ExercisePoseImages: View {
             }
 
             if let video {
-                ExerciseVideoDemo(video: video, exerciseName: exercise.name)
+                ExerciseVideoDemo(video: video)
                     .padding(.top, hasPicture ? 4 : 0)
             }
         }

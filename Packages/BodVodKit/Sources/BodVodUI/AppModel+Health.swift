@@ -3,8 +3,7 @@ import Foundation
 
 // Apple Health: optional, read-only, and never saved. Readings go into
 // `healthReading`, which puts them on the profile in memory for the engine; the
-// switch itself and the workouts already asked about are this phone's settings,
-// in `HealthPreferences`.
+// switch itself is this phone's setting in `HealthPreferences`.
 extension AppModel {
     /// Whether this device has Apple Health at all. iPad and Mac do not.
     public var isAppleHealthAvailable: Bool {
@@ -26,7 +25,7 @@ extension AppModel {
     /// Health, not shown before, and either Health is off or it is on without steps.
     public var isHealthInviteDue: Bool {
         guard isAppleHealthAvailable, !HealthPreferences.inviteShown else { return false }
-        return !usesAppleHealth || asksForNewHealthAccess
+        return asksForNewHealthAccess || (!usesAppleHealth && !sessions.isEmpty)
     }
 
     /// Recorded as it is shown, like the tip prompt, so it never comes back however
@@ -113,64 +112,23 @@ extension AppModel {
     /// A strength workout from today in Health (Apple Watch, Fitbit, Garmin, WHOOP)
     /// that is not in BodVod, for Today to ask about once. `nil` while a workout is open.
     public var outsideStrengthWorkoutToAsk: OutsideWorkout? {
-        guard activeSession == nil, let health = healthReading else { return nil }
+        guard canStartWorkout, let health = healthReading,
+              !HealthPreferences.outsideWorkoutAnswered(on: asOf) else { return nil }
         return health.strengthWorkoutToAsk(
-            about: asOf, sessions: sessions, answered: Set(answeredHealthWorkouts)
+            about: asOf, sessions: sessions, answered: answeredHealthWorkouts
         )
     }
 
-    /// "Yes, that was today's workout": open it as a past workout at the time Health
-    /// recorded, with today's plan already ticked off at the planned numbers, to
-    /// correct before saving. Health does not say which exercises or sets were done,
-    /// so nothing is saved until you finish it yourself.
-    public func logOutsideWorkout(_ workout: OutsideWorkout) {
-        guard activeSession == nil else { return }
-        markAnswered(workout)
-        let planned = plan
-        startPastWorkout(
-            at: workout.start,
-            minutes: Int(workout.minutes.rounded()),
-            title: generated?.title ?? "Workout"
-        )
-        guard var session = activeSession, !planned.isEmpty else { return }
-
-        // Sets stamped evenly across the recorded time, so rest and recovery read it
-        // as one workout rather than everything at the same second.
-        let setCount = planned.reduce(0) { $0 + $1.prescription.sets }
-        let step = setCount > 0 ? workout.end.timeIntervalSince(workout.start) / Double(setCount) : 0
-        var index = 0
-        session.entries = planned.enumerated().map { order, item in
-            ExerciseEntry(
-                exerciseID: item.exercise.id,
-                order: order,
-                sets: (0..<item.prescription.sets).map { _ in
-                    index += 1
-                    return SetRecord(
-                        kind: .working,
-                        reps: item.prescription.reps,
-                        weightKg: item.prescription.weightKg ?? 0,
-                        isCompleted: true,
-                        completedAt: min(
-                            workout.start.addingTimeInterval(step * Double(index)), workout.end
-                        )
-                    )
-                },
-                targetRestSeconds: item.prescription.restSeconds
-            )
-        }
-        // It was today's generated plan, so it counts as one.
-        session.origin = .generated
-        activeSession = session
-    }
-
-    /// "Not this one": stop asking about it.
+    /// Hide the prompt for the rest of the day. Only the day is kept on this phone,
+    /// never the Health identifier.
     public func dismissOutsideWorkout(_ workout: OutsideWorkout) {
-        markAnswered(workout)
+        answeredHealthWorkouts.insert(workout.id)
+        HealthPreferences.markOutsideWorkoutAnswered(on: asOf)
     }
 
-    private func markAnswered(_ workout: OutsideWorkout) {
-        guard !answeredHealthWorkouts.contains(workout.id) else { return }
-        answeredHealthWorkouts.append(workout.id)
-        HealthPreferences.save(answered: answeredHealthWorkouts)
+    /// A workout was opened from the prompt to log by hand, so today's is answered,
+    /// whatever start time it was given.
+    public func outsideWorkoutLoggedManually() {
+        HealthPreferences.markOutsideWorkoutAnswered(on: asOf)
     }
 }

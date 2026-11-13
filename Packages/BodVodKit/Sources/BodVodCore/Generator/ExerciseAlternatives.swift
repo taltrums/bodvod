@@ -70,6 +70,7 @@ public enum ExerciseAlternatives {
         let targets = Set(exercise.primaryMuscles)
         let candidates = catalog.exercises.filter { candidate in
             candidate.id != exercise.id
+                && candidate.supportsRepLogging
                 && !ids.contains(candidate.id)
                 && candidate.equipment.isDisjoint(with: missing)
                 && profile.permits(candidate)

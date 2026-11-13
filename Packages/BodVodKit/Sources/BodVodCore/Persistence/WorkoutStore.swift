@@ -61,6 +61,8 @@ public protocol WorkoutStore: Sendable {
     func save(session: WorkoutSession) async throws
     /// Insert or replace many, as one transaction where the store supports it.
     func save(sessions: [WorkoutSession]) async throws
+    /// Merge the archive's sessions and replace its settings as one operation.
+    func save(archive: ExportArchive) async throws
     func deleteSession(id: UUID) async throws
 
     func loadProfile() async throws -> UserProfile?
@@ -144,6 +146,15 @@ public actor InMemoryWorkoutStore: WorkoutStore {
     public func save(session: WorkoutSession) async throws {
         try checkInjectedFailure()
         sessions[session.id] = session
+    }
+
+    public func save(archive: ExportArchive) async throws {
+        try checkInjectedFailure()
+        for session in archive.sessions {
+            sessions[session.id] = session
+        }
+        profile = archive.profile
+        recovery = archive.recovery
     }
 
     public func deleteSession(id: UUID) async throws {

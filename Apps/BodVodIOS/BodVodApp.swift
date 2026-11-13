@@ -9,10 +9,11 @@ struct BodVodApp: App {
     @State private var model: AppModel
 
     init() {
+        let directory = Result { try Self.workoutDirectory() }
         let store: any WorkoutStore
         var unavailable: String?
         do {
-            store = try SQLiteWorkoutStore.standard()
+            store = try SQLiteWorkoutStore(url: directory.get().appendingPathComponent("bodvod.sqlite"))
         } catch {
             // Keep the app usable if local storage cannot be opened. The model
             // will continue to surface later save failures in Settings.
@@ -29,28 +30,42 @@ struct BodVodApp: App {
             unavailable = Self.storageProblem(for: error)
         }
 
-        // The workout in progress, kept beside the database so a workout survives iOS
-        // quitting the app mid-session. If its file cannot be set up the workout
-        // lives in memory only, as it always did; nothing else is affected.
-        let draftStore: any WorkoutDraftStore =
-            (try? FileWorkoutDraftStore.standard()) ?? InMemoryWorkoutDraftStore()
+        let draftStore: (any WorkoutDraftStore)? = try? FileWorkoutDraftStore(
+            url: directory.get().appendingPathComponent("bodvod-workout-in-progress.json")
+        )
 
         _model = State(
             initialValue: AppModel(
                 store: store,
-                draftStore: draftStore,
+                draftStore: draftStore ?? InMemoryWorkoutDraftStore(),
                 // A blank profile, not the demo's: no bodyweight until you give one.
-                profile: UserProfile(),
+                profile: UserProfile(experience: .beginner),
                 asOf: .now,
                 followsWallClock: true,
                 // A new person starts with an empty log, never sample workouts.
                 seedsSampleHistory: false,
-                storageUnavailableReason: unavailable
+                storageUnavailableReason: unavailable,
+                draftStorageUnavailable: draftStore == nil
             )
         )
         // Before launch finishes, so a reminder's buttons work even when tapping one
         // is what opened the app.
         NotificationSetup.install()
+    }
+
+    private static func workoutDirectory() throws -> URL {
+        let base = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        var directory = base.appendingPathComponent("BodVod", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Left in the phone's own iCloud or computer backup on purpose, so a restore
+        // or a new phone keeps the training history. See docs/SECURITY.md, Known gaps.
+        // Builds that set the exclusion flag are cleared here.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = false
+        try? directory.setResourceValues(values)
+        return directory
     }
 
     /// What to tell the user when the store cannot be opened. Never the raw error,

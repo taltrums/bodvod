@@ -41,9 +41,12 @@ struct ExportDocument: FileDocument {
 struct TransferSection: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
+    var restoreOnly = false
+    var onRestored: (() -> Void)? = nil
 
     @State private var isExporting = false
     @State private var isImporting = false
+    @State private var isApplyingImport = false
     @State private var exportDocument: ExportDocument?
     @State private var exportType: UTType = .json
     @State private var exportFilename = ""
@@ -65,74 +68,70 @@ struct TransferSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 2) {
-                Text("Your data")
+                Text(restoreOnly ? "Choose a backup" : "Your data")
                     .scaledFont(13, weight: .semibold)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 InfoButton(topic: .backups)
             }
 
-            Text(
-                "Export writes a readable JSON file you own — open it anywhere, move it "
-                    + "to another device however you like. An encrypted backup is the same "
-                    + "data sealed so only your recovery key can open it, which is the one "
-                    + "to leave in iCloud Drive or email to yourself. Nothing is uploaded "
-                    + "anywhere by the app."
-            )
-            .font(.caption2)
-            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-            .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 8) {
-                Button {
-                    prepareExport(encrypted: false)
-                } label: {
-                    Label("Export JSON", systemImage: "square.and.arrow.up")
-                        .font(.caption)
-                }
-                .buttonStyle(.secondary)
-                .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
-
-                Button {
-                    prepareExport(encrypted: true)
-                } label: {
-                    Label("Encrypted backup", systemImage: "lock.doc")
-                        .font(.caption)
-                }
-                .buttonStyle(.secondary)
-                .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
-
-                Button {
-                    isImporting = true
-                } label: {
-                    Label("Import", systemImage: "square.and.arrow.down")
-                        .font(.caption)
-                }
-                .buttonStyle(.secondary)
-                // An import shows what it will change by comparing against the history,
-                // and with none readable it could not tell.
-                .disabled(model.historyLoadError != nil)
-            }
-
-            if model.historyLoadError != nil {
+            if restoreOnly {
+                Text("Choose a BodVod backup or a JSON export. Encrypted backups may need the recovery key.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                importButton
+            } else {
                 Text(
-                    "Export and import are off while your saved workouts cannot be read, "
-                        + "since a backup made now would leave them out."
+                    "Export your workout history, profile and recovery settings to keep a copy. "
+                        + "Your iPhone's own iCloud or computer backup includes it too. "
+                        + "An encrypted backup uses a recovery key. Saved routines stay on this device."
                 )
                 .font(.caption2)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
-            } else if model.settingsUnreadable, !model.sessions.isEmpty {
-                Text(
-                    "Some of your saved settings could not be read, so a backup made now "
-                        + "holds the ones in use instead."
-                )
-                .font(.caption2)
-                .foregroundStyle(Theme.inkMuted.resolve(scheme))
-                .fixedSize(horizontal: false, vertical: true)
-            } else if model.sessions.isEmpty {
-                Text("Nothing to export yet.")
+
+                HStack(spacing: 8) {
+                    Button {
+                        prepareExport(encrypted: false)
+                    } label: {
+                        Label("Export JSON", systemImage: "square.and.arrow.up")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.secondary)
+                    .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
+
+                    Button {
+                        prepareExport(encrypted: true)
+                    } label: {
+                        Label("Encrypted backup", systemImage: "lock.doc")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.secondary)
+                    .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
+
+                    importButton
+                }
+
+                if model.historyLoadError != nil {
+                    Text(
+                        "Export and import are off while your saved workouts cannot be read, "
+                            + "since a backup made now would leave them out."
+                    )
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                } else if model.settingsUnreadable, !model.sessions.isEmpty {
+                    Text(
+                        "Some of your saved settings could not be read, so a backup made now "
+                            + "holds the ones in use instead."
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                } else if model.sessions.isEmpty {
+                    Text("Nothing to export yet.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                }
             }
 
             // Confirmation, because import changes history. Showing the plan first is
@@ -145,7 +144,7 @@ struct TransferSection: View {
                 importConfirmation(pending)
             }
 
-            recoveryKeySection
+            if !restoreOnly { recoveryKeySection }
 
             if let message {
                 Text(message)
@@ -155,6 +154,7 @@ struct TransferSection: View {
             }
         }
         .card(padding: 12)
+        .disabled(isApplyingImport)
         .fileExporter(
             isPresented: $isExporting,
             document: exportDocument,
@@ -175,6 +175,17 @@ struct TransferSection: View {
         ) { result in
             handlePicked(result)
         }
+    }
+
+    private var importButton: some View {
+        Button {
+            isImporting = true
+        } label: {
+            Label(restoreOnly ? "Choose file" : "Import", systemImage: "square.and.arrow.down")
+                .font(.caption)
+        }
+        .buttonStyle(.secondary)
+        .disabled(!model.hasLoaded || model.historyLoadError != nil || model.storageUnavailableReason != nil)
     }
 
     // MARK: Export
@@ -394,12 +405,17 @@ struct TransferSection: View {
     private func importConfirmation(
         _ pending: (archive: ExportArchive, plan: DataTransfer.MergePlan)
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        var currentProfile = model.profile
+        currentProfile.health = nil
+        let changesProfile = pending.archive.profile != currentProfile || model.isProfileUnreadable
+        let changesRecovery = pending.archive.recovery != model.recovery || model.isRecoveryUnreadable
+        let hasChanges = !pending.plan.isEmpty || changesProfile || changesRecovery
+        return VStack(alignment: .leading, spacing: 6) {
             Text("Import this file?")
                 .scaledFont(12, weight: .semibold)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
-            if pending.plan.isEmpty {
+            if !hasChanges {
                 Text(
                     "Everything in it is already on this device — \(pending.plan.unchanged) "
                         + "session\(pending.plan.unchanged == 1 ? "" : "s") match. "
@@ -418,6 +434,8 @@ struct TransferSection: View {
                         line("Already matching", "\(pending.plan.unchanged)")
                     }
                     line("Keeps untouched", "\(pending.plan.untouched) of yours")
+                    if changesProfile { line("Training profile", "Restored from backup") }
+                    if changesRecovery { line("Recovery settings", "Restored from backup") }
                 }
                 Text(
                     "Nothing on this device is deleted. Sessions the file does not mention "
@@ -429,17 +447,18 @@ struct TransferSection: View {
             }
 
             HStack(spacing: 8) {
-                Button("Import") {
+                Button(isApplyingImport ? "Importing…" : "Import") {
                     Task { await apply(pending.archive) }
                 }
                 .buttonStyle(.primaryCompact)
-                .disabled(pending.plan.isEmpty)
+                .disabled(!hasChanges || isApplyingImport)
 
                 Button("Cancel") {
                     pendingImport = nil
                     keyToAdopt = nil
                 }
                 .buttonStyle(.secondary)
+                .disabled(isApplyingImport)
             }
         }
         .padding(10)
@@ -460,15 +479,20 @@ struct TransferSection: View {
     }
 
     private func apply(_ archive: ExportArchive) async {
-        let count = await model.importArchive(archive)
-        pendingImport = nil
-        if let error = model.storeError {
-            keyToAdopt = nil
-            report("Import failed: \(error)", isError: true)
+        guard !isApplyingImport else { return }
+        isApplyingImport = true
+        defer { isApplyingImport = false }
+        let count: Int
+        do {
+            count = try await model.importArchive(archive)
+        } catch {
+            report("Import failed. Your saved data is unchanged. Try again.", isError: true)
             return
         }
+        pendingImport = nil
 
-        var summary = "Imported \(count) session\(count == 1 ? "" : "s")."
+        var summary = count == 0 ? "Restored your settings."
+            : "Imported \(count) session\(count == 1 ? "" : "s")."
         if let key = keyToAdopt {
             keyToAdopt = nil
             if (try? keys.adopt(recoveryKey: key)) != nil {
@@ -476,6 +500,7 @@ struct TransferSection: View {
             }
         }
         report(summary, isError: false)
+        onRestored?()
     }
 
     private func report(_ text: String, isError: Bool) {

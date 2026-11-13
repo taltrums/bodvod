@@ -37,9 +37,12 @@ struct PrivacyPolicyView: View {
                 + "unlocking characters.",
             "The Today screen can point out a detected strength workout and open the manual "
                 + "logger, where you enter the workout details yourself. BodVod keeps your "
-                + "Health preferences and the day step coins started counting. It never "
-                + "writes to Apple Health. You can remove BodVod's access in the Health app "
-                + "under Sharing, then Apps.",
+                + "Health preferences and the day step coins started counting.",
+            "BodVod writes to Apple Health only if you turn on Save workouts to Apple "
+                + "Health: then each workout you finish is saved as Strength Training with "
+                + "its start and end time, and nothing else. Other apps you let read "
+                + "workouts from Apple Health can then see those. You can remove BodVod's "
+                + "access in the Health app under Sharing, then Apps.",
         ]),
         LegalSection(
             title: "Exercise videos from YouTube",

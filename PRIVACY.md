@@ -27,15 +27,18 @@ starting weights. iOS encrypts this storage while the phone is locked.
 ## Apple Health
 
 Apple Health is optional and off until you turn it on, either in Settings or from
-the one-time invitation BodVod shows. When it is on, BodVod reads sleep, heart rate
-variability, resting heart rate, steps, and workouts from
-Apple Health on your device, including what Apple Watch, Google Health (Fitbit and
-Pixel Watch), Garmin Connect, WHOOP, or other apps have shared there. BodVod uses
-these readings in memory to adjust the day's plan, and counts your steps toward
-coins for unlocking characters. The Today screen can point out a detected strength workout and open the manual logger,
-where you enter the workout details yourself. BodVod keeps your Health preferences
-and the day step coins started counting. It never writes to Apple Health. You can
-remove BodVod's access in the Health app under Sharing, then Apps.
+the one-time invitation BodVod shows. When it is on, BodVod reads sleep, heart
+rate variability, resting heart rate, steps, and workouts from Apple Health on
+your device, including what Apple Watch, Google Health (Fitbit and Pixel Watch),
+Garmin Connect, WHOOP, or other apps have shared there. BodVod uses these readings
+in memory to adjust the day's plan, and counts your steps toward coins for
+unlocking characters. The Today screen can point out a detected strength workout
+and open the manual logger, where you enter the workout details yourself. BodVod
+keeps your Health preferences and the day step coins started counting. It writes
+to Apple Health only if you turn on Save workouts to Apple Health: then each
+workout you finish is saved as Strength Training with its start and end time, and
+nothing else. Other apps you let read workouts from Apple Health can then see
+those. You can remove BodVod's access in the Health app under Sharing, then Apps.
 
 ## Exercise videos from YouTube
 

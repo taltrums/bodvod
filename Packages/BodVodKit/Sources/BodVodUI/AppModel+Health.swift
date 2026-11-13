@@ -50,6 +50,29 @@ extension AppModel {
         await refreshHealth()
     }
 
+    /// Whether finished workouts are saved to Apple Health.
+    public var savesWorkoutsToHealth: Bool {
+        HealthPreferences.savesWorkouts
+    }
+
+    /// Turn saving finished workouts to Apple Health on or off. Turning it on shows
+    /// Health's own sheet, from the switch you tapped. Returns whether it is now on.
+    @discardableResult
+    public func setSavesWorkoutsToHealth(_ on: Bool) async -> Bool {
+        guard on else {
+            HealthPreferences.savesWorkouts = false
+            return false
+        }
+        guard isAppleHealthAvailable else { return false }
+        do {
+            try await HealthWriter.requestAccess()
+        } catch {
+            return false
+        }
+        HealthPreferences.savesWorkouts = true
+        return true
+    }
+
     /// Stop reading, and drop what was read. Access granted in Health stays until it
     /// is removed there: no app can withdraw its own.
     public func disconnectAppleHealth() {

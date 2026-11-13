@@ -50,8 +50,9 @@ What's here:
   missed day is never marked
 - Log a past workout for the day you trained without your phone — suggested from what
   you had logged before then, and dated when it happened
-- A daily check-in and rest-day override, with optional read-only Apple Health
-  readings to help tailor the plan
+- A daily check-in and rest-day override, with optional Apple Health readings to
+  help tailor the plan, and an optional switch that saves finished workouts to Apple
+  Health as Strength Training
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
 - A workout generator that scores candidates on volume deficit, freshness, pattern

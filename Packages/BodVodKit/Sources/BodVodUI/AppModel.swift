@@ -1194,6 +1194,11 @@ public final class AppModel {
         // A failed attempt that did reach the store is replaced, never doubled.
         sessions.removeAll { $0.id == session.id }
         sessions.append(session)
+        // A copy in Apple Health, if that is turned on. History is already safe, so
+        // this never holds up the finish screen.
+        if HealthPreferences.savesWorkouts {
+            Task.detached(priority: .utility) { await HealthWriter.save(session) }
+        }
         return session
     }
 

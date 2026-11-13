@@ -40,6 +40,24 @@ let workoutSuite = TestSuite(
     [
         // MARK: - Swapping an exercise
 
+        TestCase("the next workout cue follows supersets and skips finished exercises") { t in
+            let press = planned("barbell-bench-press", order: 0, sets: 2)
+            let row = planned("barbell-row", order: 1, sets: 2)
+            let curl = planned("barbell-curl", order: 2, sets: 1)
+            var session = workout([press, row, curl])
+            session.linkWithNext(press.id)
+            t.expectEqual(session.nextPendingEntry()?.id, press.id, "start with the first exercise")
+            logNext(press.id, in: &session)
+            t.expectEqual(session.nextPendingEntry(after: press.id)?.id, row.id, "continue the round")
+            logNext(row.id, in: &session)
+            t.expectEqual(session.nextPendingEntry(after: row.id)?.id, press.id, "return after the round")
+            logNext(press.id, in: &session)
+            logNext(row.id, in: &session)
+            t.expectEqual(session.nextPendingEntry(after: row.id)?.id, curl.id, "move past the completed pair")
+            logNext(curl.id, in: &session)
+            t.expectEqual(session.nextPendingEntry(after: curl.id), nil, "there is no cue after the final set")
+        },
+
         TestCase("stand-ins train the same muscles, and only ones you can do") { t in
             guard let bench = gymExercise("barbell-bench-press") else {
                 t.fail("the catalog has a barbell bench press")

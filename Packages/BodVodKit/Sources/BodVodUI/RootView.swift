@@ -213,6 +213,9 @@ public struct RootView: View {
         // So every ⓘ explanation can use your numbers — your landmarks, your recovery
         // scale — rather than the defaults.
         .environment(model)
+        #if os(iOS)
+        .modifier(WorkoutAudioIntegration(model: model, isCovered: isCovered))
+        #endif
     }
 
     /// Whether the privacy cover is up.
@@ -290,6 +293,9 @@ public struct RootView: View {
 /// visible immediately on the other screens.
 public struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
+    #if os(iOS)
+    @Environment(WorkoutAudio.self) private var workoutAudio: WorkoutAudio?
+    #endif
     /// Optional so the view still works outside ``RootView``, which provides it.
     @Environment(AppLock.self) private var lock: AppLock?
     @Bindable var model: AppModel
@@ -453,6 +459,14 @@ public struct SettingsView: View {
                     SettingsRowDivider()
                 }
                 row("Your data", symbolName: "externaldrive") { TransferSection(model: model) }
+                #if os(iOS)
+                if let workoutAudio {
+                    SettingsRowDivider()
+                    row("Spoken cues", symbolName: "headphones", value: workoutAudio.isEnabled ? "On" : "Off") {
+                        WorkoutAudioSettings(audio: workoutAudio)
+                    }
+                }
+                #endif
             }
 
             SettingsRowGroup {

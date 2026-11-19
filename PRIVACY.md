@@ -71,7 +71,9 @@ earphones, headphones or glasses, and stops when you pause. Speech is turned int
 text on this iPhone by Apple's speech recognition, set to work only on the device;
 if your iPhone can't do that, voice logging stays off. The audio is not recorded
 or saved, and the text is used only to fill in the set, then discarded. The set is
-saved like any set you log by tapping.
+saved like any set you log by tapping. You can also log a set by asking Siri.
+Siri's listening is covered by Apple's privacy policy, and BodVod gets only the
+words, used the same way.
 
 ## Camera, photos, and sharing a workout
 

@@ -122,6 +122,12 @@ public struct ActiveWorkoutView: View {
                 supersetCue = nil
             }
         }
+        #if os(iOS)
+        // A set logged with Siri gets the same rest as one logged here.
+        .onChange(of: SpokenSetInbox.shared.latest) { _, logged in
+            if let logged { afterVoiceLogging(logged) }
+        }
+        #endif
         .sheet(item: $selectedGuide) { exercise in
             ExerciseGuideSheet(exercise: exercise)
         }

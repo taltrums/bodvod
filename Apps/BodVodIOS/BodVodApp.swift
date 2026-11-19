@@ -34,20 +34,21 @@ struct BodVodApp: App {
             url: directory.get().appendingPathComponent("bodvod-workout-in-progress.json")
         )
 
-        _model = State(
-            initialValue: AppModel(
-                store: store,
-                draftStore: draftStore ?? InMemoryWorkoutDraftStore(),
-                // A blank profile, not the demo's: no bodyweight until you give one.
-                profile: UserProfile(experience: .beginner),
-                asOf: .now,
-                followsWallClock: true,
-                // A new person starts with an empty log, never sample workouts.
-                seedsSampleHistory: false,
-                storageUnavailableReason: unavailable,
-                draftStorageUnavailable: draftStore == nil
-            )
+        let model = AppModel(
+            store: store,
+            draftStore: draftStore ?? InMemoryWorkoutDraftStore(),
+            // A blank profile, not the demo's: no bodyweight until you give one.
+            profile: UserProfile(experience: .beginner),
+            asOf: .now,
+            followsWallClock: true,
+            // A new person starts with an empty log, never sample workouts.
+            seedsSampleHistory: false,
+            storageUnavailableReason: unavailable,
+            draftStorageUnavailable: draftStore == nil
         )
+        _model = State(initialValue: model)
+        // So "Log a set in BodVod" with Siri logs into the workout on screen.
+        SpokenSetInbox.shared.model = model
         // Before launch finishes, so a reminder's buttons work even when tapping one
         // is what opened the app.
         NotificationSetup.install()

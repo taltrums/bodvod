@@ -92,7 +92,7 @@ Apple currently lists an iPhone Dynamic Island medium screenshot set in its requ
 
 > BodVod is a strength workout planner and log. No sign-in is required. On first launch, complete setup, open Today and start the suggested workout. In Workout, mark a working set complete and finish the workout. The saved session appears in History. The planner and logging work offline, and the app starts with an empty history.
 
-Add a short note for each retained optional feature. For Health, point to Settings, explain each read purpose, describe exactly which fields persist, and confirm it is optional and read-only. For tips, point to the Settings tip jar and explain the three consumables grant no features or coins. For YouTube, name one exercise verified on the candidate and explain what happens after Play. For local personalization, note device eligibility and the standard planner fallback. For encrypted backups, point to the Data area in Settings after saving one workout.
+Add a short note for each retained optional feature. For Health, point to Settings, explain each read purpose, describe exactly which fields persist, and confirm reading is optional; saving finished workouts as Strength Training is a separate opt-in switch. For tips, point to the Settings tip jar and explain the three consumables grant no features or coins. For YouTube, name one exercise verified on the candidate and explain what happens after Play. For local personalization, note device eligibility and the standard planner fallback. For encrypted backups, point to the Data area in Settings after saving one workout.
 
 ## Product priorities after 1.0
 

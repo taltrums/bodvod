@@ -25,7 +25,7 @@ mostly about saying so clearly and filling in the App Store forms that match.
 | Explain user rights and the right to complain | EU/EEA, UK | "Your rights" section |
 | "We don't sell or share" and consumer health data statement | US states (California, Washington, Nevada, Connecticut and others) | "Your rights" section |
 | Children's privacy (COPPA, GDPR Art. 8, UK Children's Code) | US, EU, UK | Age entry starts at 13 (`UserProfile.ageRange`), nothing is collected, policy says the app is not made for under-13s |
-| HealthKit rules (Guideline 5.1.3) | All markets | Read-only, opt-in, not stored, not in iCloud, not used for ads; purpose string in the Info.plist build settings |
+| HealthKit rules (Guideline 5.1.3) | All markets | Opt-in reading, not stored, not in iCloud, not used for ads; saving finished workouts (Strength Training, start and end only) is a separate opt-in; read and update purpose strings in the Info.plist build settings |
 | Purpose strings for every permission | All markets | Camera, microphone, photo add, Face ID, Health are set in `project.pbxproj` |
 | External exercise video links | All markets | The browser or YouTube app opens the selected video. The policy and terms link to Google's privacy policy and YouTube's terms. |
 | Privacy manifest (`PrivacyInfo.xcprivacy`) | All markets | No tracking, no collected data types, UserDefaults reason CA92.1. No other required-reason APIs are used (checked for file timestamps, disk space, boot time, keyboards) |

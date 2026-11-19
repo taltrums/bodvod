@@ -8,6 +8,7 @@ struct HealthSettings: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
     @AppStorage(HealthPreferences.enabledKey) private var isOn = false
+    @AppStorage(HealthPreferences.savesWorkoutsKey) private var savesWorkouts = false
     @State private var isWorking = false
 
     var body: some View {
@@ -63,6 +64,10 @@ struct HealthSettings: View {
             }
             .card(padding: 12)
 
+            if model.isAppleHealthAvailable {
+                saveWorkoutsCard
+            }
+
             sources
 
             if isOn {
@@ -105,6 +110,32 @@ struct HealthSettings: View {
                 .card(padding: 12)
             }
         }
+    }
+
+    /// Saving finished workouts to Apple Health: separate from reading, and off until
+    /// turned on.
+    private var saveWorkoutsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Save workouts to Apple Health", isOn: Binding(
+                get: { savesWorkouts },
+                set: { on in
+                    Task {
+                        isWorking = true
+                        savesWorkouts = await model.setSavesWorkoutsToHealth(on)
+                        isWorking = false
+                    }
+                }
+            ))
+            .font(Theme.body)
+            .disabled(isWorking)
+            caption(
+                "Each workout you finish is saved to Apple Health as Strength Training, "
+                    + "with its start and end time. Exercises, sets and weights stay in BodVod. "
+                    + "Apps you let read workouts from Apple Health, such as the Meta AI app, "
+                    + "can then show them."
+            )
+        }
+        .card(padding: 12)
     }
 
     /// Where each kind of wearable's data comes from, and what reaches Apple Health.
@@ -274,7 +305,8 @@ struct HealthInviteView: View {
                     }
                     footnote(
                         "Read on this phone only. BodVod saves none of it, sends nothing, "
-                            + "and writes nothing to Apple Health. Apple Health asks next "
+                            + "and writes nothing to Apple Health unless you turn on saving "
+                            + "workouts in Settings. Apple Health asks next "
                             + "which types to allow."
                     )
 

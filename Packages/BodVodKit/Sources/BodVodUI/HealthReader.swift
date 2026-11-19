@@ -7,7 +7,8 @@ import HealthKit
 /// Reads sleep, HRV, resting heart rate, steps and workouts from Apple Health, on the
 /// phone.
 ///
-/// Read-only: BodVod asks to read these five and to write nothing. What comes back is
+/// Reading asks for these five and nothing to write. Saving finished workouts is a
+/// separate, opt-in switch: see ``HealthWriter``. What comes back is
 /// turned into a ``HealthSnapshot`` straight away and kept in memory; none of it is
 /// saved or sent anywhere. Apple Watch writes all five into Health. Garmin Connect,
 /// WHOOP and other apps write what they choose to share, so their data arrives the
@@ -277,6 +278,13 @@ enum HealthReader {
 /// like the app lock, including whether it is turned on.
 enum HealthPreferences {
     static let enabledKey = "health.enabled"
+    /// Whether finished workouts are saved to Apple Health. Off until turned on.
+    static let savesWorkoutsKey = "health.savesWorkouts"
+
+    static var savesWorkouts: Bool {
+        get { UserDefaults.standard.bool(forKey: savesWorkoutsKey) }
+        set { UserDefaults.standard.set(newValue, forKey: savesWorkoutsKey) }
+    }
     private static let accessVersionKey = "health.accessVersion"
     private static let inviteShownKey = "health.inviteShown"
     private static let stepCoinsStartKey = "health.stepCoinsStart"
@@ -336,5 +344,60 @@ enum HealthPreferences {
 
     static func removeLegacyWorkoutIdentifiers() {
         UserDefaults.standard.removeObject(forKey: "health.answeredWorkouts")
+    }
+}
+
+/// Saves finished workouts to Apple Health as Strength Training, when that is turned on.
+///
+/// Only the activity type and the start and end times go in, tagged with the workout's
+/// id so it is never saved twice. Other apps the person lets read workouts from Health,
+/// like the Meta AI app, can then show them. BodVod's own reading leaves these out, so
+/// they never come back as an "outside" workout.
+enum HealthWriter {
+    /// Show Health's sheet asking to save workouts. Like reading, Health never says
+    /// what was allowed: a save that fails later is how a refusal shows up.
+    static func requestAccess() async throws {
+        #if os(iOS)
+        try await HKHealthStore().requestAuthorization(
+            toShare: [HKObjectType.workoutType()], read: Set<HKObjectType>()
+        )
+        #endif
+    }
+
+    /// Save one finished workout. Failures are quiet: the workout is safe in BodVod's
+    /// history either way.
+    static func save(_ session: WorkoutSession) async {
+        #if os(iOS)
+        guard HKHealthStore.isHealthDataAvailable(), let end = session.endedAt,
+              end > session.startedAt
+        else { return }
+        let store = HKHealthStore()
+        guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else {
+            return
+        }
+        let id = session.id.uuidString
+        // Already there, from an earlier try: leave it.
+        let existing = HKSampleQueryDescriptor(
+            predicates: [.workout(HKQuery.predicateForObjects(
+                withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id]
+            ))],
+            sortDescriptors: [],
+            limit: 1
+        )
+        if let found = try? await existing.result(for: store), !found.isEmpty { return }
+
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        do {
+            try await builder.beginCollection(at: session.startedAt)
+            try await builder.addMetadata([HKMetadataKeyExternalUUID: id])
+            try await builder.endCollection(at: end)
+            _ = try await builder.finishWorkout()
+        } catch {
+            builder.discardWorkout()
+        }
+        #endif
     }
 }

@@ -304,8 +304,10 @@ everything", and a picked or filmed clip is deleted as soon as the overlay is ma
 
 ### HealthKit ✅
 
-Opt-in and read-only: sleep analysis, HRV (SDNN), resting heart rate, step count, and
-workouts. Nothing is written. Nothing is requested until "Use Apple Health" (or "Allow
+Opt-in reading: sleep analysis, HRV (SDNN), resting heart rate, step count, and
+workouts. Writing is a separate opt-in ("Save workouts to Apple Health"): a finished
+workout is saved as Strength Training with start, end and BodVod's session id
+(`HKMetadataKeyExternalUUID`, so a retry never saves twice), and nothing else. Nothing is requested until "Use Apple Health" (or "Allow
 steps") is tapped in Settings or in the one-time invitation, and the app works fully with any or all of it denied. Readings are held in
 memory only. A detected workout can open the manual logger, where the user enters
 the details and sets. Preferences record the on/off switch, the permission version,

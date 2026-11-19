@@ -226,7 +226,7 @@ extension WorkoutAudioSettings {
                 set: { enabled in Task { await voice.setEnabled(enabled) } }
             ))
             .font(Theme.body)
-            Text("In a workout, tap Say a set and say what you did, like \u{201C}bench press, 60 kilos, 8 reps\u{201D}. BodVod listens only after you tap, stops when you pause, and turns speech into text on this iPhone. Nothing you say is recorded or kept.")
+            Text("In a workout, tap Say a set (the mic button under the workout header) and say what you did, like \u{201C}bench press, 60 kilos, 8 reps\u{201D}. BodVod listens only after you tap, stops when you pause, and turns speech into text on this iPhone. Nothing you say is recorded or kept.")
                 .font(Theme.caption)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)

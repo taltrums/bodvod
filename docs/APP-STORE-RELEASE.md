@@ -101,7 +101,7 @@ iPhone, select them in Settings > App > Voice and test prompts, a complete
 workout, supersets, interruptions, disconnects, the privacy lock, and the foreground
 and background transition. Check wired or USB-C earphones and AirPods the same way.
 This feature uses iOS audio routing and speech synthesis. Confirm Ray-Ban Meta Gen 3 behavior on hardware.
-Test voice logging the same way: turn on Log sets by voice, allow the microphone and
+Test voice logging the same way: in a workout tap Say a set, allow the microphone and
 speech recognition, and say sets through the glasses' microphone, AirPods and the
 iPhone's own microphone, in a quiet room and with gym noise. Check that a device
 without on-device English recognition keeps it off, and that Undo restores the set.

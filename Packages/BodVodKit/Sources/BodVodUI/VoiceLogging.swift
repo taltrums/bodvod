@@ -285,10 +285,10 @@ struct VoiceLogControl: View {
                         Label("Listening… tap when done", systemImage: "waveform")
                             .symbolEffect(.variableColor.iterative, options: .repeating)
                     } else {
-                        Label("Say a set", systemImage: "mic")
+                        Label("Say a set", systemImage: "mic.fill")
                     }
                 }
-                .buttonStyle(.secondary)
+                .buttonStyle(.secondaryFullWidth)
                 .accessibilityHint("Say the exercise, weight and reps, like bench press, 60 kilos, 8 reps.")
 
                 Button {
@@ -300,6 +300,13 @@ struct VoiceLogControl: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .accessibilityLabel("How to log a set by voice")
+            }
+
+            if !voice.isEnabled, !voice.isListening, voice.problem == nil, note == nil {
+                Text("Tap the mic and say what you did. The first time, BodVod asks to use the microphone.")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if voice.isListening {
@@ -354,6 +361,12 @@ struct VoiceLogControl: View {
         voice.clearProblem()
         workoutAudio?.hush()
         Task {
+            // The first tap turns voice logging on, which asks for the microphone and
+            // speech recognition. If either is refused, the problem shows below.
+            if !voice.isEnabled {
+                await voice.setEnabled(true)
+                guard voice.isEnabled else { return }
+            }
             await voice.start(expecting: model.voiceLoggingExerciseNames) { heard in
                 handle(model.logSpokenSet(heard))
             }
@@ -433,13 +446,13 @@ struct VoiceHowTo: View {
         ),
         (
             "mic",
-            "Turn on Log sets by voice",
-            "Allow the microphone and speech recognition when asked. Speech is turned into text on this iPhone."
+            "Tap Say a set in a workout",
+            "The mic button sits under the workout header. The first time, allow the microphone and speech recognition when asked. Speech is turned into text on this iPhone."
         ),
         (
             "figure.strengthtraining.traditional",
-            "Tap Say a set, then say it",
-            "In a workout, tap Say a set under the header and say what you did. BodVod stops listening when you pause, logs the set and starts your rest."
+            "Say what you did",
+            "There's no wake word: tap first, then speak. BodVod stops listening when you pause, logs the set and starts your rest."
         ),
     ]
 

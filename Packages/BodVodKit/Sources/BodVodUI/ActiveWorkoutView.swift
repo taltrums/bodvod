@@ -219,7 +219,9 @@ public struct ActiveWorkoutView: View {
                     .buttonStyle(.secondary)
                     .disabled(workoutAudio.outputName == nil)
                 }
-                if let voiceLogger, voiceLogger.isEnabled {
+                // Always shown in a workout: the first tap asks for the microphone
+                // and speech recognition, so there is nothing to turn on first.
+                if let voiceLogger {
                     VoiceLogControl(
                         model: model,
                         voice: voiceLogger,

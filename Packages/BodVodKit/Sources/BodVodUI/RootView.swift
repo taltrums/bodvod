@@ -215,6 +215,7 @@ public struct RootView: View {
         .environment(model)
         #if os(iOS)
         .modifier(WorkoutAudioIntegration(model: model, isCovered: isCovered))
+        .modifier(RestLiveActivityIntegration(model: model, hidesDetails: lock.policy.isEnabled))
         #endif
     }
 

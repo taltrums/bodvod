@@ -265,7 +265,9 @@ gated behind payment.
 
 If it is useful to you, there is a tip jar in Settings > App, right after Theme and
 Character, paid through the App Store. It is entirely optional, unlocks nothing, and the app is identical either
-way. The app offers it once, after a finished workout at least two weeks and three
+way. Alongside the three fixed tips, Custom tip lets you choose 1–10 Small tip
+units and shows the localized total before the App Store confirms payment.
+The app offers it once, after a finished workout at least two weeks and three
 workouts in, and never again.
 
 Opening the tip jar is the only time the app asks anything of the App Store. Some

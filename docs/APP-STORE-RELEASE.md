@@ -32,6 +32,7 @@ Today now previews up to three exercise names in the workout card.
 
 - [ ] In **Business**, have the Account Holder accept the Paid Apps Agreement and complete tax and banking setup. [Apple agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements/)
 - [ ] Create all three consumables with exact IDs `dev.taltrums.bodvod.tip.small`, `dev.taltrums.bodvod.tip.medium` and `dev.taltrums.bodvod.tip.large`. Set localized display names, descriptions, pricing, availability and review screenshots. The local `TipJar.storekit` file is a test fixture. Attach the first set of products to the same submission as version 1.0. [Submit an In-App Purchase](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)
+- Custom tip reuses the Small tip product with a quantity of 1–10; it does not need a fourth product. At a US Small tip price of $4.99, the selectable totals range from $4.99 to $49.90. Verify the displayed localized total and the App Store confirmation agree.
 - [ ] Test prices, success, cancellation, pending approval, failure, retry and a second tip after reopening the sheet. Verify that tips unlock nothing and that the app works when product loading fails. If skipping tips, remove both the settings entry and the post-workout prompt from the shipping build and align the copy. [TipJar.swift](../Packages/BodVodKit/Sources/BodVodUI/TipJar.swift#L60)
 
 ## 3. Test the candidate

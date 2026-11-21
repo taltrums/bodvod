@@ -16,6 +16,11 @@ public struct RootView: View {
     @State private var tab: Tab = .today
     @State private var lock = AppLock()
     @State private var tipJar = TipJarStore()
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var screenshotPath: [ScreenshotScreen] = []
+    @State private var screenshotSheet: ScreenshotScreen?
+    @State private var preparedScreenshot = false
+    #endif
     /// The first-launch introduction. Held back while the app is locked, so it never
     /// appears on top of the lock screen.
     @State private var showsIntroduction = !Onboarding.isComplete || !Onboarding.questionsAsked
@@ -67,10 +72,40 @@ public struct RootView: View {
     public var body: some View {
         // Set before anything below reads a colour.
         let theme = Theme.use(AppTheme(stored: storedTheme))
+        presentedContent(theme: theme)
+        .environment(lock)
+        .environment(tipJar)
+        // So every ⓘ explanation can use your numbers — your landmarks, your recovery
+        // scale — rather than the defaults.
+        .environment(model)
+        #if os(iOS)
+        .modifier(WorkoutAudioIntegration(model: model, isCovered: isCovered))
+        .modifier(RestLiveActivityIntegration(model: model, hidesDetails: lock.policy.isEnabled))
+        #endif
+    }
+
+    private var tabs: some View {
         TabView(selection: $tab) {
             ForEach(Tab.allCases, id: \.self) { candidate in
-                NavigationStack {
-                    screen(for: candidate)
+                Group {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if ScreenshotLaunch.isEnabled {
+                        NavigationStack(path: screenshotPath(for: candidate)) {
+                            screen(for: candidate)
+                                .navigationDestination(for: ScreenshotScreen.self) { destination in
+                                    screenshotDestination(destination)
+                                }
+                        }
+                    } else {
+                        NavigationStack {
+                            screen(for: candidate)
+                        }
+                    }
+                    #else
+                    NavigationStack {
+                        screen(for: candidate)
+                    }
+                    #endif
                 }
                 .tabItem {
                     Label(candidate.title, systemImage: candidate.symbolName)
@@ -81,6 +116,10 @@ public struct RootView: View {
                 .tag(candidate)
             }
         }
+    }
+
+    private func styledContent(theme: AppTheme) -> some View {
+        tabs
         .disabled(model.isRestoringArchive)
         // The colour tokens are read as statics, not observed, so a new theme
         // rebuilds the screens to pick it up. The workout itself lives in the model
@@ -96,6 +135,10 @@ public struct RootView: View {
         // the near-black surface, and every status colour clears 3:1 there rather
         // than two of them needing the icon-and-label fallback.
         .preferredColorScheme(theme.colorScheme)
+    }
+
+    private func lifecycleContent(theme: AppTheme) -> some View {
+        styledContent(theme: theme)
         // Load once, on appear. `task` rather than `onAppear` so the async store
         // read is structured and cancelled with the view.
         .task {
@@ -108,6 +151,9 @@ public struct RootView: View {
             // to show.
             openTappedNotification()
             offerHealthInviteIfDue()
+            #if DEBUG && targetEnvironment(simulator)
+            await prepareScreenshotIfRequested()
+            #endif
         }
         // Starts the clock for the one-time tip prompt, and finishes any tip completed
         // while the app was closed. Neither contacts the App Store.
@@ -157,6 +203,10 @@ public struct RootView: View {
                 offerDayToPlan()
             }
         }
+    }
+
+    private func notificationContent(theme: AppTheme) -> some View {
+        lifecycleContent(theme: theme)
         // A reminder's button tapped while BodVod is open.
         .onReceive(
             NotificationCenter.default.publisher(for: ScheduleStorage.didAnswer)
@@ -182,6 +232,10 @@ public struct RootView: View {
             Task { await model.syncReminders() }
         }
         .onChange(of: model.dayToPlan) { _, _ in offerDayToPlan() }
+    }
+
+    private func presentedContent(theme: AppTheme) -> some View {
+        notificationContent(theme: theme)
         // The cover, while locked — and whenever the app is not in the foreground with
         // the lock on, which is what keeps the app-switcher snapshot from showing your
         // log. The overlay is in this view's own frame, so the very first frame of a
@@ -224,16 +278,99 @@ public struct RootView: View {
         .sheet(item: $plannedDay) { item in
             PlanDaySheet(model: model, day: item.day)
         }
-        .environment(lock)
-        .environment(tipJar)
-        // So every ⓘ explanation can use your numbers — your landmarks, your recovery
-        // scale — rather than the defaults.
-        .environment(model)
-        #if os(iOS)
-        .modifier(WorkoutAudioIntegration(model: model, isCovered: isCovered))
-        .modifier(RestLiveActivityIntegration(model: model, hidesDetails: lock.policy.isEnabled))
+        #if DEBUG && targetEnvironment(simulator)
+        .sheet(item: $screenshotSheet) { destination in
+            screenshotDestination(destination)
+                .presentationDetents([.large])
+        }
         #endif
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func screenshotPath(for candidate: Tab) -> Binding<[ScreenshotScreen]> {
+        Binding(
+            get: { candidate == ScreenshotLaunch.screen.tab ? screenshotPath : [] },
+            set: { if candidate == ScreenshotLaunch.screen.tab { screenshotPath = $0 } }
+        )
+    }
+
+    private func prepareScreenshotIfRequested() async {
+        guard ScreenshotLaunch.isEnabled, !preparedScreenshot else { return }
+        preparedScreenshot = true
+        let destination = ScreenshotLaunch.screen
+        model.cancelWorkout()
+        tab = destination.tab
+        switch destination {
+        case .today, .recovery:
+            break
+        case .workout:
+            model.profile.warmUpSets = false
+            let exerciseIDs = [
+                "barbell-bench-press", "barbell-row", "dumbbell-shoulder-press",
+            ]
+            let routine = WorkoutTemplate(
+                name: "Upper body",
+                items: exerciseIDs.enumerated().map { index, exerciseID in
+                    TemplateItem(exerciseID: exerciseID, order: index, sets: 3, reps: 8)
+                },
+                createdAt: model.asOf
+            )
+            await model.startWorkout(from: routine)
+            if let entry = model.activeSession?.orderedEntries.first {
+                for record in entry.sets.prefix(2) {
+                    model.completeSet(setID: record.id, inEntry: entry.id)
+                }
+                let seconds = RestAdvice.seconds(
+                    prescribed: entry.targetRestSeconds ?? 120,
+                    loggedRIR: entry.sets.first?.rir,
+                    targetRIR: model.todaysTargetRIR
+                )
+                model.startRest(after: entry.id, seconds: seconds)
+            }
+        case .explanation, .form, .chat, .tipjar:
+            screenshotSheet = destination
+        case .progress, .character, .themes, .history:
+            screenshotPath = [destination]
+        }
+        await Task.yield()
+        if destination != .chat { ScreenshotLaunch.markReady() }
+    }
+
+    @ViewBuilder private func screenshotDestination(_ destination: ScreenshotScreen) -> some View {
+        switch destination {
+        case .explanation:
+            InfoSheet(start: .progression)
+        case .form:
+            if let exercise = model.catalog.exercise(id: "barbell-bench-press") {
+                ExerciseGuideSheet(exercise: exercise)
+            }
+        case .progress:
+            ProgressScreen(model: model)
+        case .character:
+            ScrollView {
+                TrainingCharacterSettings(model: model)
+                    .padding(Theme.gutter)
+            }
+            .background(Theme.plane.resolve(scheme))
+            .navigationTitle("Character")
+        case .themes:
+            ScrollView {
+                AppearanceSettings(coins: model.coins)
+                    .padding(Theme.gutter)
+            }
+            .background(Theme.plane.resolve(scheme))
+            .navigationTitle("Theme")
+        case .history:
+            HistoryListView(model: model)
+        case .chat:
+            FitnessChatView(context: model.coachContext, offline: model.offlineCoach)
+        case .tipjar:
+            TipJarView(asks: false)
+        case .today, .workout, .recovery:
+            EmptyView()
+        }
+    }
+    #endif
 
     /// Whether the privacy cover is up.
     private var isCovered: Bool {

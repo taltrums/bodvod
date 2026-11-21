@@ -113,6 +113,7 @@ extension AppModel {
     /// "Not now": the suggestion stays away for ``UsualTimeSuggestion/quietDaysAfterDismissal``.
     public func dismissUsualTimeSuggestion() {
         timeSuggestionDismissed = today
+        guard usesInstallSchedule else { return }
         ScheduleStorage.timeSuggestionDismissed = today
     }
 
@@ -128,11 +129,20 @@ extension AppModel {
     /// Planning today or tomorrow in the app answers that day's question too, so it is
     /// not asked again an hour later. Days further ahead still get their quick check.
     private func noteAnswered(_ day: CalendarDay) {
-        guard (0...1).contains(today.days(until: day)) else { return }
+        guard usesInstallSchedule, (0...1).contains(today.days(until: day)) else { return }
         ScheduleStorage.markAnswered(day, today: today)
     }
 
     // MARK: Reminders
+
+    /// Screenshot profiles have their own store, but reminder settings, queued
+    /// answers and notifications belong to the normal simulator installation.
+    private var usesInstallSchedule: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotLaunch.isEnabled { return false }
+        #endif
+        return true
+    }
 
     /// Turn reminders on or off. Saved straight away, so a switch never flicks back;
     /// the notifications follow. Call ``allowReminders()`` after turning one on.
@@ -144,7 +154,8 @@ extension AppModel {
     /// when a reminder was just turned on: once allowed, the reminders are put in place.
     @discardableResult
     public func allowReminders() async -> Bool {
-        guard await NotificationPermission.isAllowed(asking: true) else { return false }
+        guard usesInstallSchedule,
+              await NotificationPermission.isAllowed(asking: true) else { return false }
         await syncReminders()
         return true
     }
@@ -164,6 +175,7 @@ extension AppModel {
             updated.askingSince = Date()
         }
         reminderSettings = updated
+        guard usesInstallSchedule else { return }
         ScheduleStorage.settings = updated
         remindersMayHaveChanged()
     }
@@ -171,7 +183,7 @@ extension AppModel {
     /// Whether Today should ask about keeping the daily question: it has gone
     /// unanswered ``ReminderPlanner/unansweredLimit`` times in a row.
     public var asksToKeepDailyQuestion: Bool {
-        guard followsWallClock, reminderSettings.asksDaily else { return false }
+        guard usesInstallSchedule, followsWallClock, reminderSettings.asksDaily else { return false }
         let now = Date()
         return reminderPlanner(now: now).unansweredQuestions(now: now) >= ReminderPlanner.unansweredLimit
     }
@@ -194,7 +206,7 @@ extension AppModel {
     /// Called when the app comes back and when a reminder's button is tapped; until the
     /// first load has finished it does nothing, since `load()` does the same at its end.
     public func refreshSchedule() async {
-        guard hasLoaded else { return }
+        guard usesInstallSchedule, hasLoaded else { return }
         mergeQueuedAnswers()
         await syncReminders()
     }
@@ -202,6 +214,7 @@ extension AppModel {
     /// After loading: fold in the old reminders once, write in answers given while the
     /// app was closed, and put the notifications in line.
     func finishLoadingSchedule() async {
+        guard usesInstallSchedule else { return }
         migrateOldReminders()
         mergeQueuedAnswers()
         await syncReminders()
@@ -210,6 +223,7 @@ extension AppModel {
     /// Answers from notification buttons, into the plan. Kept waiting when the saved
     /// profile couldn't be read, since they could not be saved over it.
     func mergeQueuedAnswers() {
+        guard usesInstallSchedule else { return }
         if let day = ScheduleStorage.takeDayToPlan(), day >= today {
             dayToPlan = day
         }
@@ -226,7 +240,7 @@ extension AppModel {
     /// The old "Remind me to train" becomes the daily question, once: asked on its days
     /// at its time, which become your usual week. See ``LegacyWorkoutReminders``.
     func migrateOldReminders() {
-        guard followsWallClock, !isProfileUnreadable,
+        guard usesInstallSchedule, followsWallClock, !isProfileUnreadable,
               let old = LegacyWorkoutReminders.take()
         else { return }
         let moved = ScheduleReminderSettings.migrating(old, now: Date())
@@ -243,7 +257,7 @@ extension AppModel {
     /// once what is saved has been read, and not over a saved profile that couldn't be,
     /// whose plan the waiting reminders still follow.
     private var canSyncReminders: Bool {
-        followsWallClock && hasLoaded && !isProfileUnreadable
+        usesInstallSchedule && followsWallClock && hasLoaded && !isProfileUnreadable
     }
 
     /// Put the waiting notifications in line with the plan. Each sync waits for the one

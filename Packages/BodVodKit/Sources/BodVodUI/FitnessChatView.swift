@@ -21,7 +21,15 @@ struct FitnessChatView: View {
     @State private var suggestions: [String] = []
     @FocusState private var isTyping: Bool
     /// Apple's model when it's ready; otherwise the built-in guide answers.
-    private let usesModel = FitnessCoachAI.unavailableReason == nil
+    private var usesModel: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotLaunch.isEnabled,
+           ProcessInfo.processInfo.arguments.contains("--screenshot-offline-coach") {
+            return false
+        }
+        #endif
+        return FitnessCoachAI.unavailableReason == nil
+    }
 
     private static let thinkingID = "thinking"
 
@@ -80,6 +88,21 @@ struct FitnessChatView: View {
                 }
             }
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--screenshots"),
+                  ProcessInfo.processInfo.arguments.contains("--screenshot-question"),
+                  messages.isEmpty else { return }
+            send("How long should I rest between heavy sets?")
+            if !isResponding { ScreenshotLaunch.markReady() }
+        }
+        .onChange(of: isResponding) { _, responding in
+            if ScreenshotLaunch.isEnabled, ScreenshotLaunch.screen == .chat,
+               !responding, messages.count > 1 {
+                ScreenshotLaunch.markReady()
+            }
+        }
+        #endif
     }
 
     // MARK: Empty and unavailable

@@ -369,8 +369,8 @@ public final class AppModel {
     /// macOS demo's stays at the sample data's fixed instant.
     public let followsWallClock: Bool
 
-    /// Whether an empty log is filled with sample history. The macOS demo's is, so
-    /// there is something to look at; the phone app's never is. Someone new starts
+    /// Whether an empty log is filled with sample history. The macOS demo and an
+    /// explicitly requested simulator screenshot run use it. Someone new starts
     /// with nothing, because every number the app shows — records, recovery, weekly
     /// volume, the loads it suggests — is worked out from the log, and six weeks of
     /// workouts they never did would make all of it wrong.

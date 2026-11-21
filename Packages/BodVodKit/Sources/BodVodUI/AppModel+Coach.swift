@@ -6,7 +6,7 @@ extension AppModel {
     /// what the app already shows them. Nothing here leaves the phone.
     var coachContext: FitnessChatContext {
         let units = profile.units
-        let weight: (Double) -> String = { Units.formatted($0, in: units) }
+        let weight: (Double) -> String = { Mass.formatted($0, in: units) }
 
         let todaysPlan = plan.map { planned -> String in
             let p = planned.prescription

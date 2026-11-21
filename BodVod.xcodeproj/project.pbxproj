@@ -351,6 +351,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Apps/BodVodIOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
 				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";
@@ -385,6 +386,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Apps/BodVodIOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
 				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";

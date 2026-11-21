@@ -50,7 +50,7 @@ enum RestAlerts {
 enum RestAlertCenter {
     /// The Settings switch, on by default.
     static let enabledKey = "restAlertsEnabled"
-    private static let identifier = "bodvod.rest-timer"
+    static let identifier = "bodvod.rest-timer"
 
     static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true

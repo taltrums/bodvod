@@ -66,18 +66,16 @@ public struct TodayView: View {
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Today")
         .toolbar {
-            if FitnessCoachAI.isOffered {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showsChat = true
-                    } label: {
-                        Label("Ask BodVod", systemImage: "bubble.left.and.text.bubble.right")
-                    }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showsChat = true
+                } label: {
+                    Label("Ask BodVod", systemImage: "bubble.left.and.text.bubble.right")
                 }
             }
         }
         .sheet(isPresented: $showsChat) {
-            FitnessChatView(context: model.coachContext)
+            FitnessChatView(context: model.coachContext, offline: model.offlineCoach)
         }
         .sheet(item: $dayToPlan) { item in
             PlanDaySheet(model: model, day: item.day)

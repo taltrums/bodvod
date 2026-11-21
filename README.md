@@ -42,8 +42,10 @@ What's here:
   Shade) and four more themes (Tidewater, Monolith, Parchment and Eclipse). Worked
   out from the log, never bought
 - Ask BodVod, a fitness-only chat on Today answered by Apple's on-device model with
-  your goal and recent training as context. Off-topic questions get a fixed reply,
-  urgent symptoms are pointed to medical help, and the chat is forgotten on close
+  your goal and recent training as context, or on iPhones without Apple Intelligence
+  by a built-in guide (your plan, recovery, form cues for any exercise, rest, sets and
+  reps, cardio, sleep, protein). Off-topic questions get a fixed reply, urgent
+  symptoms are pointed to medical help, and the chat is forgotten on close
 - A schedule: the week at the top of Today and a month calendar of what you logged and
   what is planned, your usual days and time (suggested from when your workouts actually
   start, once there is a month of them), and three reminders that stay off until you turn them on — a daily

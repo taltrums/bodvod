@@ -58,7 +58,9 @@ model your goal, experience, age range, training days and length, today's check-
 today's suggested workout, your last few workouts, which muscles look tired or short
 of their weekly sets, and recent records. Your gender and bodyweight are not given to
 it. Answers are worked out on the phone, nothing you type is sent anywhere, and the
-chat is forgotten when you close it.
+chat is forgotten when you close it. On iPhones without Apple Intelligence, the chat
+answers from a guide built into the app instead, using the same data, and nothing
+leaves the phone either.
 
 ## Notifications
 

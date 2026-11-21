@@ -2,7 +2,8 @@ import BodVodCore
 import SwiftUI
 
 /// A chat for fitness questions, answered by Apple's on-device model with the
-/// person's own BodVod data as context.
+/// person's own BodVod data as context, or, where that model isn't available, by
+/// the built-in ``OfflineCoach``.
 ///
 /// Fitness only: urgent-sounding symptoms get a fixed reply before the model sees
 /// them, and the model marks anything off-topic, which gets a fixed reply too. The
@@ -11,12 +12,16 @@ struct FitnessChatView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     let context: FitnessChatContext
+    let offline: OfflineCoach
 
     @State private var messages: [ChatMessage] = []
     @State private var draft = ""
     @State private var isResponding = false
+    /// Follow-up questions under the latest offline answer.
+    @State private var suggestions: [String] = []
     @FocusState private var isTyping: Bool
-    private let unavailableReason = FitnessCoachAI.unavailableReason
+    /// Apple's model when it's ready; otherwise the built-in guide answers.
+    private let usesModel = FitnessCoachAI.unavailableReason == nil
 
     private static let thinkingID = "thinking"
 
@@ -25,9 +30,7 @@ struct FitnessChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        if let unavailableReason {
-                            unavailable(unavailableReason)
-                        } else if messages.isEmpty {
+                        if messages.isEmpty {
                             intro
                         }
                         ForEach(messages) { message in
@@ -35,6 +38,8 @@ struct FitnessChatView: View {
                         }
                         if isResponding {
                             thinking.id(Self.thinkingID)
+                        } else if !suggestions.isEmpty {
+                            followUps
                         }
                     }
                     .padding(Theme.gutter)
@@ -52,7 +57,7 @@ struct FitnessChatView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if unavailableReason == nil { composer }
+                composer
             }
             .background(Theme.plane.resolve(scheme))
             .navigationTitle("Ask BodVod")
@@ -67,6 +72,7 @@ struct FitnessChatView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Clear") {
                             messages = []
+                            suggestions = []
                             draft = ""
                         }
                         .disabled(isResponding)
@@ -85,16 +91,13 @@ struct FitnessChatView: View {
                 Text("Ask about training")
                     .font(Theme.title)
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                Text(
-                    "Workouts, lifts, rest, recovery and today's plan. "
-                        + "It knows your goal and recent training, and only answers fitness questions."
-                )
+                Text(introText)
                 .font(Theme.body)
                 .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(FitnessChatPolicy.starters, id: \.self) { starter in
+                ForEach(usesModel ? FitnessChatPolicy.starters : OfflineCoach.starters, id: \.self) { starter in
                     Button(starter) { send(starter) }
                         .buttonStyle(ChipButtonStyle(isSelected: false))
                         .multilineTextAlignment(.leading)
@@ -105,23 +108,22 @@ struct FitnessChatView: View {
         .card()
     }
 
-    private func unavailable(_ reason: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SystemLabel(text: "Coach", symbolName: "bubble.left.and.text.bubble.right")
-            Text("The chat isn't available")
-                .font(Theme.title)
-                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-            Text(reason)
-                .font(Theme.body)
-                .foregroundStyle(Theme.inkSecondary.resolve(scheme))
-                .fixedSize(horizontal: false, vertical: true)
+    private var introText: String {
+        if usesModel {
+            return "Workouts, lifts, rest, recovery and today's plan. "
+                + "It knows your goal and recent training, and only answers fitness questions."
         }
-        .card()
+        return "Your plan, recovery, an exercise's form, rest, cardio, sleep and protein. "
+            + "Answers come from BodVod's built-in guide and your training, so it "
+            + "covers common questions rather than everything."
     }
 
     private var notes: some View {
         VStack(alignment: .leading, spacing: 4) {
-            note(FitnessChatPolicy.disclaimer, symbolName: "info.circle")
+            note(
+                usesModel ? FitnessChatPolicy.disclaimer : FitnessChatPolicy.offlineDisclaimer,
+                symbolName: "info.circle"
+            )
             note(FitnessChatPolicy.privacyNote, symbolName: "lock")
         }
     }
@@ -182,6 +184,18 @@ struct FitnessChatView: View {
             )
             .transition(.opacity)
         }
+    }
+
+    private var followUps: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(suggestions, id: \.self) { suggestion in
+                    Button(suggestion) { send(suggestion) }
+                        .buttonStyle(ChipButtonStyle(isSelected: false))
+                }
+            }
+        }
+        .transition(.opacity)
     }
 
     private var thinking: some View {
@@ -253,9 +267,15 @@ struct FitnessChatView: View {
         let history = messages
         messages.append(ChatMessage(role: .user, text: question))
         draft = ""
+        suggestions = []
 
         if FitnessChatPolicy.soundsUrgent(question) {
             messages.append(ChatMessage(role: .notice, text: FitnessChatPolicy.urgentReply))
+            return
+        }
+
+        guard usesModel else {
+            answerOffline(question)
             return
         }
 
@@ -271,8 +291,15 @@ struct FitnessChatView: View {
             case .offTopic:
                 messages.append(ChatMessage(role: .notice, text: FitnessChatPolicy.offTopicReply))
             case .failed:
-                messages.append(ChatMessage(role: .notice, text: FitnessChatPolicy.failedReply))
+                // The model didn't answer: the built-in guide still can.
+                answerOffline(question)
             }
         }
+    }
+
+    private func answerOffline(_ question: String) {
+        let reply = offline.reply(to: question)
+        messages.append(ChatMessage(role: reply.isAnswer ? .coach : .notice, text: reply.text))
+        suggestions = reply.suggestions
     }
 }

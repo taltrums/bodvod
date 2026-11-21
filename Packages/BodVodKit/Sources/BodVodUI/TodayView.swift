@@ -17,6 +17,7 @@ public struct TodayView: View {
     /// A day being planned from the week at the top or the quest panel.
     @State private var dayToPlan: DayToPlan?
     @State private var showsPastWorkout = false
+    @State private var showsChat = false
     @AppStorage(TrainingCharacter.shownKey) private var showsCharacter = true
 
     public init(model: AppModel, onOpenWorkout: @escaping () -> Void = {}) {
@@ -64,6 +65,20 @@ public struct TodayView: View {
         }
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Today")
+        .toolbar {
+            if FitnessCoachAI.isOffered {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showsChat = true
+                    } label: {
+                        Label("Ask BodVod", systemImage: "bubble.left.and.text.bubble.right")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showsChat) {
+            FitnessChatView(context: model.coachContext)
+        }
         .sheet(item: $dayToPlan) { item in
             PlanDaySheet(model: model, day: item.day)
         }

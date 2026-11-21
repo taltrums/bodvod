@@ -53,6 +53,13 @@ to choose between a few exercises. It gives the model your goal, experience, age
 range, today's check-in and note, and recent exercises. Your gender and bodyweight
 are not given to it. This runs on the phone, and BodVod sends none of it anywhere.
 
+The Ask BodVod chat uses the same on-device model. With each question it gives the
+model your goal, experience, age range, training days and length, today's check-in,
+today's suggested workout, your last few workouts, which muscles look tired or short
+of their weekly sets, and recent records. Your gender and bodyweight are not given to
+it. Answers are worked out on the phone, nothing you type is sent anywhere, and the
+chat is forgotten when you close it.
+
 ## Notifications
 
 Rest timer alerts, and the schedule's reminders if you turn them on, are scheduled

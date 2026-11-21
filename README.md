@@ -41,6 +41,9 @@ What's here:
   on every planned day) that unlock four more characters (Vanguard, Volt, Ronin and
   Shade) and four more themes (Tidewater, Monolith, Parchment and Eclipse). Worked
   out from the log, never bought
+- Ask BodVod, a fitness-only chat on Today answered by Apple's on-device model with
+  your goal and recent training as context. Off-topic questions get a fixed reply,
+  urgent symptoms are pointed to medical help, and the chat is forgotten on close
 - A schedule: the week at the top of Today and a month calendar of what you logged and
   what is planned, your usual days and time (suggested from when your workouts actually
   start, once there is a month of them), and three reminders that stay off until you turn them on — a daily

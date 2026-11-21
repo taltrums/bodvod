@@ -100,20 +100,3 @@ enum FitnessCoachAI {
     }
     #endif
 }
-
-extension FitnessCoachAI {
-    /// Whether to show the chat at all. Hidden only where it can never work, an older
-    /// iOS or an iPhone without Apple Intelligence; a setting that is off or a model
-    /// still downloading is explained inside the chat instead.
-    static var isOffered: Bool {
-        #if canImport(FoundationModels)
-            if #available(iOS 26.0, macOS 26.0, *) {
-                if case .unavailable(.deviceNotEligible) = SystemLanguageModel.default.availability {
-                    return false
-                }
-                return true
-            }
-        #endif
-        return false
-    }
-}

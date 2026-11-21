@@ -61,3 +61,11 @@ extension AppModel {
         )
     }
 }
+
+extension AppModel {
+    /// The chat's answers on iPhones without Apple Intelligence, and the fallback
+    /// when the on-device model doesn't answer.
+    var offlineCoach: OfflineCoach {
+        OfflineCoach(context: coachContext, profile: profile, recovery: recovery, catalog: catalog)
+    }
+}

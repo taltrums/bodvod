@@ -71,7 +71,9 @@ struct PrivacyPolicyView: View {
                 + "of their weekly sets, and recent records. Your gender and "
                 + "bodyweight are not given to it. Answers are worked out on the "
                 + "phone, nothing you type is sent anywhere, and the chat is "
-                + "forgotten when you close it.",
+                + "forgotten when you close it. On iPhones without Apple "
+                + "Intelligence, the chat answers from a guide built into the app "
+                + "instead, using the same data, and nothing leaves the phone either.",
         ]),
         LegalSection(title: "Notifications", paragraphs: [
             "Rest timer alerts, and the schedule's reminders if you turn them on, are "

@@ -52,8 +52,11 @@ public enum FitnessChatPolicy {
         "Answers come from Apple's on-device model, so they can be wrong. "
         + "They are suggestions, not medical advice."
 
+    public static let offlineDisclaimer =
+        "General suggestions from BodVod's built-in guide, not medical advice."
+
     public static let privacyNote =
-        "Runs on this iPhone. Nothing you type is sent anywhere or saved after you close the chat."
+        "Works on this iPhone. Nothing you type is sent anywhere or saved after you close the chat."
 
     /// Tappable first questions for an empty chat.
     public static let starters: [String] = [

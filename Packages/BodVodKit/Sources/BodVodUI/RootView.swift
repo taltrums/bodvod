@@ -1,4 +1,5 @@
 import BodVodCore
+import BodVodLiveActivity
 import BodVodSecurity
 import Combine
 import SwiftUI
@@ -103,6 +104,9 @@ public struct RootView: View {
             // A workout put back after the app was closed opens where you left it, not
             // behind Today.
             if !wasTraining, model.activeSession != nil { tab = .workout }
+            // A notification tapped to open BodVod: its screen, now there is something
+            // to show.
+            openTappedNotification()
             offerHealthInviteIfDue()
         }
         // Starts the clock for the one-time tip prompt, and finishes any tip completed
@@ -127,6 +131,7 @@ public struct RootView: View {
                 lock.sceneDidEnterBackground()
             case .active:
                 model.syncClock()
+                openTappedNotification()
                 // On launch too, since this runs with `initial: true`. A night's sleep
                 // or a run may have arrived since the last read; a profile loaded
                 // meanwhile keeps the readings (see `AppModel.profile`).
@@ -158,6 +163,17 @@ public struct RootView: View {
                 .receive(on: DispatchQueue.main)
         ) { _ in
             Task { await model.refreshSchedule() }
+        }
+        // A notification tapped, with BodVod open or in the background.
+        .onReceive(
+            NotificationCenter.default.publisher(for: NotificationTaps.didTap)
+                .receive(on: DispatchQueue.main)
+        ) { _ in
+            openTappedNotification()
+        }
+        // The rest countdown on the Lock Screen or in the Dynamic Island, tapped.
+        .onOpenURL { url in
+            if url == RestActivityLink.url { tab = .workout }
         }
         // Midnight, or the phone's clock or time zone changing: every reminder's time
         // is worked out again from the plan.
@@ -251,6 +267,21 @@ public struct RootView: View {
         else { return }
         model.dayToPlan = nil
         plannedDay = DayToPlan(day: day)
+    }
+
+    /// The screen the last tapped notification is about: the rest alert opens the
+    /// workout, a reminder to start opens the workout or Today, and the rest open Today.
+    /// Waits for the first load, so a workout put back from storage counts.
+    private func openTappedNotification() {
+        guard model.hasLoaded, let destination = NotificationTaps.take() else { return }
+        switch destination {
+        case .today:
+            tab = .today
+        case .workout:
+            tab = .workout
+        case .startWorkout:
+            tab = model.activeSession == nil ? .today : .workout
+        }
     }
 
     /// The day turning over, and the phone's clock or time zone being changed, on the

@@ -27,6 +27,8 @@ struct RestActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestActivityAttributes.self) { context in
             RestLockScreenView(state: context.state, isOver: context.isStale)
+                // A tap opens the workout in BodVod.
+                .widgetURL(RestActivityLink.url)
                 .activityBackgroundTint(RestColors.surface)
                 .activitySystemActionForegroundColor(RestColors.ink)
         } dynamicIsland: { context in
@@ -72,6 +74,7 @@ struct RestActivityWidget: Widget {
                     .tint(RestColors.accent)
                 }
             }
+            .widgetURL(RestActivityLink.url)
             .keylineTint(RestColors.accent)
         }
     }

@@ -307,10 +307,19 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate, S
         didReceive response: UNNotificationResponse
     ) async {
         let request = response.notification.request
-        guard let id = ReminderID(request.identifier) else { return }
-        let time = (request.content.userInfo["time"] as? String).flatMap(ClockTime.init(isoString:))
         let action = ReminderAction(rawValue: response.actionIdentifier)
         let tapped = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        // A tap on the notification itself, or a button that opens the app, goes to the
+        // screen it is about rather than wherever BodVod was left.
+        if tapped || action?.opensApp == true,
+           let destination = NotificationTaps.destination(for: request.identifier) {
+            NotificationTaps.record(destination)
+            await MainActor.run {
+                NotificationCenter.default.post(name: NotificationTaps.didTap, object: nil)
+            }
+        }
+        guard let id = ReminderID(request.identifier) else { return }
+        let time = (request.content.userInfo["time"] as? String).flatMap(ClockTime.init(isoString:))
         await Self.answer(id, time: time, action: action, tapped: tapped, now: Date())
         await MainActor.run {
             NotificationCenter.default.post(name: ScheduleStorage.didAnswer, object: nil)
@@ -368,6 +377,53 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate, S
                 ScheduleStorage.setDayToPlan(day)
             }
         }
+    }
+}
+
+/// The screen a tapped notification opens.
+enum NotificationDestination: Sendable, Equatable {
+    /// Today, where the day's plan is.
+    case today
+    /// The workout in progress.
+    case workout
+    /// The workout if one is in progress, otherwise Today, where it starts.
+    case startWorkout
+}
+
+/// Where the last tapped notification asked to go, until the app opens it.
+///
+/// Written by the notification delegate, which iOS calls on a queue of its own and,
+/// with BodVod closed, before the app has loaded. Kept in memory: a tap launches the
+/// app, so it is the same run that reads it.
+enum NotificationTaps {
+    /// Posted on the main thread after a notification was tapped.
+    static let didTap = Notification.Name("BodVodNotificationTapped")
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var pending: NotificationDestination?
+
+    static func destination(for identifier: String) -> NotificationDestination? {
+        if identifier == RestAlertCenter.identifier { return .workout }
+        guard let id = ReminderID(identifier) else { return nil }
+        switch id.kind {
+        case .ask, .meal: return .today
+        case .start: return .startWorkout
+        }
+    }
+
+    static func record(_ destination: NotificationDestination) {
+        lock.lock()
+        defer { lock.unlock() }
+        pending = destination
+    }
+
+    /// The waiting destination, taken once.
+    static func take() -> NotificationDestination? {
+        lock.lock()
+        defer { lock.unlock() }
+        let destination = pending
+        pending = nil
+        return destination
     }
 }
 

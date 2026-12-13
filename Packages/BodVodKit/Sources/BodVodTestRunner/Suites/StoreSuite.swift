@@ -191,7 +191,8 @@ let storeSuite = TestSuite(
             let profile = UserProfile(
                 goal: .strength, experience: .advanced, units: .imperial,
                 sessionMinutes: 75, daysPerWeek: 5, bodyweightKg: 81,
-                priorityMuscles: [.sideDelts], recoveryScale: 1.4
+                priorityMuscles: [.sideDelts], recoveryScale: 1.4,
+                lifestyleEntries: [LifestyleEntry(day: storeEpoch, habits: [.lateMeal: false])]
             )
             let recovery = RecoveryProfile(
                 muscleHalfLifeHours: [.quads: 42], systemicHalfLifeHours: 30, scale: 1.4
@@ -223,6 +224,7 @@ let storeSuite = TestSuite(
             t.expectEqual(restoredProfile.goal, .strength, "goal survived")
             t.expectEqual(restoredProfile.experience, .advanced, "experience survived")
             t.expectEqual(restoredProfile.units, .imperial, "units survived")
+            t.expectEqual(restoredProfile.lifestyleEntries, profile.lifestyleEntries, "journal survived")
             t.expectClose(restoredProfile.bodyweightKg ?? -1, 81, "bodyweight survived")
             t.expectClose(restoredProfile.recoveryScale, 1.4, "recovery scale survived")
             t.expect(

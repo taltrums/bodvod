@@ -306,7 +306,8 @@ public struct OfflineCoach: Sendable {
                 text: "Most adults do best on 7–9 hours. Sleep is when much of recovery "
                     + "happens, so short nights can make training feel harder. A regular "
                     + "bedtime, a dark cool room and less caffeine late in the day help many "
-                    + "people. With Apple Health on, BodVod can shade recovery by your sleep.",
+                    + "people. Open Sleep & lifestyle on Today to see your watch readings, "
+                    + "log sleep by hand or compare habits with the following night.",
                 suggestions: ["How do I recover better?"]
             )
 

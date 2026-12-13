@@ -348,8 +348,8 @@ public enum InfoLibrary {
         case .readiness:
             let reports = (1...5).map { ReadinessReport(day: .now, feeling: $0) }
             return InfoContent(
-                summary: "The one daily input that is not your training log. It shades the "
-                    + "plan rather than rewriting it.",
+                summary: "Your daily check-in takes priority over sleep and heart readings "
+                    + "when BodVod adjusts your plan.",
                 sections: [
                     InfoSection(
                         heading: "What each answer does",
@@ -376,9 +376,9 @@ public enum InfoLibrary {
                             + "Recovery keeps ticking over in the background."
                     ),
                     InfoSection(
-                        heading: "Not answering is fine",
-                        body: "No answer means no adjustment — it is not read as bad news. "
-                            + "Every exercise always keeps at least one working set."
+                        heading: "If you skip a check-in",
+                        body: "Manual sleep or Apple Health readings can suggest a lighter day. "
+                            + "Without either, the plan uses your training history alone."
                     ),
                     InfoSection(
                         heading: "Why only one question",

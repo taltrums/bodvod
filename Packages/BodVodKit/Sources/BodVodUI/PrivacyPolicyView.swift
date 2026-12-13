@@ -6,7 +6,7 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "November 13, 2026"
+    static let effectiveDate = "December 13, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
@@ -26,21 +26,30 @@ struct PrivacyPolicyView: View {
                 + "limits you add. They are used on the phone to choose exercises and "
                 + "set starting weights. iOS encrypts this storage while the phone is "
                 + "locked.",
+            "If you use the lifestyle log, BodVod saves your habit answers, custom habit "
+                + "names, notes, and manually entered sleep times in your profile on this "
+                + "phone. BodVod can use the sleep times you enter to suggest how ready you "
+                + "are to train, even with Apple Health off. Your own check-in takes priority.",
         ]),
         LegalSection(title: "Apple Health", paragraphs: [
-            "Apple Health is optional and off until you turn it on, in Settings or "
-                + "from the one-time invitation. When it is on, BodVod reads sleep, heart "
-                + "rate variability, resting heart rate, steps, and workouts from Apple Health on your device, including what "
+            "Apple Health is optional and off until you turn it on. BodVod reads the types "
+                + "you allow from Apple Health on your device. These can include sleep, heart "
+                + "rate variability, resting heart rate, steps, and workouts, including what "
                 + "Apple Watch, Google Health (Fitbit and Pixel Watch), Garmin Connect, "
-                + "WHOOP, or other apps have shared there. BodVod uses these readings in "
-                + "memory to adjust the day's plan, and counts your steps toward coins for "
-                + "unlocking characters.",
-            "The Today screen can point out a detected strength workout and open the manual "
-                + "logger, where you enter the workout details yourself. BodVod keeps your "
-                + "Health preferences and the day step coins started counting.",
+                + "WHOOP, or other apps have shared there.",
+            "BodVod can show up to 30 days of sleep duration and stages when available. "
+                + "It can compare the habits you log with the following night's sleep and "
+                + "heart rate variability, and with the next day's resting heart rate and "
+                + "check-in. BodVod keeps Apple Health readings and these comparisons in "
+                + "memory only. It leaves them out of its saved profile, exports, and backups.",
+            "BodVod also uses readings to adjust the day's plan and counts your steps toward "
+                + "coins for unlocking characters. The Today screen can point out a detected "
+                + "strength workout and open the manual logger, where you enter the workout "
+                + "details yourself. BodVod keeps your Health preferences and the day step "
+                + "coins started counting.",
             "BodVod writes to Apple Health only if you turn on Save workouts to Apple "
-                + "Health: then each workout you finish is saved as Strength Training with "
-                + "its start and end time, and nothing else. Other apps you let read "
+                + "Health. It then saves each workout you finish as Strength Training with "
+                + "its start and end time. Other apps you let read "
                 + "workouts from Apple Health can then see those. You can remove BodVod's "
                 + "access in the Health app under Sharing, then Apps.",
         ]),
@@ -127,11 +136,15 @@ struct PrivacyPolicyView: View {
                 + "controlled by your device settings and Apple. Import and export "
                 + "happen only when you choose a file or destination, and you choose "
                 + "where an export goes.",
+            "JSON exports and encrypted BodVod backups include the lifestyle entries you "
+                + "saved in your profile, including sleep times you entered yourself.",
         ]),
         LegalSection(title: "Retention and deletion", paragraphs: [
-            "Your data stays on the device until you delete it or remove BodVod. "
-                + "Settings can delete every saved workout and routine while keeping your "
-                + "settings. Export your workout history before deleting the app if you "
+            "BodVod keeps your 400 most recent daily lifestyle entries. You can edit or "
+                + "delete individual entries in the log. Deleting all workouts and routines "
+                + "in Settings keeps your profile, including your lifestyle log.",
+            "Deleting the app removes everything BodVod stored on the phone. "
+                + "Export your workout history before deleting the app if you "
                 + "want to keep a copy. Routines are stored separately on the phone. Files "
                 + "you export stay at the destination you chose until you delete them. "
                 + "Data in a device backup may remain there according to your backup "

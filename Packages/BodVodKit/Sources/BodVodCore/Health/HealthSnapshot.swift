@@ -19,6 +19,12 @@ public struct HealthSnapshot: Sendable, Hashable {
     /// Time asleep in the night ending this morning, across every source, with
     /// overlaps counted once.
     public var sleepHours: Double?
+    /// Main sleep sessions by wake day, newest first. A missing day has no entry.
+    public var sleepNights: [SleepNight]
+    /// Optional measurements by local day. Only the overnight HRV is sleep-specific.
+    public var overnightHRV: [Date: Double]
+    public var dailyRestingHeartRate: [Date: Double]
+    public var dailySteps: [Date: Double]
     /// Heart rate variability (SDNN) over the last day, in milliseconds.
     public var hrvMs: Double?
     /// Average of the 30 days before, for comparison. Only set with at least a
@@ -41,16 +47,23 @@ public struct HealthSnapshot: Sendable, Hashable {
     public init(
         readAt: Date,
         sleepHours: Double? = nil,
+        sleepNights: [SleepNight] = [],
         hrvMs: Double? = nil,
         hrvBaselineMs: Double? = nil,
         restingHeartRate: Double? = nil,
         restingHeartRateBaseline: Double? = nil,
         stepsYesterday: Double? = nil,
         stepsBaseline: Double? = nil,
-        workouts: [OutsideWorkout] = []
+        workouts: [OutsideWorkout] = [],
+        overnightHRV: [Date: Double] = [:],
+        dailyRestingHeartRate: [Date: Double] = [:],
+        dailySteps: [Date: Double] = [:]
     ) {
         self.readAt = readAt
-        self.sleepHours = sleepHours
+        self.sleepNights = sleepNights
+        self.sleepHours = sleepHours ?? sleepNights.first {
+            Calendar.current.isDate($0.day, inSameDayAs: readAt)
+        }?.hours
         self.hrvMs = hrvMs
         self.hrvBaselineMs = hrvBaselineMs
         self.restingHeartRate = restingHeartRate
@@ -58,13 +71,17 @@ public struct HealthSnapshot: Sendable, Hashable {
         self.stepsYesterday = stepsYesterday
         self.stepsBaseline = stepsBaseline
         self.workouts = workouts
+        self.overnightHRV = overnightHRV
+        self.dailyRestingHeartRate = dailyRestingHeartRate
+        self.dailySteps = dailySteps
     }
 
     /// Whether anything at all came back. Nothing comes back when access was
     /// declined, which Health does not reveal, or when nothing is recorded.
     public var isEmpty: Bool {
-        sleepHours == nil && hrvMs == nil && restingHeartRate == nil
-            && stepsYesterday == nil && workouts.isEmpty
+        sleepHours == nil && sleepNights.isEmpty && hrvMs == nil && restingHeartRate == nil
+            && stepsYesterday == nil && workouts.isEmpty && overnightHRV.isEmpty
+            && dailyRestingHeartRate.isEmpty && dailySteps.isEmpty
     }
 
     /// How long a baseline has to cover, in days of readings, to be used.
@@ -345,11 +362,20 @@ extension HealthSnapshot {
 }
 
 extension UserProfile {
-    /// The health readiness suggestion for a day, if Health was read that day.
-    public func healthReadiness(on date: Date) -> HealthReadiness? {
-        guard let health, Calendar.current.isDate(health.readAt, inSameDayAs: date) else {
-            return nil
+    /// A manual correction takes priority for its wake day only. Keep the original
+    /// Health reading intact so removing the correction immediately restores it.
+    public func readinessInputs(on date: Date) -> HealthSnapshot? {
+        let calendar = Calendar.current
+        let reading = health.flatMap { calendar.isDate($0.readAt, inSameDayAs: date) ? $0 : nil }
+        guard let manual = lifestyleEntries.entry(on: date)?.manualSleep else {
+            return reading
         }
-        return health.readiness
+        var inputs = reading ?? HealthSnapshot(readAt: date)
+        inputs.sleepHours = manual.hours
+        return inputs
+    }
+
+    public func healthReadiness(on date: Date) -> HealthReadiness? {
+        readinessInputs(on: date)?.readiness
     }
 }

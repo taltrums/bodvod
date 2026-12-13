@@ -116,6 +116,18 @@ encodes sorted, so round-tripping a catalog file produces no spurious diff.
 `SessionOrigin` encodes as `{"kind": "program", "programID": "...", "week": 3,
 "day": 1}` rather than Swift's default single-key nesting.
 
+## Lifestyle log
+
+`profile.lifestyleEntries` holds up to 400 unique journal days, newest first.
+Each `day` is a local Gregorian calendar date in `YYYY-MM-DD` form. The
+`habits` object maps built-in keys or `custom:` labels to Boolean answers.
+A missing key means unanswered. The optional `manualSleep` contains a start,
+end and time zone. The wake date in that zone must match the journal day.
+
+Import replaces matching journal days, preserves other local days and keeps
+the newest 400. An older profile without this field imports as an empty log.
+Watch measurements and calculated comparisons stay in memory.
+
 ## Schedule
 
 `profile.schedule`, from `Schedule/TrainingSchedule.swift`. When you plan to train,

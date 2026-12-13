@@ -229,6 +229,7 @@ public struct RootView: View {
         // is worked out again from the plan.
         .onReceive(Self.clockChanges) { _ in
             model.syncClock()
+            Task { await model.refreshHealth() }
             Task { await model.syncReminders() }
         }
         .onChange(of: model.dayToPlan) { _, _ in offerDayToPlan() }
@@ -1103,5 +1104,9 @@ struct BodyView: View {
             .padding(.vertical, 8)
             .background(Theme.plane.resolve(scheme))
         }
+        .navigationTitle("Body")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 }

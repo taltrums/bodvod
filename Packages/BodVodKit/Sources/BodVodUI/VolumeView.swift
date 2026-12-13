@@ -44,7 +44,6 @@ public struct VolumeView: View {
             .padding(Theme.gutter)
         }
         .background(Theme.plane.resolve(scheme))
-        .navigationTitle("Volume")
     }
 
     private var header: some View {

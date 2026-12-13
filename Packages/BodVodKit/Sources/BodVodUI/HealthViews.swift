@@ -23,8 +23,8 @@ struct HealthSettings: View {
                         + "below."
                 )
                 caption(
-                    "BodVod uses these readings in memory for planning and step rewards. Detected "
-                        + "workouts can open the manual logger, where you enter the details yourself."
+                    "BodVod uses readings in memory for planning, sleep trends, habit comparisons "
+                        + "and step rewards. You can log habits and sleep by hand, too."
                 )
 
                 if isOn {
@@ -244,7 +244,7 @@ private struct HealthSource: Identifiable {
     static let all: [HealthSource] = [
         HealthSource(
             name: "Apple Watch",
-            detail: "Shares everything BodVod reads. Nothing to turn on."
+            detail: "Turn on Track Sleep with Apple Watch and wear it to bed. Allow BodVod to read Sleep in Apple Health."
         ),
         HealthSource(
             name: "iPhone",
@@ -259,7 +259,7 @@ private struct HealthSource: Identifiable {
         HealthSource(
             name: "Garmin",
             detail: "In Garmin Connect, turn on Apple Health under Connected Apps. Shares "
-                + "sleep, steps and workouts, but not HRV or resting heart rate."
+                + "sleep, steps and workouts. Open Garmin Connect to sync, then read again here."
         ),
         HealthSource(
             name: "WHOOP",
@@ -296,7 +296,7 @@ struct HealthInviteView: View {
 
                     paragraph(intro)
                     point("moon.zzz", "Sleep, HRV and resting heart rate",
-                          "Suggest a check-in answer. A short night can make the plan lighter.")
+                          "See 30 days of sleep and compare habits with recovery. A short night can make the plan lighter.")
                     point("figure.walk", "Steps",
                           "Extra walking counts toward leg recovery, and steps earn coins for character rewards.")
                     if !asksForSteps {
@@ -460,8 +460,8 @@ struct HealthSleepRestPrompt: View {
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
             }
             Text(
-                "Apple Health recorded only \(HealthSnapshot.duration(hours: hours)) "
-                    + "of sleep. Today's plan is lighter; would you like to make this a rest day?"
+                "With \(HealthSnapshot.duration(hours: hours)) of sleep recorded, "
+                    + "today's plan is lighter. Would you like to make this a rest day?"
             )
             .font(Theme.caption)
             .foregroundStyle(Theme.inkSecondary.resolve(scheme))
@@ -487,7 +487,7 @@ struct HealthSleepRestPrompt: View {
     }
 }
 
-/// One line under the check-in: what Apple Health suggests and why.
+/// One line under the check-in explaining the suggested readiness.
 struct HealthReadinessHint: View {
     @Environment(\.colorScheme) private var scheme
     let suggestion: HealthReadiness
@@ -508,6 +508,6 @@ struct HealthReadinessHint: View {
     private var text: String {
         let reasons = suggestion.reasons.joined(separator: ", ")
         let answer = suggestion.displayName.lowercased()
-        return "Apple Health: \(reasons). Suggests \(answer)."
+        return "\(reasons). Suggested check-in: \(answer)."
     }
 }

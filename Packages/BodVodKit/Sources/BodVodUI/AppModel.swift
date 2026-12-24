@@ -330,6 +330,10 @@ public final class AppModel {
     /// `nil` with Health off or when Health has no steps for today.
     public internal(set) var stepsToday: Double?
 
+    /// Fresh, date-tagged Health reading for the walking adventure; memory only.
+    var walkingTrailReading: WalkingTrail?
+    @ObservationIgnored var walkingTrailReadAt: Date?
+
     /// The log's coins, plus walking when Apple Health is on.
     public var coins: CoinTally {
         var coins = logCoins

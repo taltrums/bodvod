@@ -80,6 +80,8 @@ extension AppModel {
         healthReading = nil
         stepsForCoins = 0
         stepsToday = nil
+        walkingTrailReading = nil
+        walkingTrailReadAt = nil
     }
 
     /// Read Health again, if it is on. Called when the app opens or comes back.
@@ -88,6 +90,7 @@ extension AppModel {
             if healthReading != nil { healthReading = nil }
             if stepsForCoins != 0 { stepsForCoins = 0 }
             if stepsToday != nil { stepsToday = nil }
+            walkingTrailReading = nil
             return
         }
         let now = Date()
@@ -99,13 +102,37 @@ extension AppModel {
         if snapshot != healthReading {
             healthReading = snapshot
         }
-        // A failed read keeps the last count rather than taking coins away.
-        if let steps, steps != stepsForCoins {
-            stepsForCoins = steps
+        applyWalkingSteps(total: steps, today: today, readAt: now)
+    }
+
+    /// Step-only refresh for the visible trail. It deliberately does not reread
+    /// sleep, HRV or other health metrics and does not recompute workout plans.
+    func refreshWalkingTrail() async {
+        guard usesAppleHealth, isAppleHealthAvailable else {
+            walkingTrailReading = nil
+            return
         }
-        if let today, today != stepsToday {
+        let now = Date()
+        let total = await HealthReader.stepsForCoins(now: now)
+        let today = await HealthReader.stepsToday(now: now)
+        guard usesAppleHealth, !Task.isCancelled else { return }
+        applyWalkingSteps(total: total, today: today, readAt: now)
+    }
+
+    private func applyWalkingSteps(total: Double?, today: Double?, readAt: Date) {
+        // An older overlapping read must not overwrite a newer journey snapshot.
+        guard walkingTrailReadAt.map({ $0 <= readAt }) ?? true else { return }
+        walkingTrailReadAt = readAt
+        // Failed reads keep the old count for coins, as previously; the journey
+        // deliberately shows unavailable rather than claiming stale steps today.
+        if let total, total.isFinite, total >= 0, total != stepsForCoins {
+            stepsForCoins = total
+        }
+        if let today, today.isFinite, today >= 0, today != stepsToday {
             stepsToday = today
         }
+        walkingTrailReading = WalkingTrail(total: total, today: today,
+            goal: WalkingTrail.defaultGoal, readAt: readAt, asOf: Date())
     }
 
     /// The suggestion from today's sleep and heart readings, shown with the check-in.

@@ -26,6 +26,8 @@ let allSuites: [TestSuite] = [
     shareSuite,
     tipPromptSuite,
     characterSuite,
+    heroArcSuite,
+    walkingTrailSuite,
     extrasSuite,
     scheduleSuite,
     voiceSuite,

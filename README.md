@@ -37,6 +37,14 @@ What's here:
 - A character on Today (Kai, Mira, Ember or Pebble) that grows a little at a time as
   you train on your planned days and eases off more slowly when you don't, ranked E
   to S. It follows your log over the last four weeks, not your body
+- A monthly Hero Arc journal with original comic-style chapters, daily check-in and
+  training/recovery missions, a day-by-day route, and consistency boss gates. Arc XP
+  is derived from the log and check-ins and resets monthly, without altering existing
+  character ranks or coins. Rest is valid progress; missed days never block a quest.
+- An optional Hero Trail: an original retro side-scrolling athletics adventure that
+  advances through five 25,000-step worlds with the selected hero, using the same
+  Apple Health steps already read for coins. Daily walking goals are adjustable;
+  each 5,000-step checkpoint marks progress without adding currency or penalties.
 - Coins from training (1 a workout day, 1 more for a day with a record, 2 for a week
   on every planned day) that unlock four more characters (Vanguard, Volt, Ronin and
   Shade) and four more themes (Tidewater, Monolith, Parchment and Eclipse). Worked

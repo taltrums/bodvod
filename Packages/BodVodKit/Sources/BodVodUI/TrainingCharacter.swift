@@ -945,11 +945,7 @@ struct TrainingCharacterCard: View {
         .buttonStyle(.plain)
         .card()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "\(character.name), rank \(form.rank.letter). \(trendText). \(caption). "
-                + (focus.isEmpty ? "" : "Quest focus: " + focusText + ". ")
-                + (walkingText.map { "\($0). " } ?? "") + CoinBadge.spoken(balance)
-        )
+        .accessibilityLabel(characterAccessibilityLabel)
         .accessibilityHint("Shows how your character changes")
         .onAppear(perform: playWeek)
         .task(id: morphStart) {
@@ -960,6 +956,14 @@ struct TrainingCharacterCard: View {
         .sheet(isPresented: $showsDetails) {
             TrainingCharacterDetails(form: form, coins: coins, focus: focus)
         }
+    }
+
+    private var characterAccessibilityLabel: String {
+        let intro: String = "\(character.name), rank \(form.rank.letter). \(trendText). \(caption). "
+        let focusClause: String = focus.isEmpty ? "" : "Quest focus: \(focusText). "
+        let walkClause: String = walkingText.map { "\($0). " } ?? ""
+        let coinClause: String = CoinBadge.spoken(balance)
+        return intro + focusClause + walkClause + coinClause
     }
 
     private static let morphDelay = 0.3

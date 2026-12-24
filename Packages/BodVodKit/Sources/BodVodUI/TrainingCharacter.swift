@@ -112,6 +112,8 @@ struct CharacterFigure: View {
     let level: Double
     /// A flex, partway in or held. At rest when nil.
     var flex: CharacterFlex?
+    /// The plan's primary muscle groups; never an estimate of the user's physique.
+    var focus: Set<BodyRegion> = []
 
     var body: some View {
         let t = min(max(level, 0), 1)
@@ -120,9 +122,10 @@ struct CharacterFigure: View {
         let trim = Theme.surfaceRaised.resolve(scheme)
         let character = character
         let flex = flex
+        let focus = focus
         return Canvas { context, size in
             context.scaleBy(x: size.width / FigurePainter.width, y: size.height / FigurePainter.height)
-            let painter = FigurePainter(context: context, flex: flex)
+            let painter = FigurePainter(context: context, flex: flex, focus: focus)
             switch character {
             case .kai:
                 painter.human(t, isMira: false, body: fill, trim: trim, glow: glow)
@@ -168,6 +171,7 @@ private struct FigurePainter {
 
     let context: GraphicsContext
     var flex: CharacterFlex?
+    var focus: Set<BodyRegion> = []
 
     /// How far into the pose, 0 when not flexing.
     private var posed: Double { flex.map { Self.ease($0.amount) } ?? 0 }
@@ -221,6 +225,35 @@ private struct FigurePainter {
                 endRadius: radius
             )
         )
+    }
+
+    /// A sculpted plate highlights the planned group, while subtle surface
+    /// lighting defines the shape when it is not part of today's quest.
+    private func plate(
+        _ cx: Double, _ cy: Double, _ rx: Double, _ ry: Double,
+        region: BodyRegion, accent: Color
+    ) {
+        guard rx > 0, ry > 0 else { return }
+        let active = focus.contains(region)
+        let tint = active ? accent : .white
+        let rect = CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2)
+        context.fill(
+            Path(ellipseIn: rect),
+            with: .radialGradient(
+                Gradient(colors: [tint.opacity(active ? 0.90 : 0.24),
+                                  tint.opacity(active ? 0.42 : 0.03)]),
+                center: CGPoint(x: cx - rx * 0.25, y: cy - ry * 0.30),
+                startRadius: 0,
+                endRadius: max(rx, ry)
+            )
+        )
+    }
+
+    private func muscleLine(
+        from: CGPoint, to: CGPoint, width: Double, region: BodyRegion, accent: Color
+    ) {
+        capsule(from.x, from.y, to.x, to.y, width: width,
+                (focus.contains(region) ? accent.opacity(0.90) : .white.opacity(0.18)))
     }
 
     private static func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double {
@@ -304,6 +337,8 @@ private struct FigurePainter {
             let ankleX = 50 + side * (hip - 3)
             capsule(hipX, 80, kneeX, 104, width: build.thigh, body)
             capsule(kneeX, 104, ankleX, 126, width: build.shin, body)
+            plate(hipX, 96, build.thigh * 0.36, 7.7, region: .legs, accent: Theme.statusWarning)
+            plate(kneeX, 113, build.shin * 0.34, 6.1, region: .legs, accent: Theme.statusWarning)
             ellipse(ankleX + side * 1.5, 129, 5, 2.6, body)
         }
 
@@ -317,7 +352,20 @@ private struct FigurePainter {
             path.addQuadCurve(to: p(50 - shoulder, 38), control: p(50, lerp(34, 32, t)))
         }
 
+        for side in [-1.0, 1.0] {
+            plate(50 + side * shoulder * 0.42, 45,
+                  shoulder * 0.40, 4.6, region: .chest, accent: Theme.statusCritical)
+            plate(50 + side * (waist - 1.6), 57,
+                  max(1.6, (shoulder - waist) * 0.28), 7,
+                  region: .back, accent: Theme.statusCritical)
+            for row in 0..<3 {
+                plate(50 + side * waist * 0.26, 54.0 + Double(row) * 5,
+                      waist * 0.22, 2.0, region: .core, accent: Theme.statusWarning)
+            }
+        }
+
         capsule(50, 28, 50, 37, width: build.neck, body)
+        plate(50, 32, build.neck * 0.30, 2.6, region: .other, accent: Theme.statusWarning)
         if isMira {
             ellipse(50, 19, 10.5, 11, body)
             capsule(58, 14, 63, 34, width: 6, body)
@@ -337,6 +385,16 @@ private struct FigurePainter {
             ellipse(shoulderX, 40, build.deltoidX, build.deltoidY, body)
             capsule(shoulderX, 41, elbow.x, elbow.y, width: build.upperArm, body)
             capsule(elbow.x, elbow.y, hand.x, hand.y, width: build.forearm, body)
+            plate(shoulderX, 40, build.deltoidX * 0.73, build.deltoidY * 0.67,
+                  region: .shoulders, accent: Theme.statusCritical)
+            let upperStart = p(lerp(shoulderX, elbow.x, 0.30), lerp(41, elbow.y, 0.30))
+            let upperEnd = p(lerp(shoulderX, elbow.x, 0.82), lerp(41, elbow.y, 0.82))
+            muscleLine(from: upperStart, to: upperEnd, width: build.upperArm * 0.38,
+                       region: .arms, accent: Theme.statusCritical)
+            let lowerStart = p(lerp(elbow.x, hand.x, 0.18), lerp(elbow.y, hand.y, 0.18))
+            let lowerEnd = p(lerp(elbow.x, hand.x, 0.74), lerp(elbow.y, hand.y, 0.74))
+            muscleLine(from: lowerStart, to: lowerEnd, width: build.forearm * 0.33,
+                       region: .arms, accent: Theme.statusCritical)
             let fist = Self.beyond(hand, from: elbow, by: 3)
             ellipse(fist.x, fist.y, lerp(3, 3.4, t), lerp(3.4, 3.8, t), body)
         }
@@ -356,6 +414,10 @@ private struct FigurePainter {
                 path.addLine(to: p(50 + shoulder - 1.5, 45))
                 path.addLine(to: p(50 + waist + 1.5, 55))
                 path.addLine(to: p(50 - waist - 1.5, 55))
+            }
+            for side in [-1.0, 1.0] {
+                plate(50 + side * shoulder * 0.40, 49, shoulder * 0.33, 2.8,
+                      region: .chest, accent: Theme.statusCritical)
             }
         }
 
@@ -693,6 +755,14 @@ private struct FigurePainter {
 
         let core = p(50, 108)
         ellipse(core.x, core.y, 17 * scale, 14 * scale, Self.emberCore, opacity: 0.9)
+        let chest = p(50, 111)
+        plate(chest.x, chest.y, 11 * scale, 5 * scale, region: .chest, accent: Theme.statusCritical)
+        let coreMark = p(50, 119)
+        plate(coreMark.x, coreMark.y, 7 * scale, 3 * scale, region: .core, accent: Theme.statusWarning)
+        let backMark = p(50, 88)
+        plate(backMark.x, backMark.y, 10 * scale, 4 * scale, region: .back, accent: Theme.statusCritical)
+        let neckMark = p(50, 83)
+        plate(neckMark.x, neckMark.y, 3 * scale, 4 * scale, region: .other, accent: Theme.statusWarning)
 
         for side in [-1.0, 1.0] {
             let shoulder = p(50 + side * 26, 104)
@@ -703,8 +773,13 @@ private struct FigurePainter {
             )
             let width = lerp(5, 8, t) * scale * (1 + 0.4 * (flex.map { $0.squeeze * posed } ?? 0))
             capsule(shoulder.x, shoulder.y, hand.x, hand.y, width: width, Self.emberFlame)
+            plate(shoulder.x, shoulder.y, 3.6 * scale, 3.6 * scale,
+                  region: .shoulders, accent: Theme.statusCritical)
+            muscleLine(from: shoulder, to: hand, width: width * 0.35,
+                       region: .arms, accent: Theme.statusCritical)
             let foot = p(50 + side * 12, 127)
             ellipse(foot.x, foot.y, 7 * scale, 3.5 * scale, Self.emberFlame)
+            plate(foot.x, foot.y, 4 * scale, 2 * scale, region: .legs, accent: Theme.statusWarning)
             let eye = p(50 + side * 7, 102)
             ellipse(eye.x, eye.y, 2.6 * scale, lerp(3.4, 3.8, t) * scale, Self.emberEye)
         }
@@ -745,6 +820,14 @@ private struct FigurePainter {
         ellipse(body.x, body.y, lerp(30, 32, t) * scale, 28 * scale, Self.pebbleStone)
         let belly = p(50, 108)
         ellipse(belly.x, belly.y, 16 * scale, 12 * scale, Self.pebbleBelly, opacity: 0.8)
+        let chest = p(50, 104)
+        plate(chest.x, chest.y, 13 * scale, 5 * scale, region: .chest, accent: Theme.statusCritical)
+        let coreMark = p(50, 115)
+        plate(coreMark.x, coreMark.y, 8 * scale, 4 * scale, region: .core, accent: Theme.statusWarning)
+        let backMark = p(50, 77)
+        plate(backMark.x, backMark.y, 12 * scale, 4 * scale, region: .back, accent: Theme.statusCritical)
+        let neckMark = p(50, 84)
+        plate(neckMark.x, neckMark.y, 3 * scale, 3 * scale, region: .other, accent: Theme.statusWarning)
 
         for side in [-1.0, 1.0] {
             let reach = lerp(34, 40, t)
@@ -760,8 +843,13 @@ private struct FigurePainter {
             let raised = Self.beyond(wrist, from: shoulder, by: 3 * scale)
             let fist = CGPoint(x: lerp(rest.x, raised.x, posed), y: lerp(rest.y, raised.y, posed))
             ellipse(fist.x, fist.y, lerp(5, 8, t) * scale * bulk, lerp(5, 7, t) * scale * bulk, Self.pebbleStone)
+            plate(shoulder.x, shoulder.y, 4 * scale, 4 * scale,
+                  region: .shoulders, accent: Theme.statusCritical)
+            muscleLine(from: shoulder, to: wrist, width: 3 * scale,
+                       region: .arms, accent: Theme.statusCritical)
             let foot = p(50 + side * 13, 128)
             ellipse(foot.x, foot.y, 9 * scale, 4 * scale, Self.pebbleStone)
+            plate(foot.x, foot.y, 5 * scale, 2.5 * scale, region: .legs, accent: Theme.statusWarning)
             let eye = p(50 + side * 9, 94)
             ellipse(eye.x, eye.y, 2.8 * scale, 2.2 * scale, Self.pebbleEye)
         }
@@ -782,6 +870,11 @@ struct TrainingCharacterCard: View {
     let coins: CoinTally
     /// Steps so far today from Apple Health; `nil` hides the line.
     var stepsToday: Double? = nil
+    var focus: Set<BodyRegion> = []
+
+    private var focusText: String {
+        BodyRegion.allCases.filter { focus.contains($0) }.map(\.displayName).joined(separator: " · ")
+    }
 
     /// When the figure started moving from last week's level to today's, so the
     /// week's change shows each time Today opens.
@@ -829,6 +922,12 @@ struct TrainingCharacterCard: View {
                         .font(Theme.caption)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
                         .fixedSize(horizontal: false, vertical: true)
+                    if !focus.isEmpty {
+                        Text("Quest focus: " + focusText)
+                            .font(Theme.caption.weight(.medium))
+                            .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let walking = walkingText {
                         Label(walking, systemImage: "figure.walk")
                             .font(Theme.caption)
@@ -848,6 +947,7 @@ struct TrainingCharacterCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(character.name), rank \(form.rank.letter). \(trendText). \(caption). "
+                + (focus.isEmpty ? "" : "Quest focus: " + focusText + ". ")
                 + (walkingText.map { "\($0). " } ?? "") + CoinBadge.spoken(balance)
         )
         .accessibilityHint("Shows how your character changes")
@@ -858,7 +958,7 @@ struct TrainingCharacterCard: View {
             isSettled = true
         }
         .sheet(isPresented: $showsDetails) {
-            TrainingCharacterDetails(form: form, coins: coins)
+            TrainingCharacterDetails(form: form, coins: coins, focus: focus)
         }
     }
 
@@ -869,7 +969,7 @@ struct TrainingCharacterCard: View {
     /// figure is drawn in a `Canvas`, which SwiftUI cannot interpolate on its own.
     private var figure: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isSettled)) { context in
-            CharacterFigure(character: character, level: level(at: context.date))
+            CharacterFigure(character: character, level: level(at: context.date), focus: focus)
         }
     }
 
@@ -954,6 +1054,7 @@ struct TrainingCharacterDetails: View {
     @Environment(\.dismiss) private var dismiss
     let form: TrainingForm
     let coins: CoinTally
+    var focus: Set<BodyRegion> = []
 
     var body: some View {
         NavigationStack {
@@ -964,7 +1065,7 @@ struct TrainingCharacterDetails: View {
                     }
                     CharacterShareButton(form: form, coins: coins)
                     TrainingCharacterExplainer()
-                    TrainingCharacterPicker(level: form.level, coins: coins)
+                    TrainingCharacterPicker(level: form.level, coins: coins, focus: focus)
                 }
                 .padding(Theme.gutter)
             }
@@ -1065,6 +1166,7 @@ struct TrainingCharacterPicker: View {
     @AppStorage(AppTheme.unlockedKey) private var storedThemes = ""
     let level: Double
     let coins: CoinTally
+    var focus: Set<BodyRegion> = []
 
     /// The locked character tapped, while its unlock question shows.
     @State private var offered: TrainingCharacter?
@@ -1185,7 +1287,7 @@ struct TrainingCharacterPicker: View {
         let isSelected = character == selected
         let locked = isLocked(character)
         return VStack(alignment: .leading, spacing: 6) {
-            CharacterFigure(character: character, level: level)
+            CharacterFigure(character: character, level: level, focus: focus)
                 .saturation(locked ? 0 : 1)
                 .opacity(locked ? 0.35 : 1)
                 .frame(height: 104)
@@ -1278,7 +1380,7 @@ struct TrainingCharacterSettings: View {
     var body: some View {
         let form = model.trainingForm
         VStack(alignment: .leading, spacing: Theme.gutter) {
-            TrainingCharacterPicker(level: form.level, coins: model.coins)
+            TrainingCharacterPicker(level: form.level, coins: model.coins, focus: model.questMuscleFocus)
             CharacterShareButton(form: form, coins: model.coins)
             TrainingCharacterExplainer()
         }

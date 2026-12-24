@@ -4,10 +4,8 @@ import SwiftUI
 /// The recovery screen: per-muscle fatigue as a heatmap, plus the two axes a
 /// per-muscle view cannot show on its own.
 ///
-/// A grid rather than an anatomical body diagram. An illustrated body would look
-/// better and lie more: it implies a spatial precision the model does not have,
-/// and there is nowhere on a silhouette to honestly put "systemic". The grid says
-/// exactly what it knows.
+/// The diagram is an illustrative group-level view, with the existing exact grid
+/// and separate systemic and joint metrics preserved.
 public struct RecoveryView: View {
     @Environment(\.colorScheme) private var scheme
     @Bindable var model: AppModel
@@ -188,12 +186,21 @@ public struct RecoveryView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(
                     title: "Per-muscle fatigue",
-                    subtitle: "Tap a muscle for its numbers",
+                    subtitle: "Tap a muscle tile for its numbers",
                     info: .muscleFatigue
                 )
                 Spacer(minLength: 8)
                 FatigueLegend()
             }
+            AnatomyMap(
+                colors: Dictionary(uniqueKeysWithValues: reading.readouts
+                    .filter { $0.fatigue.isFinite && $0.fatigue > 0.02 }
+                    .map { ($0.muscle, Theme.fatigueColor($0.fatigue, scheme)) }),
+                selected: selected
+            )
+            Text("Illustrative muscle groups based on your log, not a body scan.")
+                .font(.caption2)
+                .foregroundStyle(Theme.inkMuted.resolve(scheme))
             LazyVGrid(columns: columns, spacing: Theme.surfaceGap * 2) {
                 ForEach(reading.readouts) { readout in
                     Button {

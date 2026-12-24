@@ -390,6 +390,14 @@ public struct ActiveWorkoutView: View {
                 .foregroundStyle(Theme.accentInk.resolve(scheme))
             }
 
+            if let exercise {
+                ExerciseAnatomyDisclosure(
+                    exercise: exercise,
+                    initiallyExpanded: session.orderedEntries.first(where: { !$0.isFinished })?.id == entry.id
+                )
+                .id(entry.exerciseID)
+            }
+
             if swappingEntry == entry.id {
                 swapPicker(entry)
             }

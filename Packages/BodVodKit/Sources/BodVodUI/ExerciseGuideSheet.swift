@@ -22,6 +22,8 @@ struct ExerciseGuideSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 heading
+                TrainingAnatomy(exercises: [exercise], figureHeight: 155)
+                    .card(padding: 12)
                 ExercisePoseImages(exercise: exercise)
 
                 if !exercise.cues.setup.isEmpty {

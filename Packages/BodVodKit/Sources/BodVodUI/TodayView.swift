@@ -50,6 +50,7 @@ public struct TodayView: View {
                     )
                 }
                 HeroArcCard(model: model)
+                WalkingTrailCard(model: model)
                 HealthWorkoutPrompt(model: model) { showsPastWorkout = true }
                 keepQuestionCard
                 ReadinessRow(model: model)

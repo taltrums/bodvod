@@ -41,6 +41,10 @@ What's here:
   training/recovery missions, a day-by-day route, and consistency boss gates. Arc XP
   is derived from the log and check-ins and resets monthly, without altering existing
   character ranks or coins. Rest is valid progress; missed days never block a quest.
+- An optional Hero Trail: an original retro side-scrolling athletics adventure that
+  advances through five 25,000-step worlds with the selected hero, using the same
+  Apple Health steps already read for coins. Daily walking goals are adjustable;
+  each 5,000-step checkpoint marks progress without adding currency or penalties.
 - Coins from training (1 a workout day, 1 more for a day with a record, 2 for a week
   on every planned day) that unlock four more characters (Vanguard, Volt, Ronin and
   Shade) and four more themes (Tidewater, Monolith, Parchment and Eclipse). Worked

@@ -212,9 +212,10 @@ private struct AthleticWorldScene: View {
 
 private struct TrailPixels: View, Animatable {
     let world: WalkingTrail.World
-    var progress: Double
+    // Animation only interpolates this scalar; it must not touch main-actor state.
+    nonisolated var progress: Double
     let character: TrainingCharacter
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }

@@ -46,7 +46,8 @@ public struct TodayView: View {
                 }
                 if showsCharacter {
                     TrainingCharacterCard(
-                        form: model.trainingForm, coins: model.coins, stepsToday: model.stepsToday
+                        form: model.trainingForm, coins: model.coins, stepsToday: model.stepsToday,
+                        focus: model.questMuscleFocus
                     )
                 }
                 HealthWorkoutPrompt(model: model) { showsPastWorkout = true }
@@ -127,6 +128,7 @@ public struct TodayView: View {
                 QuestProgressBar(
                     fraction: total > 0 ? Double(active.completedSetCount) / Double(total) : 0
                 )
+                TrainingAnatomy(exercises: model.questExercises)
                 Button(action: onOpenWorkout) {
                     Label("Continue", systemImage: "arrow.right")
                 }
@@ -172,6 +174,7 @@ public struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     scheduleLine
                 }
+                TrainingAnatomy(exercises: model.plan.map(\.exercise))
                 if model.fatigue.systemic >= Deload.systemicFatigueThreshold {
                     HStack(spacing: 2) {
                         StatusChip(

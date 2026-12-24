@@ -58,7 +58,7 @@ let package = Package(
         .target(
             name: "BodVodUI",
             dependencies: ["BodVodCore", "BodVodSecurity", "BodVodLiveActivity"],
-            resources: [.copy("Resources/ExerciseGuides")],
+            resources: [.copy("Resources/ExerciseGuides"), .copy("Resources/Anatomy")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // A runnable macOS host for BodVodUI. The iOS host lives in the root

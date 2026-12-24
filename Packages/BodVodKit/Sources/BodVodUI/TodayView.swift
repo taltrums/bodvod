@@ -49,6 +49,7 @@ public struct TodayView: View {
                         form: model.trainingForm, coins: model.coins, stepsToday: model.stepsToday
                     )
                 }
+                HeroArcCard(model: model)
                 HealthWorkoutPrompt(model: model) { showsPastWorkout = true }
                 keepQuestionCard
                 ReadinessRow(model: model)

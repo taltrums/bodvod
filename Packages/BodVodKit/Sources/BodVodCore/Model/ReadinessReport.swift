@@ -2,11 +2,9 @@ import Foundation
 
 /// How you say you feel today.
 ///
-/// The app measures nothing about your body. Unless Apple Health is turned on it has
-/// no access to sleep, resting heart rate or HRV, and it never knows about illness or
-/// medical history. So the fatigue model is an *inference* from your training, and
-/// this is the main channel through which reality can correct it. Apple Health only
-/// suggests an answer here (``HealthSnapshot/readiness``); yours replaces it.
+/// The fatigue model estimates recovery from training. Manual sleep and optional
+/// readings from Apple Health can suggest an answer here. Your own check-in
+/// replaces that suggestion.
 ///
 /// One question, five answers, asked once a day and never required. A wellness
 /// questionnaire with eight sliders gets filled in honestly for a week and then

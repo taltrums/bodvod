@@ -16,8 +16,11 @@ import SwiftUI
 /// These ids must match the in-app purchases set up in App Store Connect, and the
 /// local test configuration in `Apps/BodVodIOS/TipJar.storekit`.
 enum TipJar {
+    static let customUnitProductID = "dev.taltrums.bodvod.tip.small"
+    /// StoreKit supports at most ten consumable units in one purchase.
+    static let quantityRange = 1...10
     static let productIDs = [
-        "dev.taltrums.bodvod.tip.small",
+        customUnitProductID,
         "dev.taltrums.bodvod.tip.medium",
         "dev.taltrums.bodvod.tip.large",
     ]
@@ -41,6 +44,8 @@ public final class TipJarStore {
     private(set) var phase: Phase = .idle
     private(set) var isPurchasing = false
     private var updates: Task<Void, Never>?
+
+    var canPurchase: Bool { phase == .ready && !isPurchasing }
 
     public init() {}
 
@@ -81,12 +86,15 @@ public final class TipJarStore {
         await load()
     }
 
-    func buy(_ product: Product) async {
-        guard !isPurchasing else { return }
+    func buy(_ product: Product, quantity: Int = 1) async {
+        // Reject an invalid quantity rather than charging for a different amount.
+        guard canPurchase, TipJar.quantityRange.contains(quantity),
+              product.type == .consumable, TipJar.productIDs.contains(product.id)
+        else { return }
         isPurchasing = true
         defer { isPurchasing = false }
         do {
-            switch try await product.purchase() {
+            switch try await product.purchase(options: [.quantity(quantity)]) {
             case .success(let result):
                 await finish(result)
             case .pending:
@@ -127,6 +135,9 @@ enum TipPrompt {
     /// Start the clock on first launch. Someone updating from a version without the
     /// prompt starts it on the update, so nobody is asked the day it arrives.
     static func recordFirstLaunch(now: Date = .now) {
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotLaunch.isEnabled { return }
+        #endif
         let defaults = UserDefaults.standard
         if defaults.object(forKey: firstLaunchKey) == nil {
             defaults.set(now, forKey: firstLaunchKey)
@@ -134,6 +145,9 @@ enum TipPrompt {
     }
 
     static func isDue(workoutCount: Int, now: Date = .now) -> Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotLaunch.isEnabled { return false }
+        #endif
         let defaults = UserDefaults.standard
         return TipPromptPolicy.standard.isDue(
             firstLaunch: defaults.object(forKey: firstLaunchKey) as? Date,
@@ -146,6 +160,9 @@ enum TipPrompt {
     /// Recorded as it is shown, not when it is answered, so however it is dismissed
     /// (Not now, a swipe, the app closing) it is never shown again.
     static func markShown() {
+        #if DEBUG && targetEnvironment(simulator)
+        if ScreenshotLaunch.isEnabled { return }
+        #endif
         UserDefaults.standard.set(true, forKey: shownKey)
     }
 }
@@ -161,6 +178,7 @@ struct TipJarView: View {
     /// thanked for; a local one otherwise, so the view works anywhere.
     @Environment(TipJarStore.self) private var shared: TipJarStore?
     @State private var local = TipJarStore()
+    @State private var customProduct: Product?
     let asks: Bool
 
     private var store: TipJarStore { shared ?? local }
@@ -219,7 +237,18 @@ struct TipJarView: View {
                 }
             }
         }
-        .task { await store.load() }
+        .task {
+            await store.load()
+            #if DEBUG && targetEnvironment(simulator)
+            if ScreenshotLaunch.isEnabled,
+               ProcessInfo.processInfo.arguments.contains("--screenshot-custom-tip") {
+                customProduct = store.products.first { $0.id == TipJar.customUnitProductID }
+            }
+            #endif
+        }
+        .sheet(item: $customProduct) { product in
+            CustomTipView(store: store, product: product)
+        }
         .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)
@@ -260,7 +289,25 @@ struct TipJarView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .disabled(store.isPurchasing)
+                    .disabled(!store.canPurchase)
+                }
+                if let product = store.products.first(where: {
+                    $0.id == TipJar.customUnitProductID
+                }) {
+                    Button {
+                        customProduct = product
+                    } label: {
+                        HStack {
+                            Text("Custom tip")
+                                .scaledFont(13, weight: .medium)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .scaledFont(11, weight: .semibold)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!store.canPurchase)
                 }
             }
         }
@@ -276,6 +323,127 @@ struct TipJarView: View {
                 .font(.caption)
                 .foregroundStyle(Theme.inkPrimary.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A custom total made from consumable units, with the same amount shown by
+/// StoreKit at checkout. No additional product or client-defined price is needed.
+private struct CustomTipView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    let store: TipJarStore
+    let product: Product
+    @State private var quantity = 1
+    @State private var detent: PresentationDetent = .medium
+
+    private var total: String {
+        (product.price * Decimal(quantity)).formatted(product.priceFormatStyle)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Choose 1–10 small tips to make your custom amount.")
+                        .font(Theme.body)
+                        .foregroundStyle(Theme.inkSecondary.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Stepper(
+                            quantity == 1 ? "1 small tip" : "\(quantity) small tips",
+                            value: $quantity, in: TipJar.quantityRange
+                        )
+                        .font(Theme.body)
+                        .accessibilityLabel("Number of small tips")
+                        .accessibilityValue("\(quantity)")
+                        .disabled(!store.canPurchase)
+
+                        Text("\(product.displayPrice) each")
+                            .font(Theme.caption)
+                            .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                    }
+                    .card()
+
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Total")
+                            .font(Theme.body)
+                        Spacer()
+                        Text(total)
+                            .font(.title2.weight(.semibold))
+                            .monospacedDigit()
+                    }
+                    .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+
+                    purchase
+
+                    Text("An optional, one-off thank-you. Unlocks nothing. The App Store confirms your total before payment.")
+                        .font(Theme.caption)
+                        .foregroundStyle(Theme.inkMuted.resolve(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Theme.gutter)
+            }
+            .background(Theme.plane.resolve(scheme))
+            .navigationTitle("Custom tip")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                        .disabled(store.isPurchasing)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large], selection: $detent)
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 420)
+        #endif
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard ScreenshotLaunch.isEnabled,
+                  arguments.contains("--screenshot-custom-tip") else { return }
+            quantity = 4
+            detent = .large
+            if let flag = arguments.firstIndex(of: "--screenshot-tip-quantity"),
+               arguments.indices.contains(flag + 1),
+               let requested = Int(arguments[flag + 1]),
+               TipJar.quantityRange.contains(requested) {
+                quantity = requested
+            }
+            await Task.yield()
+            ScreenshotLaunch.markReady()
+        }
+        #endif
+    }
+
+    @ViewBuilder private var purchase: some View {
+        switch store.phase {
+        case .pending:
+            Text("Waiting for approval. Thank you for asking.")
+                .font(Theme.body)
+                .foregroundStyle(Theme.inkPrimary.resolve(scheme))
+        case .thanked:
+            Label("Thank you for supporting BodVod.", systemImage: "heart.fill")
+                .font(Theme.body)
+                .foregroundStyle(Theme.accentInk.resolve(scheme))
+        case .unavailable(let reason):
+            NoticeBanner(text: reason, symbolName: "exclamationmark.triangle")
+        default:
+            Button {
+                Task { await store.buy(product, quantity: quantity) }
+            } label: {
+                HStack {
+                    if store.isPurchasing { ProgressView() }
+                    Text("Tip \(total)")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primary)
+            .disabled(!store.canPurchase)
         }
     }
 }

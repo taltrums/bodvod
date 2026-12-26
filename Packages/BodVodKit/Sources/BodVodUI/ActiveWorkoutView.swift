@@ -52,47 +52,60 @@ public struct ActiveWorkoutView: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.gutter) {
-                DraftPersistenceNotice(model: model)
-                if let session = model.activeSession {
-                    // Record detection scans the saved history. Resolve it once per
-                    // body update and share it with the header and exercise rows.
-                    let activeRecords = model.activeRecords
-                    let recordExerciseIDs = Set(activeRecords.map(\.exerciseID))
-                    let orderedEntries = session.orderedEntries
-                    header(session, activeRecords: activeRecords)
-                    if let supersetCue {
-                        supersetCueCard(supersetCue)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.gutter) {
+                    DraftPersistenceNotice(model: model)
+                    if let session = model.activeSession {
+                        // Record detection scans the saved history. Resolve it once per
+                        // body update and share it with the header and exercise rows.
+                        let activeRecords = model.activeRecords
+                        let recordExerciseIDs = Set(activeRecords.map(\.exerciseID))
+                        let orderedEntries = session.orderedEntries
+                        header(session, activeRecords: activeRecords)
+                        if let supersetCue {
+                            supersetCueCard(supersetCue)
+                        }
+                        if let leftAt = model.leftAt {
+                            stillGoingCard(session, leftAt: leftAt)
+                        }
+                        // A rest from before rests belonged to an exercise has no card to
+                        // sit in, so it stays up here.
+                        if let rest = model.activeRest, rest.entryID == nil {
+                            restTimer(rest)
+                        }
+                        ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
+                            entryCard(
+                                entry,
+                                session: session,
+                                following: index + 1 < orderedEntries.count
+                                    ? orderedEntries[index + 1]
+                                    : nil,
+                                hasActiveRecord: recordExerciseIDs.contains(entry.exerciseID)
+                            )
+                            .id(entry.id)
+                        }
+                        addExerciseControl
+                        finishControls(session)
+                    } else {
+                        empty
+                        TemplatesSection(model: model)
+                        HistorySection(model: model, onLogPastWorkout: { showsPastWorkout = true })
                     }
-                    if let leftAt = model.leftAt {
-                        stillGoingCard(session, leftAt: leftAt)
-                    }
-                    // A rest from before rests belonged to an exercise has no card to
-                    // sit in, so it stays up here.
-                    if let rest = model.activeRest, rest.entryID == nil {
-                        restTimer(rest)
-                    }
-                    ForEach(Array(orderedEntries.enumerated()), id: \.element.id) { index, entry in
-                        entryCard(
-                            entry,
-                            session: session,
-                            following: index + 1 < orderedEntries.count
-                                ? orderedEntries[index + 1]
-                                : nil,
-                            hasActiveRecord: recordExerciseIDs.contains(entry.exerciseID)
-                        )
-                    }
-                    addExerciseControl
-                    finishControls(session)
-                } else {
-                    empty
-                    TemplatesSection(model: model)
-                    HistorySection(model: model, onLogPastWorkout: { showsPastWorkout = true })
+                }
+                .padding(Theme.gutter)
+                .disabled(isSaving)
+            }
+            #if DEBUG && targetEnvironment(simulator)
+            .onChange(of: model.activeSession?.id, initial: true) { _, _ in
+                guard ScreenshotLaunch.isEnabled, ScreenshotLaunch.screen == .workout,
+                      let entry = model.activeSession?.orderedEntries.first else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    proxy.scrollTo(entry.id, anchor: .top)
                 }
             }
-            .padding(Theme.gutter)
-            .disabled(isSaving)
+            #endif
         }
         .scrollDismissesKeyboard(.interactively)
         // The number pad has no return key, so a typed weight needs a way out.
@@ -1387,27 +1400,17 @@ struct RestTimer: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let remaining = max(0, endsAt.timeIntervalSince(context.date))
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(format(remaining))
-                        .scaledFont(isInCard ? 32 : 40, weight: .bold, design: .rounded)
-                        .monospacedDigit()
-                        .foregroundStyle(remaining > 0
-                            ? Theme.inkPrimary.resolve(scheme)
-                            : Theme.statusGood)
-                        .contentTransition(.numericText(countsDown: true))
-                    Spacer()
-                    // Half a minute either way, for the set that needs a little longer
-                    // or the rack that is about to be taken.
-                    if let onAdjust, remaining > 0 {
-                        Button("−\(Self.adjustmentSeconds)s") { onAdjust(-Self.adjustmentSeconds) }
-                            .buttonStyle(.secondary)
-                            .accessibilityLabel("\(Self.adjustmentSeconds) seconds less rest")
-                        Button("+\(Self.adjustmentSeconds)s") { onAdjust(Self.adjustmentSeconds) }
-                            .buttonStyle(.secondary)
-                            .accessibilityLabel("\(Self.adjustmentSeconds) seconds more rest")
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: 12) {
+                        countdown(remaining)
+                        Spacer(minLength: 12)
+                        controls(remaining)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
-                        .buttonStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        countdown(remaining)
+                        controls(remaining)
+                    }
                 }
                 if total > 0 {
                     QuestProgressBar(fraction: 1 - remaining / total)
@@ -1425,6 +1428,36 @@ struct RestTimer: View {
             .sensoryFeedback(.success, trigger: remaining <= 0) { wasDone, isDone in
                 !wasDone && isDone
             }
+        }
+    }
+
+    private func countdown(_ remaining: TimeInterval) -> some View {
+        Text(format(remaining))
+            .scaledFont(isInCard ? 32 : 40, weight: .bold, design: .rounded)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(remaining > 0
+                ? Theme.inkPrimary.resolve(scheme)
+                : Theme.statusGood)
+            .contentTransition(.numericText(countsDown: true))
+    }
+
+    private func controls(_ remaining: TimeInterval) -> some View {
+        HStack(spacing: 8) {
+            // Half a minute either way, for the set that needs a little longer
+            // or the rack that is about to be taken.
+            if let onAdjust, remaining > 0 {
+                Button("−\(Self.adjustmentSeconds)s") { onAdjust(-Self.adjustmentSeconds) }
+                    .buttonStyle(.secondary)
+                    .accessibilityLabel("\(Self.adjustmentSeconds) seconds less rest")
+                Button("+\(Self.adjustmentSeconds)s") { onAdjust(Self.adjustmentSeconds) }
+                    .buttonStyle(.secondary)
+                    .accessibilityLabel("\(Self.adjustmentSeconds) seconds more rest")
+            }
+            Button(remaining > 0 ? "Skip" : "Done") { onDismiss() }
+                .buttonStyle(.secondary)
         }
     }
 

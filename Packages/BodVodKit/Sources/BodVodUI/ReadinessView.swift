@@ -50,7 +50,7 @@ struct ReadinessRow: View {
             }
 
             Button("Check in") {
-                // Starts on Apple Health's suggestion, when there is one, to confirm
+                // Starts on the readiness suggestion, when there is one, to confirm
                 // or change.
                 feeling = model.todayHealthReadiness?.feeling ?? 3
                 isRestDay = false
@@ -231,8 +231,8 @@ struct LimitationsNotice: View {
                     .foregroundStyle(Theme.inkPrimary.resolve(scheme))
 
                 bullet("It reads health data only if you ask.", "Without Apple Health, "
-                    + "recovery is estimated from the sets you log and the \"how do you feel\" "
-                    + "check-in. With it turned on in Settings, sleep, HRV, resting heart rate "
+                    + "recovery uses your logged sets, manual sleep and daily check-in. "
+                    + "With it turned on, sleep, HRV, resting heart rate "
                     + "and other workouts shade that estimate. They are read on the phone and "
                     + "never saved or sent.")
                 bullet("It knows nothing about medical conditions.", "There is no data "

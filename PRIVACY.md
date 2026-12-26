@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective November 13, 2026
+Effective December 13, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -24,21 +24,34 @@ have, body parts you trained recently, lifts and weights you already use, and an
 injuries or limits you add. They are used on the phone to choose exercises and set
 starting weights. iOS encrypts this storage while the phone is locked.
 
+If you use the lifestyle log, BodVod saves your habit answers, custom habit names,
+notes, and manually entered sleep times in your profile on this phone. BodVod can
+use the sleep times you enter to suggest how ready you are to train, even with
+Apple Health off. Your own check-in takes priority.
+
 ## Apple Health
 
-Apple Health is optional and off until you turn it on, either in Settings or from
-the one-time invitation BodVod shows. When it is on, BodVod reads sleep, heart
-rate variability, resting heart rate, steps, and workouts from Apple Health on
-your device, including what Apple Watch, Google Health (Fitbit and Pixel Watch),
-Garmin Connect, WHOOP, or other apps have shared there. BodVod uses these readings
-in memory to adjust the day's plan, and counts your steps toward coins for
-unlocking characters. The Today screen can point out a detected strength workout
-and open the manual logger, where you enter the workout details yourself. BodVod
-keeps your Health preferences and the day step coins started counting. It writes
-to Apple Health only if you turn on Save workouts to Apple Health: then each
-workout you finish is saved as Strength Training with its start and end time, and
-nothing else. Other apps you let read workouts from Apple Health can then see
-those. You can remove BodVod's access in the Health app under Sharing, then Apps.
+Apple Health is optional and off until you turn it on. BodVod reads the types
+you allow from Apple Health on your device. These can include sleep, heart
+rate variability, resting heart rate, steps, and workouts, including what
+Apple Watch, Google Health (Fitbit and Pixel Watch),
+Garmin Connect, WHOOP, or other apps have shared there.
+
+BodVod can show up to 30 days of sleep duration and stages when available. It
+can compare the habits you log with the following night's sleep and heart rate
+variability, and with the next day's resting heart rate and check-in. BodVod
+keeps Apple Health readings and these comparisons in memory only. It leaves them
+out of its saved profile, exports, and backups.
+
+BodVod also uses readings to adjust the day's plan and counts your steps toward
+coins for unlocking characters. The Today screen can point out a detected strength
+workout and open the manual logger, where you enter the workout details yourself.
+BodVod keeps your Health preferences and the day step coins started counting.
+
+BodVod writes to Apple Health only if you turn on Save workouts to Apple Health.
+It then saves each workout you finish as Strength Training with its start and end
+time. Other apps you let read workouts from Apple Health can then see those.
+You can remove BodVod's access in the Health app under Sharing, then Apps.
 
 ## Exercise videos from YouTube
 
@@ -122,10 +135,14 @@ controlled by your device settings and Apple, not by BodVod. Import and export
 happen only when you choose a file or destination through the system file picker
 or share sheet, and you choose where an export goes.
 
+JSON exports and encrypted BodVod backups include the lifestyle entries you
+saved in your profile, including sleep times you entered yourself.
+
 ## Retention and deletion
 
-Your data stays on the device until you delete it or remove BodVod. Settings can
-delete every saved workout and routine; it asks first, and your settings stay.
+BodVod keeps your 400 most recent daily lifestyle entries.
+You can edit or delete individual entries in the log. Deleting all workouts and
+routines in Settings keeps your profile, including your lifestyle log.
 Deleting the app removes everything BodVod stored on the phone. Export a JSON
 archive or make an encrypted backup first if you want to keep a copy of your
 workouts. Routines are stored separately on the phone. Files you export stay at

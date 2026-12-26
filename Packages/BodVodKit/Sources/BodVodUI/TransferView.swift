@@ -65,6 +65,10 @@ struct TransferSection: View {
     @State private var message: String?
     @State private var isError = false
 
+    private var hasHistory: Bool {
+        !model.sessions.isEmpty || !model.profile.lifestyleEntries.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 2) {
@@ -81,8 +85,9 @@ struct TransferSection: View {
                 importButton
             } else {
                 Text(
-                    "Export your workout history, profile and recovery settings to keep a copy. "
-                        + "Your iPhone's own iCloud or computer backup includes it too. "
+                    "Export your workouts, lifestyle log, profile and recovery settings. "
+                        + "Your notes and manual sleep are included. Apple Health readings stay out of exports. "
+                        + "Your iPhone's own iCloud or computer backup also includes your log. "
                         + "An encrypted backup uses a recovery key. Saved routines stay on this device."
                 )
                 .font(.caption2)
@@ -97,7 +102,7 @@ struct TransferSection: View {
                             .font(.caption)
                     }
                     .buttonStyle(.secondary)
-                    .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
+                    .disabled(!hasHistory || model.historyLoadError != nil)
 
                     Button {
                         prepareExport(encrypted: true)
@@ -106,7 +111,7 @@ struct TransferSection: View {
                             .font(.caption)
                     }
                     .buttonStyle(.secondary)
-                    .disabled(model.sessions.isEmpty || model.historyLoadError != nil)
+                    .disabled(!hasHistory || model.historyLoadError != nil)
 
                     importButton
                 }
@@ -119,7 +124,7 @@ struct TransferSection: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
-                } else if model.settingsUnreadable, !model.sessions.isEmpty {
+                } else if model.settingsUnreadable, hasHistory {
                     Text(
                         "Some of your saved settings could not be read, so a backup made now "
                             + "holds the ones in use instead."
@@ -127,7 +132,7 @@ struct TransferSection: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.inkMuted.resolve(scheme))
                     .fixedSize(horizontal: false, vertical: true)
-                } else if model.sessions.isEmpty {
+                } else if !hasHistory {
                     Text("Nothing to export yet.")
                         .font(.caption2)
                         .foregroundStyle(Theme.inkMuted.resolve(scheme))
@@ -407,9 +412,12 @@ struct TransferSection: View {
     ) -> some View {
         var currentProfile = model.profile
         currentProfile.health = nil
-        let changesProfile = pending.archive.profile != currentProfile || model.isProfileUnreadable
+        let incoming = pending.archive.mergingLifestyle(from: currentProfile).profile
+        let changesJournal = incoming.lifestyleEntries != currentProfile.lifestyleEntries
+        currentProfile.lifestyleEntries = incoming.lifestyleEntries
+        let changesProfile = incoming != currentProfile || model.isProfileUnreadable
         let changesRecovery = pending.archive.recovery != model.recovery || model.isRecoveryUnreadable
-        let hasChanges = !pending.plan.isEmpty || changesProfile || changesRecovery
+        let hasChanges = !pending.plan.isEmpty || changesProfile || changesRecovery || changesJournal
         return VStack(alignment: .leading, spacing: 6) {
             Text("Import this file?")
                 .scaledFont(12, weight: .semibold)
@@ -434,13 +442,16 @@ struct TransferSection: View {
                         line("Already matching", "\(pending.plan.unchanged)")
                     }
                     line("Keeps untouched", "\(pending.plan.untouched) of yours")
+                    if changesJournal {
+                        let days = incoming.lifestyleEntries.count
+                        line("Lifestyle log", "\(days) day\(days == 1 ? "" : "s") after import")
+                    }
                     if changesProfile { line("Training profile", "Restored from backup") }
                     if changesRecovery { line("Recovery settings", "Restored from backup") }
                 }
-                Text(
-                    "Nothing on this device is deleted. Sessions the file does not mention "
-                        + "are left exactly as they are."
-                )
+                Text(changesJournal
+                    ? "The backup replaces matching log days. The latest \(LifestyleEntry.retentionDays) entries are kept. Workouts missing from the file stay on this device."
+                    : "Workouts and log days missing from the file stay on this device.")
                 .font(.caption2)
                 .foregroundStyle(Theme.inkMuted.resolve(scheme))
                 .fixedSize(horizontal: false, vertical: true)
@@ -483,6 +494,8 @@ struct TransferSection: View {
         isApplyingImport = true
         defer { isApplyingImport = false }
         let count: Int
+        let changesJournal = archive.mergingLifestyle(from: model.profile).profile.lifestyleEntries
+            != model.profile.lifestyleEntries
         do {
             count = try await model.importArchive(archive)
         } catch {
@@ -491,8 +504,13 @@ struct TransferSection: View {
         }
         pendingImport = nil
 
-        var summary = count == 0 ? "Restored your settings."
-            : "Imported \(count) session\(count == 1 ? "" : "s")."
+        var summary: String
+        if count > 0 {
+            summary = "Imported \(count) session\(count == 1 ? "" : "s")."
+            if changesJournal { summary += " Restored your lifestyle log." }
+        } else {
+            summary = changesJournal ? "Restored your lifestyle log." : "Restored your settings."
+        }
         if let key = keyToAdopt {
             keyToAdopt = nil
             if (try? keys.adopt(recoveryKey: key)) != nil {

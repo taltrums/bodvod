@@ -370,6 +370,9 @@ public struct UserProfile: Codable, Sendable, Hashable {
     /// change and a migration for a handful of integers.
     public var readinessReports: [ReadinessReport]
 
+    /// User-entered habits, notes and manual sleep, newest day first.
+    public var lifestyleEntries: [LifestyleEntry]
+
     /// Whether heavy lifts start with warm-up sets. On by default: see ``WarmUp`` for
     /// which lifts get them and why.
     public var warmUpSets: Bool
@@ -420,6 +423,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         priorityMuscles: Set<Muscle> = [],
         recoveryScale: Double = 1.0,
         readinessReports: [ReadinessReport] = [],
+        lifestyleEntries: [LifestyleEntry] = [],
         warmUpSets: Bool = true,
         birthYear: Int? = nil,
         gender: Gender? = nil,
@@ -445,6 +449,7 @@ public struct UserProfile: Codable, Sendable, Hashable {
         self.readinessReports = Array(
             readinessReports.sorted { $0.day > $1.day }.prefix(ReadinessReport.retentionDays)
         )
+        self.lifestyleEntries = lifestyleEntries.normalizedJournal()
         self.warmUpSets = warmUpSets
         self.birthYear = birthYear
         self.gender = gender
@@ -462,7 +467,7 @@ extension UserProfile {
     enum CodingKeys: String, CodingKey {
         case goal, experience, units, equipment, sessionMinutes, daysPerWeek, bodyweightKg
         case excludedExerciseIDs, excludedMuscles, priorityMuscles, recoveryScale
-        case readinessReports, warmUpSets
+        case readinessReports, lifestyleEntries, warmUpSets
         case birthYear, gender, recentTraining, familiarExerciseIDs, startingWeightsKg
         case exerciseNotes, bodyweightLog, trainingPlace, schedule
     }
@@ -487,6 +492,8 @@ extension UserProfile {
         recoveryScale = try c.decodeIfPresent(Double.self, forKey: .recoveryScale) ?? 1.0
         readinessReports = try c.decodeIfPresent(
             [ReadinessReport].self, forKey: .readinessReports) ?? []
+        lifestyleEntries = try c.decodeIfPresent(
+            [LifestyleEntry].self, forKey: .lifestyleEntries)?.normalizedJournal() ?? []
         // Absent in anything saved before warm-ups existed; those get the default.
         warmUpSets = try c.decodeIfPresent(Bool.self, forKey: .warmUpSets) ?? true
         // Absent in anything saved before the first-launch questions existed. An
@@ -532,8 +539,8 @@ extension UserProfile {
     /// Fatigue multiplier for a given day. 1.0 when nothing was reported — an absent
     /// report means "no information", not "I feel terrible".
     ///
-    /// Without a report, Apple Health's sleep and heart readings shade it at half
-    /// strength when they were read that day. Your own answer always replaces them.
+    /// Manual sleep and same-day Apple Health readings contribute at half
+    /// strength until you check in.
     public func fatigueMultiplier(on date: Date) -> Double {
         readiness(on: date)?.fatigueMultiplier
             ?? healthReadiness(on: date)?.fatigueMultiplier

@@ -64,13 +64,18 @@ public final class AppModel {
             if profile.health != healthReading {
                 profile.health = healthReading
             }
-            // The schedule decides only which reminders wait, so planning a day leaves
-            // today's plan, and any on-device suggestions for it, as they were.
-            if oldValue.schedule != profile.schedule {
-                var unscheduled = oldValue
-                unscheduled.schedule = profile.schedule
-                if unscheduled == profile {
-                    remindersMayHaveChanged()
+            // Habits and notes leave the plan alone. Today's manual sleep can
+            // change readiness, including when a correction is removed.
+            let scheduleChanged = oldValue.schedule != profile.schedule
+            if scheduleChanged || oldValue.lifestyleEntries != profile.lifestyleEntries {
+                var previous = oldValue
+                previous.schedule = profile.schedule
+                if previous.lifestyleEntries.entry(on: asOf)?.manualSleep
+                    == profile.lifestyleEntries.entry(on: asOf)?.manualSleep {
+                    previous.lifestyleEntries = profile.lifestyleEntries
+                }
+                if previous == profile {
+                    if scheduleChanged { remindersMayHaveChanged() }
                     return
                 }
             }
@@ -82,6 +87,7 @@ public final class AppModel {
     public internal(set) var healthReading: HealthSnapshot? {
         didSet { profile.health = healthReading }
     }
+    @ObservationIgnored var healthRefreshID: UUID?
     /// Health identifiers dismissed during this launch. Kept in memory only.
     var answeredHealthWorkouts: Set<UUID> = []
     /// Which of the schedule's reminders are on: this phone's setting, not the
@@ -369,8 +375,8 @@ public final class AppModel {
     /// macOS demo's stays at the sample data's fixed instant.
     public let followsWallClock: Bool
 
-    /// Whether an empty log is filled with sample history. The macOS demo's is, so
-    /// there is something to look at; the phone app's never is. Someone new starts
+    /// Whether an empty log is filled with sample history. The macOS demo and an
+    /// explicitly requested simulator screenshot run use it. Someone new starts
     /// with nothing, because every number the app shows — records, recovery, weekly
     /// volume, the loads it suggests — is worked out from the log, and six weeks of
     /// workouts they never did would make all of it wrong.
@@ -1326,6 +1332,38 @@ public final class AppModel {
         await saveSettings()
     }
 
+    public func lifestyleEntry(on date: Date) -> LifestyleEntry? {
+        profile.lifestyleEntries.entry(on: date)
+    }
+
+    /// An empty edit deletes the day. Keep the editor open on failure, and roll
+    /// back only this change so an unrelated settings update is never lost.
+    @discardableResult
+    public func saveLifestyleEntry(_ entry: LifestyleEntry) async -> Bool {
+        let currentTime = followsWallClock ? Date() : asOf
+        guard hasLoaded, !isRestoringArchive, !isProfileUnreadable,
+              storageUnavailableReason == nil, entry.day <= currentTime,
+              (entry.manualSleep?.end ?? entry.day) <= currentTime,
+              let entries = profile.lifestyleEntries.upserting(entry)
+        else { return false }
+        let previous = profile.lifestyleEntries
+        guard entries != previous else { return true }
+        settingsWritesInFlight += 1
+        defer { settingsWritesInFlight -= 1 }
+        profile.lifestyleEntries = entries
+        do {
+            try await store.save(profile: profile)
+            storeError = nil
+            return true
+        } catch {
+            if profile.lifestyleEntries == entries {
+                profile.lifestyleEntries = previous
+            }
+            storeError = String(describing: error)
+            return false
+        }
+    }
+
     // MARK: Profile edits
     //
     // Synchronous, so the profile — and with it the plan — changes the instant the
@@ -1485,6 +1523,7 @@ public final class AppModel {
         }
         isRestoringArchive = true
         defer { isRestoringArchive = false }
+        let archive = archive.mergingLifestyle(from: profile)
         try await store.save(archive: archive)
         let plan = DataTransfer.plan(importing: archive, into: sessions)
         let merged = DataTransfer.merged(importing: archive, into: sessions)
@@ -1884,6 +1923,7 @@ public final class AppModel {
         guard followsWallClock, now > asOf else { return }
         let isNewDay = !Calendar.current.isDate(now, inSameDayAs: asOf)
         guard isNewDay || now.timeIntervalSince(asOf) >= Self.clockSyncInterval else { return }
+        if isNewDay { stepsToday = nil }
         asOf = now
     }
 }

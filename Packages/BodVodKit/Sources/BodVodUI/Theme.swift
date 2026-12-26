@@ -153,7 +153,7 @@ enum Theme {
     // where it hurts".
 
     private static let rampLight: [Color] = [
-        Color(hex: 0x86B6EF), Color(hex: 0x5598E7), Color(hex: 0x2A78D6),
+        Color(hex: 0x86B6EF), Color(hex: 0x5598E7), Color(hex: 0x2970CB),
         Color(hex: 0x1C5CAB), Color(hex: 0x0D366B),
     ]
 
@@ -181,8 +181,8 @@ enum Theme {
     /// clears contrast. The ramp runs light→dark on light and dark→light on dark, so
     /// the threshold flips with the mode.
     static func fatigueLabelColor(_ fatigue: Double, _ scheme: ColorScheme) -> Color {
-        guard fatigue.isFinite, fatigue > 0.02 else { return inkMuted.resolve(scheme) }
-        let fillIsDark = scheme == .dark ? fatigue < 0.6 : fatigue > 0.4
+        guard fatigue.isFinite, fatigue > 0.02 else { return inkSecondary.resolve(scheme) }
+        let fillIsDark = scheme == .dark ? fatigue < 0.4 : fatigue >= 0.4
         return fillIsDark ? Color(hex: 0xF3F6FA) : Color(hex: 0x0B0B0B)
     }
 

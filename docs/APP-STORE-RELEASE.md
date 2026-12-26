@@ -1,13 +1,17 @@
 # BodVod 1.0 App Store release checklist
 
-Reviewed November 11, 2026. Check each item against the build you intend to ship.
+Release checklist reviewed November 11, 2026. Sleep, tips and build results updated December 13, 2026. Check each item against the build you intend to ship.
 
-**Release scope.** Free iPhone strength planner and workout log, portrait, iOS 17 or later. The main flow works offline and requires no account. Lead with the recovery- and equipment-aware plan and the explanations for each exercise and weight. Optional tips require StoreKit product setup and sandbox testing. Exercise videos open through external links. Apple Watch support is a later release.
+**Release scope.** Free iPhone strength planner and workout log, portrait, iOS 17 or later. The main flow works offline and requires no account. Lead with the recovery- and equipment-aware plan and the explanations for each exercise and weight. Optional tips require StoreKit product setup and sandbox testing. Exercise videos open through external links. The iPhone app can read sleep that Apple Watch and other devices share with Apple Health. A standalone watchOS app is outside this release.
 
-**Verified locally.** The unsigned iPhone Release build succeeded with Xcode 27.2 and the iOS 27.2 SDK. The test harness passed all 390 cases and 8,911 assertions. On an iPhone 18 Pro simulator, Welcome and Today rendered, and a sample draft reopened with its logged set after a simulated file access failure. The 1024×1024 app icon has no alpha. The website, privacy, support and terms URLs returned HTTP 200 during review. The updated pages are generated locally. A complete workout on a real device, a signed archive and App Store Connect setup still need verification.
+**Verified locally on December 13.** The iOS simulator and unsigned iPhone Release builds succeeded. The Release app includes the BodVodRestActivity extension. All 428 tests passed with 9,146 assertions. Simulator checks covered Today, Workout, Recovery at larger text sizes and Sleep & lifestyle with sample data. The updated privacy page is generated locally. Verify the published page, a complete workout and watch import on a real device, the signed archive and App Store Connect setup before submitting.
+
+**Earlier checks.** On an iPhone 18 Pro simulator, Welcome and Today rendered, and a sample draft reopened with its logged set after a simulated file access failure. The 1024×1024 app icon had no alpha. The website, privacy, support and terms URLs returned HTTP 200 during the November review.
 
 ## 1. Close the release blockers
 
+- [ ] **Check sleep on a paired iPhone.** Open Today → Sleep & lifestyle, choose Use Apple Health and allow Sleep. Sync the watch, tap Read again and compare the wake date, duration and available stages with Health. Log a night manually and clear the override to verify the watch reading returns. With Health off, check manual sleep and Daily log still work.
+- [ ] **Check the rest timer in the signed build.** Verify that the archive embeds `PlugIns/BodVodRestActivity.appex`. Start a rest timer during a workout, lock the phone and check the Live Activity.
 - [ ] **Verify Apple Health on an iPhone.** Health readings and workout IDs now stay in memory. A detected workout opens the manual logger, where users enter the session details and confirm their own sets. BodVod removes previously stored Health workout IDs, and nothing read from Health is written to the database, so the workout directory stays in device backups and a new phone keeps its history. Test the draft on a real device, including an update and an iCloud backup restore. [Apple App Review Guidelines §5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research) · [Apple iCloud Backup documentation](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup)
 - [x] **Replace the embedded player with an external link.** The offline exercise guides remain available in BodVod. Verify a few links on the signed build and complete App Privacy from the shipped data flows. [Apple App Privacy](https://developer.apple.com/app-store/app-privacy-details/#additional-guidance)
 - [ ] **Verify workout draft recovery on a device.** BodVod now surfaces draft errors, retries failed writes, and keeps drafts it cannot read because of a temporary storage problem. Test force quit and locked-device transitions.
@@ -32,6 +36,7 @@ Today now previews up to three exercise names in the workout card.
 
 - [ ] In **Business**, have the Account Holder accept the Paid Apps Agreement and complete tax and banking setup. [Apple agreements](https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements/)
 - [ ] Create all three consumables with exact IDs `dev.taltrums.bodvod.tip.small`, `dev.taltrums.bodvod.tip.medium` and `dev.taltrums.bodvod.tip.large`. Set localized display names, descriptions, pricing, availability and review screenshots. The local `TipJar.storekit` file is a test fixture. Attach the first set of products to the same submission as version 1.0. [Submit an In-App Purchase](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)
+- Custom tip reuses the Small tip product with a quantity of 1–10; it does not need a fourth product. At a US Small tip price of $4.99, the selectable totals range from $4.99 to $49.90. Verify the displayed localized total and the App Store confirmation agree.
 - [ ] Test prices, success, cancellation, pending approval, failure, retry and a second tip after reopening the sheet. Verify that tips unlock nothing and that the app works when product loading fails. If skipping tips, remove both the settings entry and the post-workout prompt from the shipping build and align the copy. [TipJar.swift](../Packages/BodVodKit/Sources/BodVodUI/TipJar.swift#L60)
 
 ## 3. Test the candidate
@@ -70,6 +75,8 @@ xcodebuild -project BodVod.xcodeproj -scheme BodVod -configuration Release \
 >
 > Start a suggested workout or build your own. Log sets and rest times, swap exercises when equipment is busy, and review personal records and strength trends. Save routines, follow offline exercise guides, and take an encrypted backup of your workout history.
 >
+> Log sleep by hand or bring in sleep your watch shares with Apple Health. Track daily habits and compare them with your next night's sleep and how you feel the next day.
+>
 > The core planner and workout log work offline. BodVod requires no account or subscription.
 
 **Screenshots.** Use the final app with fictional training data. Capture five portrait screenshots in this order.
@@ -92,7 +99,11 @@ Apple currently lists an iPhone Dynamic Island medium screenshot set in its requ
 
 > BodVod is a strength workout planner and log. No sign-in is required. On first launch, complete setup, open Today and start the suggested workout. In Workout, mark a working set complete and finish the workout. The saved session appears in History. The planner and logging work offline, and the app starts with an empty history.
 
-Add a short note for each retained optional feature. For Health, point to Settings, explain each read purpose, describe exactly which fields persist, and confirm reading is optional; saving finished workouts as Strength Training is a separate opt-in switch. For tips, point to the Settings tip jar and explain the three consumables grant no features or coins. For YouTube, name one exercise verified on the candidate and explain what happens after Play. For local personalization, note device eligibility and the standard planner fallback. For encrypted backups, point to the Data area in Settings after saving one workout.
+> Open Today → Sleep & lifestyle → Log manually to enter sleep without a watch. Daily log lets you record habits. Apple Health is optional. Sleep, heart rate variability and resting heart rate support trends, habit comparisons and training suggestions. Steps count toward character rewards, and detected workouts can prompt you to log a session. Health readings and comparisons stay in memory. BodVod saves Health preferences, the day step rewards began and data you enter yourself, including sleep times, habit answers and notes. Saving finished workouts to Health as Strength Training is a separate opt-in setting.
+>
+> Settings → App → Tip jar offers three optional consumable tips. Custom tip lets you choose 1–10 units of the Small tip. Tips grant no features or coins.
+
+For YouTube, name one exercise verified on the candidate and explain what happens after Play. For local personalization, note device eligibility and the standard planner fallback. For encrypted backups, point to the Data area in Settings after saving one workout.
 
 ## Product priorities after 1.0
 

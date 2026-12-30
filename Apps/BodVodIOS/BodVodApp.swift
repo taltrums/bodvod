@@ -9,7 +9,10 @@ struct BodVodApp: App {
     @State private var model: AppModel
 
     init() {
-        let directory = Result { try Self.workoutDirectory() }
+        let screenshots = Self.isScreenshotMode
+        if screenshots { Self.configureScreenshotPreferences() }
+        let now = Date.now
+        let directory = Result { try Self.workoutDirectory(forScreenshots: screenshots) }
         let store: any WorkoutStore
         var unavailable: String?
         do {
@@ -37,12 +40,12 @@ struct BodVodApp: App {
         let model = AppModel(
             store: store,
             draftStore: draftStore ?? InMemoryWorkoutDraftStore(),
-            // A blank profile, not the demo's: no bodyweight until you give one.
-            profile: UserProfile(experience: .beginner),
-            asOf: .now,
+            // The screenshot profile is confined to a separate simulator store.
+            profile: screenshots ? Self.screenshotProfile(asOf: now)
+                : UserProfile(experience: .beginner),
+            asOf: now,
             followsWallClock: true,
-            // A new person starts with an empty log, never sample workouts.
-            seedsSampleHistory: false,
+            seedsSampleHistory: screenshots,
             storageUnavailableReason: unavailable,
             draftStorageUnavailable: draftStore == nil
         )
@@ -54,11 +57,28 @@ struct BodVodApp: App {
         NotificationSetup.install()
     }
 
-    private static func workoutDirectory() throws -> URL {
+    /// Explicitly opt in on a Debug simulator. Device and Release builds always
+    /// start with a person's own empty log.
+    private static var isScreenshotMode: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+            ProcessInfo.processInfo.arguments.contains("--screenshots")
+        #else
+            false
+        #endif
+    }
+
+    private static func workoutDirectory(forScreenshots screenshots: Bool) throws -> URL {
         let base = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
-        var directory = base.appendingPathComponent("BodVod", isDirectory: true)
+        var directory = base.appendingPathComponent(
+            screenshots ? "BodVodScreenshots" : "BodVod", isDirectory: true
+        )
+        if screenshots, ProcessInfo.processInfo.arguments.contains("--reset-screenshots"),
+           FileManager.default.fileExists(atPath: directory.path)
+        {
+            try FileManager.default.removeItem(at: directory)
+        }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // Left in the phone's own iCloud or computer backup on purpose, so a restore
         // or a new phone keeps the training history. See docs/SECURITY.md, Known gaps.
@@ -67,6 +87,43 @@ struct BodVodApp: App {
         values.isExcludedFromBackup = false
         try? directory.setResourceValues(values)
         return directory
+    }
+
+    private static func screenshotProfile(asOf date: Date) -> UserProfile {
+        let weighIns = (0..<6).map { week in
+            BodyweightEntry(
+                day: date.addingTimeInterval(-Double((5 - week) * 7) * 24 * 3600),
+                kg: 79 - Double(week) * 0.2
+            )
+        }
+        return UserProfile(
+            experience: .intermediate,
+            sessionMinutes: 45,
+            daysPerWeek: 3,
+            bodyweightKg: 78,
+            bodyweightLog: weighIns
+        )
+    }
+
+    /// Argument-domain values disappear with the process. Capturing screenshots
+    /// skips setup and incidental prompts without completing onboarding for the
+    /// normal simulator installation.
+    private static func configureScreenshotPreferences() {
+        let defaults = UserDefaults.standard
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments.merge([
+            "onboarding.v1.completed": true,
+            "onboarding.questions.v1.completed": true,
+            "health.inviteShown": true,
+            "health.enabled": false,
+            "health.savesWorkouts": false,
+            "tipPrompt.v1.shown": true,
+            "security.appLock.policy": Data(),
+            AppTheme.storageKey: AppTheme.midnight.rawValue,
+            TrainingCharacter.storageKey: TrainingCharacter.kai.rawValue,
+            TrainingCharacter.shownKey: true,
+        ]) { launchedValue, _ in launchedValue }
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
     }
 
     /// What to tell the user when the store cannot be opened. Never the raw error,

@@ -134,8 +134,7 @@ struct FatigueCell: View {
         }
         .foregroundStyle(Theme.fatigueLabelColor(readout.fatigue, scheme))
         .padding(6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 52)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .background(Theme.fatigueColor(readout.fatigue, scheme))
         .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
         .overlay(

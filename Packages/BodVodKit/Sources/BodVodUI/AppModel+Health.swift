@@ -77,6 +77,7 @@ extension AppModel {
     /// is removed there: no app can withdraw its own.
     public func disconnectAppleHealth() {
         HealthPreferences.isEnabled = false
+        healthRefreshID = nil
         healthReading = nil
         stepsForCoins = 0
         stepsToday = nil
@@ -93,12 +94,15 @@ extension AppModel {
             walkingTrailReading = nil
             return
         }
+        let refreshID = UUID()
+        healthRefreshID = refreshID
         let now = Date()
         let snapshot = await HealthReader.read(now: now)
         let steps = await HealthReader.stepsForCoins(now: now)
         let today = await HealthReader.stepsToday(now: now)
-        // Switched off while the read was running: keep nothing.
-        guard usesAppleHealth else { return }
+        // A time change or manual refresh can start another read while this one runs.
+        guard usesAppleHealth, refreshID == healthRefreshID else { return }
+        healthRefreshID = nil
         if snapshot != healthReading {
             healthReading = snapshot
         }
@@ -128,8 +132,11 @@ extension AppModel {
         if let total, total.isFinite, total >= 0, total != stepsForCoins {
             stepsForCoins = total
         }
-        if let today, today.isFinite, today >= 0, today != stepsToday {
-            stepsToday = today
+        // Main clears unavailable daily counts; never display a stale day.
+        let validToday = today.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let currentToday = Calendar.current.isDate(readAt, inSameDayAs: Date()) ? validToday : nil
+        if currentToday != stepsToday {
+            stepsToday = currentToday
         }
         walkingTrailReading = WalkingTrail(total: total, today: today,
             goal: WalkingTrail.defaultGoal, readAt: readAt, asOf: Date())
@@ -144,8 +151,7 @@ extension AppModel {
     /// check-in. Today uses it to offer a rest day, while leaving the choice to you.
     public var todayVeryShortSleepHours: Double? {
         guard profile.readiness(on: asOf) == nil,
-              let health = profile.health,
-              Calendar.current.isDate(health.readAt, inSameDayAs: asOf),
+              let health = profile.readinessInputs(on: asOf),
               health.hasVeryShortSleep
         else { return nil }
         return health.sleepHours

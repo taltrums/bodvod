@@ -42,7 +42,7 @@ public struct ExportArchive: Codable, Sendable {
     /// Matches ``BodVod/schemaVersion`` at the time of export.
     public let schemaVersion: Int
     public let exportedAt: Date
-    public let profile: UserProfile
+    public private(set) var profile: UserProfile
     public let recovery: RecoveryProfile
     /// Oldest first.
     public let sessions: [WorkoutSession]
@@ -87,6 +87,16 @@ public struct ExportArchive: Codable, Sendable {
     /// both cheaper and impossible to get wrong. (`docs/DATA-FORMAT.md` originally
     /// listed a `personalRecords` key for this reason; it does not exist.)
     public var sessionCount: Int { sessions.count }
+
+    /// The journal is history even though it lives on the profile. Replace
+    /// matching days and retain local days missing from the file, including
+    /// every day when restoring a backup from before the journal was added.
+    public func mergingLifestyle(from current: UserProfile) -> Self {
+        var merged = self
+        merged.profile.lifestyleEntries =
+            (current.lifestyleEntries + profile.lifestyleEntries).normalizedJournal()
+        return merged
+    }
 }
 
 /// Reading and writing transfer files.

@@ -17,6 +17,7 @@ public struct RecoveryView: View {
     /// put. Looking ahead used to move the whole app's clock, which left Today on a
     /// future date until Reset was found.
     @State private var lookAhead: Double = 0
+    @ScaledMetric private var lookAheadButtonWidth: CGFloat = 72
 
     /// Recovery now, or as it would read `lookAhead` days on.
     private var reading: RecoveryReading {
@@ -38,6 +39,7 @@ public struct RecoveryView: View {
         let reading = self.reading
         return ScrollView {
             VStack(alignment: .leading, spacing: Theme.gutter) {
+                SleepLifestyleLink(model: model)
                 clock(reading)
                 axes(reading)
                 heatmap(reading)
@@ -49,7 +51,6 @@ public struct RecoveryView: View {
             .padding(Theme.gutter)
         }
         .background(Theme.plane.resolve(scheme))
-        .navigationTitle("Recovery")
         // Looking ahead is for a glance; it does not follow you to another tab.
         .onDisappear { lookAhead = 0 }
     }
@@ -65,23 +66,30 @@ public struct RecoveryView: View {
                 subtitle: "Fatigue fades on a half-life, so look ahead to see when a "
                     + "muscle comes back. Only this screen moves; Today stays on today."
             )
-            HStack(spacing: 6) {
-                ForEach([0.5, 1.0, 2.0, 3.0], id: \.self) { days in
-                    Button("+\(days == 0.5 ? "12h" : "\(Int(days))d")") {
-                        lookAhead += days
-                    }
-                    .buttonStyle(.secondary)
-                    .accessibilityLabel(
-                        days == 0.5 ? "Look 12 hours further ahead" : "Look \(Int(days)) days further ahead"
-                    )
-                }
-                if lookAhead > 0 {
-                    Button("Now") { lookAhead = 0 }
-                        .buttonStyle(.secondary)
-                        .accessibilityLabel("Back to now")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { lookAheadButtons }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: lookAheadButtonWidth), spacing: 6)]) {
+                    lookAheadButtons
                 }
             }
             .sensoryFeedback(.selection, trigger: lookAhead)
+        }
+    }
+
+    @ViewBuilder private var lookAheadButtons: some View {
+        ForEach([0.5, 1.0, 2.0, 3.0], id: \.self) { days in
+            Button("+\(days == 0.5 ? "12h" : "\(Int(days))d")") {
+                lookAhead += days
+            }
+            .buttonStyle(.secondary)
+            .accessibilityLabel(
+                days == 0.5 ? "Look 12 hours further ahead" : "Look \(Int(days)) days further ahead"
+            )
+        }
+        if lookAhead > 0 {
+            Button("Now") { lookAhead = 0 }
+                .buttonStyle(.secondary)
+                .accessibilityLabel("Back to now")
         }
     }
 

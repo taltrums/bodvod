@@ -231,17 +231,31 @@ to the published landmarks, which are quoted in direct sets. Sets referencing an
 exercise the catalog does not know are skipped rather than guessed at — a deleted
 custom exercise must not silently become volume for the wrong muscle.
 
-### The one input that is not the training log
+### Sleep, lifestyle, and readiness
 
-`ReadinessReport` — one question, five answers, once a day, never required.
+The optional lifestyle log stores the most recent 400 daily entries in
+`UserProfile`, including habit answers, custom labels, notes, and manually
+entered sleep times. The profile travels in exports and encrypted backups.
 
-Unless Apple Health is turned on, the app reads **no health data at all**: no sleep, no
-resting heart rate, no HRV, no medical history. So the fatigue model is an *inference*
-from what you lifted, and this is the main channel through which reality can contradict
-it. With Apple Health on, sleep, HRV and resting heart rate suggest an answer
-(`HealthSnapshot.readiness`). Until you check in, its fatigue effect applies at half
-strength; when it suggests a rough day, the prescription also removes one or two
-working sets per exercise and leaves one more rep in reserve. Under five hours of
+With Apple Health enabled, `HealthReader` reads sleep shared by a watch or
+another app. `SleepNight` groups sleep by wake day and counts overlapping
+periods once. `LifestyleHistory` covers 30 wake days. A manual sleep entry
+replaces that night's duration and hides the watch stages and overnight HRV
+that belonged to the original recording.
+
+Each day's habits pair with the following night's sleep and HRV and the next
+day's resting heart rate and check-in. `HabitComparison` skips unanswered days
+and missing measurements. It shows averages once each group has at least five
+measurements for the selected metric. Apple Health readings and comparisons
+stay in memory.
+
+`ReadinessReport` asks one optional question with five possible answers each
+day. Your answer takes priority over the suggestion from sleep, HRV and resting
+heart rate (`HealthSnapshot.readiness`). Sleep times you enter can also inform
+that day's suggestion, even with Apple Health off. Until you check in, the
+suggestion's fatigue effect applies at half strength. When it suggests a rough
+day, the prescription also removes one or two working sets per exercise and
+leaves one more rep in reserve. Under five hours of
 recorded sleep, Today offers a rest day, with the lighter workout still available by
 choice. Workouts from other apps count toward recovery (`OutsideWorkoutKind`), and so
 does a day with at least 5,000 more steps than usual, as a little extra calf and thigh
@@ -262,8 +276,8 @@ the generator honours it outright instead of scoring around it — a generator t
 answered "here are eight exercises anyway" would be ignoring the one explicit
 instruction it was given.
 
-Without a report or same-day Health reading, absence means *no information*, not bad
-news: the multiplier defaults to 1.0.
+Without a report, manual sleep entry, or usable same-day Health reading, the
+multiplier defaults to 1.0.
 
 One question rather than a wellness questionnaire, because eight sliders get filled in
 honestly for a week and then ignored — and the model would keep consuming stale input

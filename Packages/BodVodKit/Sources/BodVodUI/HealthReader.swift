@@ -69,9 +69,10 @@ enum HealthReader {
         let store = HKHealthStore()
         // Each read on its own: one type that was declined, or that fails, leaves
         // the others intact.
-        let sleep = try? await sleepHours(store: store, now: now)
+        let nights = (try? await sleepNights(store: store, now: now)) ?? []
         let hrv = try? await recentAndBaseline(
-            .heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), store: store, now: now
+            .heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), store: store, now: now,
+            nights: nights
         )
         let resting = try? await recentAndBaseline(
             .restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()),
@@ -81,14 +82,17 @@ enum HealthReader {
         let workouts = (try? await outsideWorkouts(store: store, now: now)) ?? []
         return HealthSnapshot(
             readAt: now,
-            sleepHours: sleep,
+            sleepNights: nights,
             hrvMs: hrv?.recent,
             hrvBaselineMs: hrv?.baseline,
             restingHeartRate: resting?.recent,
             restingHeartRateBaseline: resting?.baseline,
             stepsYesterday: steps?.yesterday,
             stepsBaseline: steps?.baseline,
-            workouts: workouts
+            workouts: workouts,
+            overnightHRV: hrv?.history ?? [:],
+            dailyRestingHeartRate: resting?.history ?? [:],
+            dailySteps: steps?.history ?? [:]
         )
         #else
         return nil
@@ -106,36 +110,34 @@ enum HealthReader {
         ]
     }
 
-    /// Time asleep from 6 pm yesterday until now. Two sources recording the same
-    /// night (a watch and a ring, say) overlap, so the intervals are merged and
-    /// each minute is counted once.
-    private static func sleepHours(store: HKHealthStore, now: Date) async throws -> Double? {
+    /// Include the evening before the oldest wake day. In-bed samples can cover
+    /// the entire recording, including periods awake, so only use explicit stages.
+    private static func sleepNights(store: HKHealthStore, now: Date) async throws -> [SleepNight] {
         let calendar = Calendar.current
-        let windowStart = calendar.startOfDay(for: now).addingTimeInterval(-6 * 3600)
+        guard let windowStart = calendar.date(
+            byAdding: .day, value: -SleepNight.historyDays, to: calendar.startOfDay(for: now)
+        ) else { return [] }
         let predicate = HKQuery.predicateForSamples(withStart: windowStart, end: now)
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: predicate)],
-            sortDescriptors: [SortDescriptor(\.startDate)]
+            sortDescriptors: []
         )
-        let asleep = HKCategoryValueSleepAnalysis.allAsleepValues.map(\.rawValue)
-        let intervals = try await descriptor.result(for: store)
-            .filter { asleep.contains($0.value) }
-            .map { (start: max($0.startDate, windowStart), end: min($0.endDate, now)) }
-            .filter { $0.end > $0.start }
-            .sorted { $0.start < $1.start }
-
-        var total: TimeInterval = 0
-        var current: (start: Date, end: Date)?
-        for interval in intervals {
-            if let open = current, interval.start <= open.end {
-                current = (open.start, max(open.end, interval.end))
-            } else {
-                if let open = current { total += open.end.timeIntervalSince(open.start) }
-                current = interval
+        let samples = try await descriptor.result(for: store).compactMap { sample -> SleepSegment? in
+            let stage: SleepStage
+            switch HKCategoryValueSleepAnalysis(rawValue: sample.value) {
+            case .asleepCore: stage = .core
+            case .asleepDeep: stage = .deep
+            case .asleepREM: stage = .rem
+            case .asleepUnspecified: stage = .unspecified
+            case .awake: stage = .awake
+            default: return nil
             }
+            return SleepSegment(
+                start: sample.startDate, end: sample.endDate, stage: stage,
+                sources: [sample.sourceRevision.source.name]
+            )
         }
-        if let open = current { total += open.end.timeIntervalSince(open.start) }
-        return total > 0 ? total / 3600 : nil
+        return SleepNight.aggregate(samples, now: now, calendar: calendar)
     }
 
     /// The average over the last day, and over the 30 days before it when at least
@@ -144,8 +146,9 @@ enum HealthReader {
         _ identifier: HKQuantityTypeIdentifier,
         unit: HKUnit,
         store: HKHealthStore,
-        now: Date
-    ) async throws -> (recent: Double?, baseline: Double?) {
+        now: Date,
+        nights: [SleepNight]? = nil
+    ) async throws -> (recent: Double?, baseline: Double?, history: [Date: Double]) {
         let dayAgo = now.addingTimeInterval(-24 * 3600)
         let monthAgo = dayAgo.addingTimeInterval(-30 * 24 * 3600)
         let predicate = HKQuery.predicateForSamples(withStart: monthAgo, end: now)
@@ -155,7 +158,7 @@ enum HealthReader {
         )
         let samples = try await descriptor.result(for: store)
             .map { (date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
-            .filter { $0.value.isFinite && $0.value > 0 }
+            .filter { $0.date <= now && $0.value.isFinite && $0.value > 0 }
 
         let recent = samples.filter { $0.date >= dayAgo }.map(\.value)
         let earlier = samples.filter { $0.date < dayAgo }
@@ -168,7 +171,14 @@ enum HealthReader {
         let baseline = days.count >= HealthSnapshot.minimumBaselineDays
             ? mean(earlier.map(\.value))
             : nil
-        return (recent: mean(recent), baseline: baseline)
+        let history: [Date: Double]
+        if let nights {
+            history = SleepNight.overnightAverages(samples, nights: nights)
+        } else {
+            history = Dictionary(grouping: samples) { calendar.startOfDay(for: $0.date) }
+                .compactMapValues { mean($0.map(\.value)) }
+        }
+        return (recent: mean(recent), baseline: baseline, history: history)
     }
 
     /// Yesterday's steps, and the average of the 30 days before it when at least
@@ -176,12 +186,12 @@ enum HealthReader {
     /// count a step once when the phone and a watch both recorded it.
     private static func dailySteps(
         store: HKHealthStore, now: Date
-    ) async throws -> (yesterday: Double?, baseline: Double?) {
+    ) async throws -> (yesterday: Double?, baseline: Double?, history: [Date: Double]) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
               let monthBefore = calendar.date(byAdding: .day, value: -30, to: yesterday)
-        else { return (nil, nil) }
+        else { return (nil, nil, [:]) }
         let predicate = HKQuery.predicateForSamples(withStart: monthBefore, end: today)
         let descriptor = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
@@ -191,7 +201,8 @@ enum HealthReader {
         )
         let days = try await descriptor.result(for: store).statistics()
             .compactMap { day -> (start: Date, steps: Double)? in
-                guard let sum = day.sumQuantity()?.doubleValue(for: .count()), sum > 0 else {
+                guard day.startDate < today,
+                      let sum = day.sumQuantity()?.doubleValue(for: .count()), sum.isFinite, sum > 0 else {
                     return nil
                 }
                 return (start: day.startDate, steps: sum)
@@ -202,7 +213,7 @@ enum HealthReader {
         let baseline = earlier.count >= HealthSnapshot.minimumBaselineDays
             ? earlier.reduce(0, +) / Double(earlier.count)
             : nil
-        return (yesterday: last, baseline: baseline)
+        return (yesterday: last, baseline: baseline, history: Dictionary(days, uniquingKeysWith: max))
     }
 
     /// All steps from `start` to `now`, with phone and watch counted once, for coins.

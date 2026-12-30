@@ -664,7 +664,7 @@ public enum WorkoutGenerator {
             let reasons = healthReadiness.reasons.joined(separator: ", ")
             let sets = healthReadiness.workingSetReduction
             notes.append(
-                "Apple Health suggests a \(healthReadiness.displayName.lowercased()) day "
+                "Your readings suggest a \(healthReadiness.displayName.lowercased()) day "
                     + "from \(reasons). Today's plan removes up to \(sets) working "
                     + "set\(sets == 1 ? "" : "s") per lift and leaves one more rep in reserve."
             )

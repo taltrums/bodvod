@@ -52,6 +52,7 @@ public struct TodayView: View {
                 HealthWorkoutPrompt(model: model) { showsPastWorkout = true }
                 keepQuestionCard
                 ReadinessRow(model: model)
+                SleepLifestyleLink(model: model)
                 if model.activeSession == nil {
                     placePicker
                 }

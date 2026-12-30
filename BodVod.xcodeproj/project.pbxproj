@@ -297,6 +297,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
 				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
@@ -355,7 +356,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
 				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "BodVod reads sleep, heart rate variability, resting heart rate, steps and workouts, only if you turn on Apple Health, to adjust your plan and count steps toward character rewards. Health readings are used on this device.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "BodVod uses sleep, heart rate variability and resting heart rate to show sleep trends and compare habits. These readings, steps and workouts help adjust your plan on this device. Steps also count toward character rewards.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "If you turn on Save workouts to Apple Health, BodVod saves each workout you finish as Strength Training with its start and end time.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "BodVod uses the microphone while you film a video to share, and after you tap Say a set to log a set by voice. Voice is turned into text on this iPhone and not saved.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "BodVod turns what you say after tapping Say a set into a logged set. Speech recognition runs on this iPhone, and nothing you say is saved or sent.";
@@ -390,7 +391,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = BodVod;
 				INFOPLIST_KEY_NSCameraUsageDescription = "BodVod uses the camera only when you choose to take a photo or film a video for sharing a workout.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "BodVod uses Face ID to unlock your training log when the app lock is on, and before showing your backup recovery key.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "BodVod reads sleep, heart rate variability, resting heart rate, steps and workouts, only if you turn on Apple Health, to adjust your plan and count steps toward character rewards. Health readings are used on this device.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "BodVod uses sleep, heart rate variability and resting heart rate to show sleep trends and compare habits. These readings, steps and workouts help adjust your plan on this device. Steps also count toward character rewards.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "If you turn on Save workouts to Apple Health, BodVod saves each workout you finish as Strength Training with its start and end time.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "BodVod uses the microphone while you film a video to share, and after you tap Say a set to log a set by voice. Voice is turned into text on this iPhone and not saved.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "BodVod turns what you say after tapping Say a set into a logged set. Speech recognition runs on this iPhone, and nothing you say is saved or sent.";

@@ -77,6 +77,7 @@ extension AppModel {
     /// is removed there: no app can withdraw its own.
     public func disconnectAppleHealth() {
         HealthPreferences.isEnabled = false
+        healthRefreshID = nil
         healthReading = nil
         stepsForCoins = 0
         stepsToday = nil
@@ -90,12 +91,15 @@ extension AppModel {
             if stepsToday != nil { stepsToday = nil }
             return
         }
+        let refreshID = UUID()
+        healthRefreshID = refreshID
         let now = Date()
         let snapshot = await HealthReader.read(now: now)
         let steps = await HealthReader.stepsForCoins(now: now)
         let today = await HealthReader.stepsToday(now: now)
-        // Switched off while the read was running: keep nothing.
-        guard usesAppleHealth else { return }
+        // A time change or manual refresh can start another read while this one runs.
+        guard usesAppleHealth, refreshID == healthRefreshID else { return }
+        healthRefreshID = nil
         if snapshot != healthReading {
             healthReading = snapshot
         }
@@ -103,7 +107,7 @@ extension AppModel {
         if let steps, steps != stepsForCoins {
             stepsForCoins = steps
         }
-        if let today, today != stepsToday {
+        if today != stepsToday {
             stepsToday = today
         }
     }
@@ -117,8 +121,7 @@ extension AppModel {
     /// check-in. Today uses it to offer a rest day, while leaving the choice to you.
     public var todayVeryShortSleepHours: Double? {
         guard profile.readiness(on: asOf) == nil,
-              let health = profile.health,
-              Calendar.current.isDate(health.readAt, inSameDayAs: asOf),
+              let health = profile.readinessInputs(on: asOf),
               health.hasVeryShortSleep
         else { return nil }
         return health.sleepHours

@@ -277,8 +277,8 @@ read-change-write transaction.
 
 ### What the app does not know — surfaced in the UI
 
-The app reads no health data and has no way to know a movement is contraindicated for
-someone. That limitation is stated **in the interface**, not only here and in `LICENSE`:
+The optional Health readings and manual log cannot tell BodVod whether a movement
+is contraindicated for someone. The interface explains this limitation in
 a compact note on the Today screen where loads are actually prescribed, and the full
 version in Settings. Someone reading a licence file before their first workout is not
 who a disclaimer needs to reach.
@@ -304,13 +304,22 @@ everything", and a picked or filmed clip is deleted as soon as the overlay is ma
 
 ### HealthKit ✅
 
-Opt-in reading: sleep analysis, HRV (SDNN), resting heart rate, step count, and
-workouts. Writing is a separate opt-in ("Save workouts to Apple Health"): a finished
-workout is saved as Strength Training with start, end and BodVod's session id
-(`HKMetadataKeyExternalUUID`, so a retry never saves twice), and nothing else. Nothing is requested until "Use Apple Health" (or "Allow
-steps") is tapped in Settings or in the one-time invitation, and the app works fully with any or all of it denied. Readings are held in
-memory only. A detected workout can open the manual logger, where the user enters
-the details and sets. Preferences record the on/off switch, the permission version,
+After the user opts in, BodVod requests read access to sleep analysis, HRV
+(SDNN), resting heart rate, step count, and workouts. Each type is optional.
+Apple Health readings stay in memory, including the 30-day sleep history,
+sleep stages, source names, overnight HRV, and daily resting heart rate. The
+app calculates comparisons with logged habits on the device and excludes both
+the comparisons and the readings from the database and BodVod backups.
+
+The profile stores up to 400 daily lifestyle entries. The user's habit answers,
+custom labels, notes, and manually entered sleep times travel with the profile
+in JSON exports, encrypted backups, and any device backup that includes the app.
+
+Saving workouts to Apple Health is a separate opt-in. Each finished workout is
+saved as Strength Training with start, end and BodVod's session id
+(`HKMetadataKeyExternalUUID`, so a retry never saves twice). A detected workout
+can open the manual logger, where the user enters the details and sets.
+Preferences record the on/off switch, the permission version,
 whether the invitation was shown and when step coins began. A dismissed workout is
 remembered only as the day it was dismissed, not by its Health identifier. The
 workout directory stays in device backups (see Known gaps).

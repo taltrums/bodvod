@@ -58,6 +58,8 @@ What's here:
 - A daily check-in and rest-day override, with optional Apple Health readings to
   help tailor the plan, and an optional switch that saves finished workouts to Apple
   Health as Strength Training
+- Sleep & lifestyle on Today and Recovery, with watch sleep stages, 7- and
+  30-day trends, a bedtime planner and a daily habit log with personal comparisons
 - Double progression autoregulated by reps in reserve, which explains every
   decision it makes and refuses to prescribe a weight you cannot load
 - A workout generator that scores candidates on volume deficit, freshness, pattern
@@ -184,7 +186,19 @@ sandboxed Application Support directory on iOS.
 opens the same views with SQLite persistence in the app's sandbox. The iOS target
 is configured for iOS 17 and later, on iPhone, in portrait.
 
-### The watchOS app
+### Sleep and watch data
+
+Open **Today → Sleep & lifestyle → Use Apple Health** and allow Sleep.
+Wear your Apple Watch to bed or have your watch's companion app share sleep
+with Apple Health. If you use Garmin, sync Garmin Connect before tapping
+**Read again**. The stages and heart readings available depend on what the
+device shares. You can also log sleep by hand for the day you woke up.
+
+In **Daily log**, answer Yes or No for the habits you want to follow, add a
+custom habit or leave a note. **Patterns** pairs each day's answers with sleep
+ending the next day, sleeping HRV, resting heart rate or your next check-in.
+It shows averages once five Yes and five No answers have matching readings
+within the last 30 wake days. A skipped answer stays out of both groups.
 
 The iOS app target is in `BodVod.xcodeproj`. A standalone watchOS app and watch
 companion target are not included yet.
@@ -265,7 +279,9 @@ gated behind payment.
 
 If it is useful to you, there is a tip jar in Settings > App, right after Theme and
 Character, paid through the App Store. It is entirely optional, unlocks nothing, and the app is identical either
-way. The app offers it once, after a finished workout at least two weeks and three
+way. Alongside the three fixed tips, Custom tip lets you choose 1–10 Small tip
+units and shows the localized total before the App Store confirms payment.
+The app offers it once, after a finished workout at least two weeks and three
 workouts in, and never again.
 
 Opening the tip jar is the only time the app asks anything of the App Store. Some

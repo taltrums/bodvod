@@ -259,7 +259,10 @@ private struct TrailPixels: View, Animatable {
             // and mountain terraces. Layered motion creates parallax.
             for i in -1..<10 {
                 let x = Double(i * 27) - (progress * 79).truncatingRemainder(dividingBy: 27)
-                let h = Double(10 + ((i + 1) * 5 + world.rawValue * 3) % 19)
+                let columnPhase: Int = (i + 1) * 5
+                let worldPhase: Int = world.rawValue * 3
+                let heightPixels: Int = 10 + (columnPhase + worldPhase) % 19
+                let h = Double(heightPixels)
                 switch world {
                 case .ironDistrict:
                     rect(x, 67 - h, 18, h, far)

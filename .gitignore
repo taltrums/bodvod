@@ -35,3 +35,12 @@ exports/
 *.mobileprovision
 *.p12
 *.cer
+
+# Garmin Connect IQ builds and developer keys
+Apps/BodVodGarmin/bin/
+*.prg
+*.prg.debug.xml
+*.iq
+*.der
+*.pem
+developer_key

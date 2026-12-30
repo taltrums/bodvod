@@ -55,6 +55,11 @@ public struct RecoveryReading {
 @Observable
 @MainActor
 public final class AppModel {
+    public let garmin = GarminLink()
+    var garminUnits: UnitSystem? {
+        didSet { draftChanged() }
+    }
+
     // MARK: Inputs
 
     public var profile: UserProfile {
@@ -179,6 +184,7 @@ public final class AppModel {
                 activeRest = nil
             }
             if activeSession == nil {
+                garminUnits = nil
                 leftAt = nil
                 finishError = nil
             }
@@ -250,6 +256,7 @@ public final class AppModel {
     /// default one, and nothing may replace the phone's reminders from it.
     private(set) var hasLoaded = false
     private(set) var isRestoringArchive = false
+    private(set) var isDeletingWorkouts = false
     private var settingsWritesInFlight = 0
     /// What the reminders looked like at the last sync, so a recompute that changes
     /// nothing about them leaves the notification centre alone.
@@ -530,7 +537,7 @@ public final class AppModel {
     private var draftSave: Task<Void, Never>?
     private var draftLoaded = false
     private var isReadingDraft = false
-    private let draftStorageUnavailable: Bool
+    let draftStorageUnavailable: Bool
     public private(set) var draftError: String?
     public var canRetryDraftPersistence: Bool { !draftStorageUnavailable && !isReadingDraft }
     public var canStartWorkout: Bool { activeSession == nil && draftLoaded }
@@ -570,6 +577,7 @@ public final class AppModel {
             if let session = activeSession {
                 try await draftStore.save(WorkoutDraft(
                     session: session,
+                    garminUnits: garminUnits,
                     pastWorkoutMinutes: pastWorkoutMinutes,
                     missingGear: missingGear,
                     swappedOut: swappedOut,
@@ -630,6 +638,7 @@ public final class AppModel {
             // The rest first, so the session's check on it finds it in place.
             activeRest = draft.rest
             activeSession = draft.session
+            garminUnits = draft.garminUnits
             pastWorkoutMinutes = draft.pastWorkoutMinutes
             missingGear = draft.missingGear
             swappedOut = draft.swappedOut
@@ -928,7 +937,7 @@ public final class AppModel {
     /// session should mean choosing the *movements*, not re-deriving your working weight
     /// from memory.
     public func addExercise(_ exercise: Exercise) {
-        guard exercise.supportsRepLogging, var session = activeSession else { return }
+        guard garminUnits == nil, exercise.supportsRepLogging, var session = activeSession else { return }
         guard !session.entries.contains(where: { $0.exerciseID == exercise.id }) else { return }
 
         let entry = prescribedEntry(
@@ -996,7 +1005,7 @@ public final class AppModel {
         to exercise: Exercise,
         missing: Set<Equipment>? = nil
     ) {
-        guard exercise.supportsRepLogging, var session = activeSession,
+        guard garminUnits == nil, exercise.supportsRepLogging, var session = activeSession,
               let entry = session.entries.first(where: { $0.id == entryID })
         else { return }
         if let missing { missingGear = missing }
@@ -1023,14 +1032,14 @@ public final class AppModel {
 
     /// Pair an exercise with the one after it, to do back to back.
     public func linkWithNext(entryID: UUID) {
-        guard var session = activeSession else { return }
+        guard garminUnits == nil, var session = activeSession else { return }
         guard session.linkWithNext(entryID) else { return }
         activeSession = session
     }
 
     /// Take an exercise out of its superset.
     public func unlinkSuperset(entryID: UUID) {
-        guard var session = activeSession else { return }
+        guard garminUnits == nil, var session = activeSession else { return }
         session.unlinkSuperset(entryID)
         activeSession = session
     }
@@ -1042,7 +1051,7 @@ public final class AppModel {
     /// explicit.
     @discardableResult
     public func removeExercise(entryID: UUID) -> Bool {
-        guard var session = activeSession,
+        guard garminUnits == nil, var session = activeSession,
               let index = session.entries.firstIndex(where: { $0.id == entryID })
         else { return false }
         guard session.entries[index].completedSetCount == 0 else { return false }
@@ -1112,7 +1121,7 @@ public final class AppModel {
 
     /// Add another set to an exercise, copying the last one's prescription.
     public func addSet(toEntry entryID: UUID) {
-        guard var session = activeSession,
+        guard garminUnits == nil, var session = activeSession,
               let entryIndex = session.entries.firstIndex(where: { $0.id == entryID })
         else { return }
 
@@ -1133,7 +1142,7 @@ public final class AppModel {
         inEntry entryID: UUID,
         _ change: (inout SetRecord) -> Void
     ) {
-        guard var session = activeSession,
+        guard garminUnits == nil, var session = activeSession,
               let entryIndex = session.entries.firstIndex(where: { $0.id == entryID }),
               let setIndex = session.entries[entryIndex].sets.firstIndex(where: { $0.id == setID })
         else { return }
@@ -1149,7 +1158,7 @@ public final class AppModel {
     /// there was nothing to save.
     @discardableResult
     public func finishWorkout(sessionRPE: Double?) async -> WorkoutSession? {
-        guard let active = activeSession else { return nil }
+        guard garminUnits == nil, let active = activeSession else { return nil }
         let endedAt = pastWorkoutMinutes.map {
             active.startedAt.addingTimeInterval(TimeInterval($0 * 60))
         } ?? now
@@ -1163,7 +1172,7 @@ public final class AppModel {
     /// says what happened, and it can be tried again. A retry saves the same session
     /// by its id, which replaces rather than adds, so it is never in history twice.
     private func finish(endingAt endedAt: Date, sessionRPE: Double?) async -> WorkoutSession? {
-        guard let active = activeSession else { return nil }
+        guard garminUnits == nil, let active = activeSession else { return nil }
 
         // Warm-ups alone are not a workout: without a working set it is discarded,
         // the same as a session with nothing logged.
@@ -1522,7 +1531,7 @@ public final class AppModel {
         guard hasLoaded, historyLoadError == nil, storageUnavailableReason == nil else {
             throw StoreError.operationFailed("workout storage is unavailable")
         }
-        guard !isRestoringArchive, settingsWritesInFlight == 0 else {
+        guard !isRestoringArchive, !garmin.saving, settingsWritesInFlight == 0 else {
             throw StoreError.operationFailed("another data operation is in progress")
         }
         isRestoringArchive = true
@@ -1547,6 +1556,9 @@ public final class AppModel {
     /// sample history in the demo. Settings stay — equipment, priorities, the lock —
     /// since they describe you, not your training so far.
     public func deleteAllWorkouts() async {
+        guard !garmin.saving else { return }
+        isDeletingWorkouts = true
+        defer { isDeletingWorkouts = false }
         // The demo's history is laid out around its fixed instant, and the phone's
         // around now.
         let resetAt = followsWallClock ? Date() : SampleData.reference

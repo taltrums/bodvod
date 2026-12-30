@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 struct BodVodApp: App {
     @State private var model: AppModel
+    private let garmin: GarminBridge?
 
     init() {
         let screenshots = Self.isScreenshotMode
@@ -50,6 +51,7 @@ struct BodVodApp: App {
             draftStorageUnavailable: draftStore == nil
         )
         _model = State(initialValue: model)
+        garmin = screenshots ? nil : GarminBridge(model: model)
         // So "Log a set in BodVod" with Siri logs into the workout on screen.
         SpokenSetInbox.shared.model = model
         // Before launch finishes, so a reminder's buttons work even when tapping one
@@ -141,6 +143,7 @@ struct BodVodApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
+                .onOpenURL { garmin?.open($0) }
         }
     }
 }

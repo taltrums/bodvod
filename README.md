@@ -4,7 +4,7 @@
 
 A personal workout tracker for iPhone. Fitbod's idea — generate my
 next session from what I've recovered from — but with the reasoning shown, real
-autoregulation, no subscription, no account, and no data leaving my phone.
+autoregulation, no subscription, no BodVod account, and a local training log.
 
 Built for one user. That is the point: it can make opinionated choices a
 commercial app can't.
@@ -129,8 +129,8 @@ Not implemented yet: the watchOS app target.
 
 ## Building
 
-Zero external dependencies, so it builds with just the Command Line Tools — no
-Xcode required:
+The Swift package has no external dependencies and builds with the Command Line Tools.
+The iPhone target also uses Garmin’s Connect IQ iOS SDK via Xcode (pinned to 1.8.0).
 
 ```bash
 make build          # compile
@@ -194,6 +194,15 @@ sandboxed Application Support directory on iOS.
 opens the same views with SQLite persistence in the app's sandbox. The iOS target
 is configured for iOS 17 and later, on iPhone, in portrait.
 
+### Garmin strength workouts
+
+[Build and install the Connect IQ app](Apps/BodVodGarmin/README.md), then select
+a watch in **Settings → Profile → Garmin**. Start a plan, routine or custom
+workout on iPhone and tap **Send to Garmin** before logging a set. Log offline
+on the watch, then open both apps to sync the finished session into history.
+This is a development build. Watch-specific installation and Bluetooth sync
+still need device testing.
+
 ### Sleep and watch data
 
 Open **Today → Sleep & lifestyle → Use Apple Health** and allow Sleep.
@@ -208,8 +217,8 @@ ending the next day, sleeping HRV, resting heart rate or your next check-in.
 It shows averages once five Yes and five No answers have matching readings
 within the last 30 wake days. A skipped answer stays out of both groups.
 
-The iOS app target is in `BodVod.xcodeproj`. A standalone watchOS app and watch
-companion target are not included yet.
+The iOS app target is in `BodVod.xcodeproj`. The Garmin app is in
+`Apps/BodVodGarmin`. There is no Apple Watch target yet.
 
 The engine underneath stays platform-agnostic — `BodVodCore` is `Foundation`
 only, no SwiftUI, no SwiftData — so all the interesting logic is written and

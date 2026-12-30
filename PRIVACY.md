@@ -1,6 +1,6 @@
 # BodVod Privacy Policy
 
-Effective December 13, 2026
+Effective December 18, 2026
 
 The same policy is in the app under Settings > App > Privacy policy
 (`Packages/BodVodKit/Sources/BodVodUI/PrivacyPolicyView.swift`). Change both
@@ -9,8 +9,8 @@ together.
 ## The short version
 
 BodVod is a workout tracker made by Mohd Talha, an individual developer. It has no
-account and no server. Your workouts, profile, and settings stay on your phone, and
-nothing is sent to BodVod or to anyone else. The app has no analytics, advertising,
+account and no server. Workouts, profile and settings are stored on your phone.
+You can choose to sync a workout with a Garmin watch. The app has no analytics, advertising,
 or tracking of its own, and does not access contacts or location. The developer
 cannot see your data. Some exercise guides link to videos you can open on YouTube.
 
@@ -28,6 +28,20 @@ If you use the lifestyle log, BodVod saves your habit answers, custom habit name
 notes, and manually entered sleep times in your profile on this phone. BodVod can
 use the sleep times you enter to suggest how ready you are to train, even with
 Apple Health off. Your own check-in takes priority.
+
+## Garmin watches
+
+Garmin sync is optional. If you choose a watch in Garmin Connect, BodVod
+remembers its device identifier and name on this iPhone. Send to Garmin
+transfers the workout title, exercise names, set targets, units, rest times and
+workout identifier to the watch over Bluetooth. The watch returns the sets you
+log, times and effort ratings. BodVod clears its watch copy after the phone
+confirms saving or you discard it.
+
+The watch can also save a strength activity with heart rate to Garmin. That
+activity can sync to Garmin Connect under your Garmin settings. Forget watch
+removes the pairing from BodVod. Deleting a workout in BodVod does not delete
+the activity in Garmin Connect.
 
 ## Apple Health
 
@@ -49,8 +63,8 @@ workout and open the manual logger, where you enter the workout details yourself
 BodVod keeps your Health preferences and the day step coins started counting.
 
 BodVod writes to Apple Health only if you turn on Save workouts to Apple Health.
-It then saves each workout you finish as Strength Training with its start and end
-time. Other apps you let read workouts from Apple Health can then see those.
+It then saves workouts finished on the phone as Strength Training with start and end
+times. BodVod skips this step for Garmin workouts to avoid duplicates. Other apps you let read workouts from Apple Health can then see those.
 You can remove BodVod's access in the Health app under Sharing, then Apps.
 
 ## Exercise videos from YouTube
@@ -152,8 +166,8 @@ there according to your backup provider's settings.
 ## Your rights
 
 You can see, change, export, and delete your data in the app at any time. Because
-the developer does not receive any of it, there is no copy held elsewhere to ask
-for, correct, or erase.
+the developer does not receive any of it, the developer has no copy to provide,
+correct or erase.
 
 **European Economic Area, United Kingdom, and Switzerland.** Your data is handled
 on your own device and under your control. BodVod reads Apple Health only after you
@@ -165,11 +179,11 @@ you have the right to complain to your local data protection authority.
 **United States.** BodVod does not sell or share personal information, does not use
 it for targeted advertising or profiling, and does not collect, share, or sell
 consumer health data as defined by state laws such as Washington's My Health My
-Data Act or Nevada's consumer health data law. Health-related information you enter
-or allow BodVod to read stays on your phone.
+Data Act or Nevada's consumer health data law. Apple Health readings stay on your phone.
+You choose whether to transfer workouts to Garmin.
 
 **Other countries.** The same applies wherever you use BodVod: nothing is collected
-by the developer, and your data stays on your device. Playing a YouTube video works
+by the developer. Garmin sync is optional. Playing a YouTube video works
 the same way everywhere, as described above.
 
 ## Children

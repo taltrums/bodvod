@@ -6,13 +6,13 @@ import SwiftUI
 /// a web page. This is the same text as `PRIVACY.md` at the repository root; change
 /// both together.
 struct PrivacyPolicyView: View {
-    static let effectiveDate = "December 13, 2026"
+    static let effectiveDate = "December 18, 2026"
 
     private let sections: [LegalSection] = [
         LegalSection(title: "The short version", paragraphs: [
             "BodVod is a workout tracker made by Mohd Talha, an individual developer. "
                 + "It has no account and no server. Your workouts, profile, and settings "
-                + "stay on your phone, and nothing is sent to BodVod or to anyone else. "
+                + "are stored on your phone. You can choose to sync a workout with a Garmin watch. "
                 + "The app has no analytics, advertising, or tracking of its own, and "
                 + "does not access contacts or location. The developer cannot see your "
                 + "data. Some exercise guides link to videos you can open on YouTube.",
@@ -31,6 +31,18 @@ struct PrivacyPolicyView: View {
                 + "phone. BodVod can use the sleep times you enter to suggest how ready you "
                 + "are to train, even with Apple Health off. Your own check-in takes priority.",
         ]),
+        LegalSection(title: "Garmin watches", paragraphs: [
+            "Garmin sync is optional. If you choose a watch in Garmin Connect, BodVod "
+                + "remembers its device identifier and name on this iPhone. Send to Garmin "
+                + "transfers the workout title, exercise names, set targets, units, rest times and "
+                + "workout identifier to the watch over Bluetooth. The watch returns the sets you "
+                + "log, times and effort ratings. BodVod clears its watch copy after the phone "
+                + "confirms saving or you discard it.",
+            "The watch can also save a strength activity with heart rate to Garmin. That "
+                + "activity can sync to Garmin Connect under your Garmin settings. Forget watch "
+                + "removes the pairing from BodVod. Deleting a workout in BodVod does not delete "
+                + "the activity in Garmin Connect.",
+        ]),
         LegalSection(title: "Apple Health", paragraphs: [
             "Apple Health is optional and off until you turn it on. BodVod reads the types "
                 + "you allow from Apple Health on your device. These can include sleep, heart "
@@ -48,8 +60,9 @@ struct PrivacyPolicyView: View {
                 + "details yourself. BodVod keeps your Health preferences and the day step "
                 + "coins started counting.",
             "BodVod writes to Apple Health only if you turn on Save workouts to Apple "
-                + "Health. It then saves each workout you finish as Strength Training with "
-                + "its start and end time. Other apps you let read "
+                + "Health. It then saves workouts finished on the phone as Strength Training with "
+                + "start and end times. BodVod skips this step for Garmin workouts to avoid "
+                + "duplicates. Other apps you let read "
                 + "workouts from Apple Health can then see those. You can remove BodVod's "
                 + "access in the Health app under Sharing, then Apps.",
         ]),
@@ -152,8 +165,8 @@ struct PrivacyPolicyView: View {
         ]),
         LegalSection(title: "Your rights", paragraphs: [
             "You can see, change, export, and delete your data in the app at any time. "
-                + "Because the developer does not receive any of it, there is no copy "
-                + "held elsewhere to ask for, correct, or erase.",
+                + "Because the developer does not receive any of it, the developer has no "
+                + "copy to provide, correct or erase.",
             "European Economic Area, United Kingdom, and Switzerland: your data is "
                 + "handled on your own device and under your control. BodVod reads "
                 + "Apple Health only after you turn it on and allow it, and you can "
@@ -166,9 +179,9 @@ struct PrivacyPolicyView: View {
                 + "not use it for targeted advertising or profiling, and does not "
                 + "collect, share, or sell consumer health data as defined by state "
                 + "laws such as Washington's My Health My Data Act or Nevada's consumer "
-                + "health data law. Health-related information stays on your phone.",
+                + "health data law. Apple Health readings stay on your phone. You choose whether to transfer workouts to Garmin.",
             "Other countries: the same applies wherever you use BodVod. Nothing is "
-                + "collected by the developer, and your data stays on your device. "
+                + "collected by the developer. Garmin sync is optional. "
                 + "Playing a YouTube video works the same way everywhere.",
         ]),
         LegalSection(title: "Children", paragraphs: [

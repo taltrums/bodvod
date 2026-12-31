@@ -43,11 +43,11 @@ SUPPORT_EMAIL = "mohdtalha@oddlybuilt.net"
 HOME_TITLE = "BodVod: workout planner and tracker for iPhone"
 HOME_DESCRIPTION = (
     "BodVod plans each strength workout from what you log and explains every pick. "
-    "Optional on-device AI, no account, and your data stays on your iPhone."
+    "Optional on-device AI, no BodVod account, and local storage on your iPhone."
 )
 DESCRIPTIONS = {
     "privacy.html": "How BodVod handles your data: no account, no server, and your "
-    "workouts, profile and settings stay on your iPhone.",
+    "workouts stored on iPhone with optional Garmin watch sync.",
     "terms.html": "The terms for using BodVod, the workout planner and tracker for "
     "iPhone, alongside Apple's standard licence for apps.",
     "support.html": "Get help with BodVod: how to reach the developer, and answers about "

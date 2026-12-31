@@ -123,17 +123,21 @@ public struct TodayView: View {
                     Text(model.isLoggingPastWorkout ? "Logging a past workout" : "Workout in progress")
                         .font(Theme.title)
                         .foregroundStyle(Theme.inkPrimary.resolve(scheme))
-                    Text("\(active.completedSetCount) of \(total) sets logged")
+                    Text(model.garminUnits == nil
+                         ? "\(active.completedSetCount) of \(total) sets logged"
+                         : "Logging on Garmin · \(total) planned sets")
                         .font(Theme.body)
                         .monospacedDigit()
                         .foregroundStyle(Theme.inkSecondary.resolve(scheme))
                 }
-                QuestProgressBar(
-                    fraction: total > 0 ? Double(active.completedSetCount) / Double(total) : 0
-                )
+                if model.garminUnits == nil {
+                    QuestProgressBar(
+                        fraction: total > 0 ? Double(active.completedSetCount) / Double(total) : 0
+                    )
+                }
                 TrainingAnatomy(exercises: model.questExercises)
                 Button(action: onOpenWorkout) {
-                    Label("Continue", systemImage: "arrow.right")
+                    Label(model.garminUnits == nil ? "Continue" : "Watch sync", systemImage: "arrow.right")
                 }
                 .buttonStyle(.primary)
             }

@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>BodVod uses Bluetooth to send your workout to your Garmin watch and receive the sets you log.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>BodVod uses Bluetooth to sync workouts with your Garmin watch.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>gcm-ciq</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -10,6 +18,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>bodvod</string>
+				<string>bodvod-garmin</string>
 			</array>
 		</dict>
 	</array>

@@ -34,7 +34,7 @@ extension AppModel {
 
     /// Log a set from what was said, like "bench press, 60 kilos, 8 reps".
     public func logSpokenSet(_ transcript: String) -> VoiceLogResult {
-        guard var session = activeSession else { return .nothingLeft }
+        guard garminUnits == nil, var session = activeSession else { return .nothingLeft }
         let inWorkout = session.orderedEntries.compactMap { catalog.exercise(id: $0.exerciseID) }
         let spoken = SpokenSetParser.parse(transcript, exercises: inWorkout, units: profile.units)
 
@@ -87,7 +87,7 @@ extension AppModel {
 
     /// Put a spoken set back the way it was.
     public func undo(_ logged: VoiceLoggedSet) {
-        guard var session = activeSession else { return }
+        guard garminUnits == nil, var session = activeSession else { return }
         session.undoSpokenSet(entryID: logged.entryID, setID: logged.setID, previous: logged.previous)
         activeSession = session
     }
@@ -112,6 +112,7 @@ public final class SpokenSetInbox {
         guard let model, model.activeSession != nil else {
             return "There's no workout in progress. Start one in BodVod, then try again."
         }
+        if model.garminUnits != nil { return "Log this set on your Garmin watch." }
         switch model.logSpokenSet(transcript) {
         case .logged(let logged):
             latest = logged

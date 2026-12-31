@@ -55,6 +55,8 @@ public struct RestPeriod: Codable, Sendable, Equatable {
 /// The workout in progress and the state around it that is not in the session
 /// itself.
 public struct WorkoutDraft: Codable, Sendable, Equatable {
+    /// A non-nil value means the watch owns set logging until sync or explicit take-back.
+    public var garminUnits: UnitSystem?
     public var session: WorkoutSession
     /// Set when the workout already happened and is being written down after the
     /// fact; how long it lasted.
@@ -75,6 +77,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
 
     public init(
         session: WorkoutSession,
+        garminUnits: UnitSystem? = nil,
         pastWorkoutMinutes: Int? = nil,
         missingGear: Set<Equipment> = [],
         swappedOut: Set<String> = [],
@@ -83,6 +86,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
         savedAt: Date
     ) {
         self.session = session
+        self.garminUnits = garminUnits
         self.pastWorkoutMinutes = pastWorkoutMinutes
         self.missingGear = missingGear
         self.swappedOut = swappedOut
@@ -92,7 +96,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case session, pastWorkoutMinutes, missingGear, swappedOut, rest, leftAt, savedAt
+        case session, garminUnits, pastWorkoutMinutes, missingGear, swappedOut, rest, leftAt, savedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -101,6 +105,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
         let gear = try container.decodeIfPresent([String].self, forKey: .missingGear) ?? []
         self.init(
             session: try container.decode(WorkoutSession.self, forKey: .session),
+            garminUnits: try container.decodeIfPresent(UnitSystem.self, forKey: .garminUnits),
             pastWorkoutMinutes: try container.decodeIfPresent(Int.self, forKey: .pastWorkoutMinutes),
             missingGear: Set(gear.compactMap(Equipment.init(rawValue:))),
             swappedOut: Set(try container.decodeIfPresent([String].self, forKey: .swappedOut) ?? []),
@@ -113,6 +118,7 @@ public struct WorkoutDraft: Codable, Sendable, Equatable {
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(session, forKey: .session)
+        try container.encodeIfPresent(garminUnits, forKey: .garminUnits)
         try container.encodeIfPresent(pastWorkoutMinutes, forKey: .pastWorkoutMinutes)
         if !missingGear.isEmpty {
             try container.encode(missingGear.map(\.rawValue).sorted(), forKey: .missingGear)

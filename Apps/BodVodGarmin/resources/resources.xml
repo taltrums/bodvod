@@ -1,0 +1,4 @@
+<resources>
+    <string id="AppName">BodVod</string>
+    <bitmap id="LauncherIcon" filename="icon.svg"/>
+</resources>

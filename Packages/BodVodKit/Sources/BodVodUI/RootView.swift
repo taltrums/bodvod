@@ -576,6 +576,16 @@ public struct SettingsView: View {
                 row("Recovery", symbolName: "waveform.path.ecg") { recoveryGroup }
             }
 
+            #if os(iOS)
+            if model.garmin.transport != nil {
+                SettingsRowGroup {
+                    row("Garmin", symbolName: "applewatch", value: model.garmin.watch ?? "Set up") {
+                        GarminSettings(model: model)
+                    }
+                }
+            }
+            #endif
+
             if model.isAppleHealthAvailable {
                 SettingsRowGroup {
                     row("Apple Health", symbolName: "heart.text.square",

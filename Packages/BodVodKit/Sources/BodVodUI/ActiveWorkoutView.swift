@@ -56,13 +56,19 @@ public struct ActiveWorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.gutter) {
                     DraftPersistenceNotice(model: model)
-                    if let session = model.activeSession {
+                    if model.garminUnits != nil {
+                        GarminWorkoutControls(model: model)
+                    } else if let session = model.activeSession {
                         // Record detection scans the saved history. Resolve it once per
                         // body update and share it with the header and exercise rows.
                         let activeRecords = model.activeRecords
                         let recordExerciseIDs = Set(activeRecords.map(\.exerciseID))
                         let orderedEntries = session.orderedEntries
                         header(session, activeRecords: activeRecords)
+                        if model.garmin.watch != nil, !model.isLoggingPastWorkout,
+                           session.completedSetCount == 0, !session.entries.isEmpty {
+                            GarminWorkoutControls(model: model)
+                        }
                         if let supersetCue {
                             supersetCueCard(supersetCue)
                         }
@@ -124,6 +130,12 @@ public struct ActiveWorkoutView: View {
         .background(Theme.plane.resolve(scheme))
         .navigationTitle("Workout")
         .onAppear(perform: syncExercisePickerWithSession)
+        .onChange(of: model.garmin.completed, initial: true) { _, saved in
+            if let saved {
+                finished = saved
+                model.garmin.completed = nil
+            }
+        }
         .onChange(of: model.activeSession?.id) { _, id in
             syncExercisePickerWithSession()
             // Gone — saved, discarded, or deleted with everything else from Settings —
